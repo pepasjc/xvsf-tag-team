@@ -126,7 +126,7 @@ without restored frames), the system, the characters, the stage and what happene
 - Marvel vs. Capcom achievements: adapted from the RetroAchievements set for this game by **SherryBirkin**.
 - X-Men vs. Street Fighter achievements: written for this hack (RetroAchievements has no set for the PlayStation
   version).
-- AI tools were used in this project.
+- Reverse engineering, design and testing were done by hand; AI tools were used for parts of the coding, documentation and troubleshooting.
 - Thanks to everyone who reported bugs.
 
 ## About me
