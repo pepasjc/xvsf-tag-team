@@ -17,7 +17,7 @@ def main(argv=None):
     ap.add_argument("--disc", required=True, help="your original disc image (.bin, or the .cue that names it)")
     ap.add_argument("--arcade", nargs="+", default=[], help="your arcade ROM set (mshvsf zip, or a clone zip followed by the mshvsf parent zip): adds the restored animation frames")
     ap.add_argument("--out", required=True, help="output directory")
-    ap.add_argument("--name", help='base name of the output files (default "%s [Tag Hack 1.1]"; "[Tag Hack 1.0.1 8 MB]" with --ram8, "[Tag Hack 1.0.1 + Restored Frames]" with an arcade set)' % pipeline.TITLE)
+    ap.add_argument("--name", help='base name of the output files (default "%s [Tag Hack 1.1]"; "[Tag Hack 1.1 8 MB]" with --ram8, "[Tag Hack 1.1 + Restored Frames]" with an arcade set)' % pipeline.TITLE)
     ap.add_argument("--work", help="work directory to keep (re-used on the next run: sprite tiers and sound levels are cached); default: a temporary one")
     ap.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 1), help="processes for the sound encoder and the sprite encoders (default %(default)s)")
     ap.add_argument("--ram8", action="store_true", help="the 8 MB loader without an arcade set (all four characters full from upper RAM on 8 MB machines; "

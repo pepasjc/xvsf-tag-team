@@ -35,8 +35,8 @@ Features and hashes: **[docs/xvsf](docs/xvsf/README.md)** ·
 - Full sound banks for partners, secret characters without unlocking, START skip, built-in achievements.
 - New in 1.1: VERSUS CPU in the main menu, Norimaro selectable, an EX OPTIONS menu (STAGE ANIM, achievement
   popups, ARCADE BALANCE, INFINITE SUPER METER), and fixes for the final-boss freeze and Blackheart's 8 MB walk.
-- With 8 MB of RAM and an arcade ROM set: sprites and voices taken from the arcade ROMs, characters kept loaded
-  between fights, and restored animation frames.
+- With 8 MB of RAM and an arcade ROM set: restored animation frames, characters kept loaded between fights, and
+  about two thirds of the voices from the arcade's recordings (12 kHz instead of 3 to 9 kHz).
 
 Features and hashes: **[docs/mshvsf](docs/mshvsf/README.md)** ·
 [changelog](docs/mshvsf/CHANGELOG.md) · [achievements](docs/mshvsf/achievements.md) ·

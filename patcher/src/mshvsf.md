@@ -20,7 +20,7 @@
 
 ## mshvsf: Restored frames (optional, 8 MB)
 - With an arcade ROM set, the image also carries animation frames the PlayStation port dropped, rebuilt from the arcade sprites at build time.
-- The 8 MB image has everything in 1.1. Its voices are streamed from the extra memory, and they are the arcade's recordings (12 kHz instead of 3 to 9 kHz, at full length), converted at build time from the ROM set. Every restored animation is checked against the arcade data (restored completely or not at all).
+- The 8 MB image has everything in 1.1. Its voices are streamed from the extra memory, and about two thirds of them are the arcade's recordings (12 kHz instead of 3 to 9 kHz, at full length), converted at build time from the ROM set. Every restored animation is checked against the arcade data (restored completely or not at all).
 - They are used only when the machine has 8 MB of RAM (DuckStation / SwanStation: Settings → Console → Enable 8MB RAM). The main menu then shows “8MB”. On a 2 MB console the same image plays as the normal tag hack.
 
 ## mshvsf: Achievements

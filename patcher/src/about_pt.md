@@ -58,7 +58,7 @@
 
 ## mshvsf: Quadros restaurados (opcional, 8 MB)
 - Com um ROM set do arcade, a imagem também leva quadros de animação que a versão de PlayStation cortou, reconstruídos dos sprites do arcade na hora da montagem.
-- A imagem de 8 MB tem tudo da 1.1. As vozes vêm da memória extra e são as gravações do arcade (12 kHz em vez de 3 a 9 kHz, com a duração completa), convertidas na montagem a partir do ROM set. Cada animação restaurada é conferida com os dados do arcade (restaurada inteira ou não).
+- A imagem de 8 MB tem tudo da 1.1. As vozes vêm da memória extra, e cerca de dois terços delas são as gravações do arcade (12 kHz em vez de 3 a 9 kHz, com a duração completa), convertidas na montagem a partir do ROM set. Cada animação restaurada é conferida com os dados do arcade (restaurada inteira ou não).
 - Eles só são usados quando o console tem 8 MB de RAM (DuckStation / SwanStation: Settings → Console → Enable 8MB RAM). Aí o menu principal mostra “8MB”. Num console de 2 MB, a mesma imagem roda como o tag hack normal.
 
 ## mshvsf: Compatibilidade

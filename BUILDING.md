@@ -68,8 +68,8 @@ with 1.0.1 and 1.1. The 1.3 images are no longer built (they are recognised as a
 | `--meter on` | the SPEED METER on at boot (default: in EX OPTIONS, off) |
 | `--meter none` | no SPEED METER code: 8 MB loader images only (the 1.1 EX OPTIONS menu carries the meter) |
 
-The 8 MB loader images (`--ram8`, or with an arcade set) are built as 1.0.1: the 1.0 features plus the
-final-boss freeze fix and the Blackheart fix; EX OPTIONS, ARCADE BALANCE and VERSUS CPU are in the 2 MB image.
+The 8 MB loader images (`--ram8`, or with an arcade set) are the 1.1 game too, with EX OPTIONS, ARCADE BALANCE and
+VERSUS CPU, plus streamed voices.
 
 ### Marvel vs. Capcom
 

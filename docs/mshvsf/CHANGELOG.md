@@ -3,7 +3,7 @@
 ## 1.1 (2026)
 
 A VERSUS CPU mode, an EX OPTIONS menu, Norimaro, the arcade's balance as an option, and fixes for the bugs reported
-on 1.0. The 8 MB images get the same, plus streamed voices and the arcade's voice recordings.
+on 1.0. The 8 MB images get the same, plus streamed voices, about two thirds of them the arcade's recordings.
 
 - Main menu: **VERSUS CPU**, right below VERSUS. The player who confirms it (controller 1 or 2) picks both
   teams; the other side is played by the CPU, at the difficulty set in OPTION. VERSUS itself is unchanged (two
@@ -27,8 +27,8 @@ on 1.0. The 8 MB images get the same, plus streamed voices and the arcade's voic
 - Version line TAG HACK 1.1.
 - **8 MB** (with an arcade set, or `--ram8`): the same 1.1 game, plus
   - streamed voices: voices are streamed from the extra memory into the sound chip as they play, so they no
-    longer compete with the effects for its memory; with an arcade set the voice samples are the arcade's
-    recordings (12 kHz instead of 3 to 9 kHz, at their full length), converted at build time;
+    longer compete with the effects for its memory; with an arcade set about two thirds of the voice samples
+    (all that match an arcade sample) are the arcade's recordings (12 kHz instead of 3 to 9 kHz, at their full length), converted at build time;
   - restored frames as in 1.0, now checked against the arcade data animation by animation (fixed: Blackheart's walk
     forward and back mixed arcade and PlayStation frames); ARCADE FRAMES is no longer an option (always on with
     8 MB);

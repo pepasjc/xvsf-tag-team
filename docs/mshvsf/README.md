@@ -60,7 +60,7 @@ set gives the same frames), the image carries the 8 MB loader. On a machine with
 - animation frames the PlayStation port dropped, rebuilt from the arcade graphics at build time (every restored
   animation is checked against the arcade data: an animation is restored completely or not at all);
 - voices: the character and announcer voices are streamed from the extra memory instead of sharing the sound
-  chip's memory, and with an arcade set they are the arcade's recordings (12 kHz instead of 3 to 9 kHz, at full
+  chip's memory, and with an arcade set about two thirds of them are the arcade's recordings (12 kHz instead of 3 to 9 kHz, at full
   length), converted at build time;
 - "8MB" before the version line on the main menu.
 
