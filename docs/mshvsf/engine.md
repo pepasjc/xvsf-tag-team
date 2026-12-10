@@ -61,7 +61,7 @@ Many fields sit 0x30 higher than in X-Men vs. Street Fighter (life `+0x254` ther
 - Battle-scene init `0x800516c0`: battle loader call at `0x80051738`, then `0x80064e9c` (`0x80051754`), HUD and
   match init `0x800558ac`, object init `0x80039ab4`.
 - Scene 12: when `0x80025070` is 0 (a win) it loads the win-quote overlay and portrait, then scene 4's map overlay
-  picks the next opponent and stage. When it is not 0 the game takes its own short path: scene 12 skips the quote
+  picks the next opponent and stage. When it is not 0 the game takes a short path: scene 12 skips the quote
   and scene 4 (`0x8004e81c` → `0x8004e8a8`) picks the next opponent and stage without the map and goes straight
   to the battle load. The START shortcut uses that path.
 
@@ -128,7 +128,7 @@ stack. The game uses scratchpad `0x1f800000-0x1f8000ff` only.
 
 With the mode flag at 0 the HUD (four bars, the portrait following the point character), the CPU's tag logic,
 Variable Counter (block, back / down-back / down + HP+HK, 1 level) and Variable Combination (QCF + HP+HK,
-2 levels) are the game's own CROSS OVER code. The patch does not change them, so they were not mapped further.
+2 levels) are the stock CROSS OVER code. The patch does not change them, so they were not mapped further.
 
 ## Secret characters and the select screen
 
@@ -171,7 +171,7 @@ Variable Counter (block, back / down-back / down + HP+HK, 1 level) and Variable 
   `0x8007b4d4`). Any reuse needs a scan of every code file on the disc (`*.A0`, `*.BIN`, `*.ARC`) and a run-time
   fill test.
 - Kernel RAM below `0x80010000`: emulators leave it zero, but on a real PlayStation (SCPH-5500 with a PSIO) parts
-  of `0x8000C000-0x8000EFFF` hold BIOS and loader data, and the PS2 / PS3 PS1 BIOS keeps its own tables at
+  of `0x8000C000-0x8000EFFF` hold BIOS and loader data, and the PS2 / PS3 PS1 BIOS keeps tables at
   `0x8000A8D0-0x8000AD60` and `0x8000B1A0-0x8000B7A8`. The spans the patch uses there were proven free on real
   hardware, and the achievements loader checks the BIOS date and stays out on a PS2 or PS3.
 - Scratchpad: the game uses `0x1f800000-0x1f8000ff` in a fight.

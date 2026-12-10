@@ -9,7 +9,7 @@ These are working notes, verified as far as the patch needed them; anything not 
 
 ## Disc
 
-- All game data is in `DAT/`, read through the game's own file table at `0x800255e4` (8-byte entries: BCD MSF,
+- All game data is in `DAT/`, read through a file table in the executable at `0x800255e4` (8-byte entries: BCD MSF,
   size) by `0x80024800(index, dest)`, not through the ISO directory. Music is XA (37.8 kHz stereo).
 - Per character:
   - `PLxx_10.A0` (483-566 KB), with three sections:
@@ -242,7 +242,7 @@ jumps at `0x8003c3f4`, records relative to `+0x60` at `0x8003c340`).
 - Statically unreferenced code is not always dead (stage overlays and the ending call into the executable); any
   reuse needs a scan of every code file on the disc and a run-time fill test.
 - Kernel RAM below `0x80010000`: on a real PlayStation with a PSIO parts of `0x8000C000`-`0x8000EFFF` hold BIOS and
-  loader data, and the PS2 / PS3 PS1 BIOS keeps its own tables at `0x8000A8D0`-`0x8000AD60` and
+  loader data, and the PS2 / PS3 PS1 BIOS keeps tables at `0x8000A8D0`-`0x8000AD60` and
   `0x8000B1A0`-`0x8000B7A8`. The spans the patch uses there were proven free on real hardware.
 - Scratchpad: the player sprite path runs with the stack pointer inside the scratchpad, so code hooked there must
   not use the stack.

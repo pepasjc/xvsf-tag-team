@@ -30,7 +30,7 @@
 - Botões padrão: HP = R1, HK = R2, 3P = L1, 3K = L2 (ou seja, a troca é R1 + R2).
 
 ## xvsf: Quadros restaurados (opcional, 8 MB)
-- Montada junto com o seu próprio ROM set do arcade, a imagem também leva quadros de animação que a versão de PlayStation cortou, convertidos dos gráficos do arcade na hora da montagem.
+- Montada com um ROM set do arcade, a imagem também leva quadros de animação que a versão de PlayStation cortou, convertidos dos gráficos do arcade na hora da montagem.
 - Restaurados: Wolverine, Cyclops, Storm, Rogue, Gambit, Sabretooth, Juggernaut, Magneto, Dhalsim, Zangief e Cammy (animações do corpo e, onde a versão de PlayStation cortou, capas, rastros de golpes e raios), três sprites cortados do Ryu e a tela de seleção de personagens.
 - Não restaurados: Ken, Chun-Li, M. Bison, Akuma, Charlie e Apocalypse usam os quadros da versão de PlayStation. Alguns golpes dos personagens restaurados também mantêm os quadros originais do port.
 - Os quadros só são usados num console com 8 MB de RAM (uma opção do emulador, como o "Enable 8MB RAM" do DuckStation, ou um console/core de FPGA preparado para isso). Aí o menu principal mostra "8MB" depois da versão, e o EX OPTIONS ganha a linha ARCADE FRAMES ON / OFF. Num console comum de 2 MB, a mesma imagem roda como o tag hack normal.
@@ -41,9 +41,9 @@
 - Quatro personagens completos precisam de uns 2,0 MB; só há uns 1,24 MB livres. Os sprites dos personagens são recodificados com um codec mais compacto e decodificados por uma rotina colocada dentro do jogo, o código dos personagens é realocado na hora do carregamento, e um novo carregador de lutas junta tudo e escolhe, a cada luta, a codificação de sprites mais rápida que ainda cabe.
 
 ## mshvsf: O que isto faz
-- Os modos Arcade e Versus viram um jogo de tag-team de verdade: dois personagens completos de cada lado, com as regras de troca do próprio modo Cross Over do jogo.
+- Os modos Arcade e Versus viram um jogo de tag-team: dois personagens completos de cada lado, com as regras de troca do modo Cross Over do jogo.
 - Troque com **HP + HK** (R1 + R2 no padrão). Uma barra de vida por personagem; só quem está no banco recupera vida; um personagem nocauteado é substituído pelo parceiro e o round acaba quando os dois caem.
-- Cada personagem da luta usa o seu próprio banco de som completo (parceiros incluídos), reconstruído a partir do seu disco.
+- Cada personagem da luta usa o seu banco de som completo (parceiros incluídos), reconstruído a partir do seu disco.
 - O modo Training também usa as regras de troca, e os personagens secretos são escolhidos segurando SELECT (Apocalypse: SELECT seis vezes no Akuma).
 - START depois de uma luta vencida pula a fala de vitória e o mapa.
 - **VERSUS CPU** no menu principal (logo abaixo de VERSUS): quem escolhe monta os dois times e luta contra a CPU.
@@ -57,8 +57,8 @@
 - No PS2 ou no PS3 elas se desligam sozinhas e o jogo roda normalmente.
 
 ## mshvsf: Quadros restaurados (opcional, 8 MB)
-- Com o seu ROM set do arcade, a imagem também leva quadros de animação que a versão de PlayStation cortou, reconstruídos dos sprites do arcade na hora da montagem.
-- A imagem de 8 MB tem tudo da 1.1, mais **vozes melhoradas**: as vozes vêm da memória extra com qualidade total, e 345 amostras de voz são as gravações do próprio arcade (cerca de 12 kHz, duração completa), convertidas na montagem a partir do seu ROM set. Cada animação restaurada é conferida com os dados do arcade (restaurada inteira ou não).
+- Com um ROM set do arcade, a imagem também leva quadros de animação que a versão de PlayStation cortou, reconstruídos dos sprites do arcade na hora da montagem.
+- A imagem de 8 MB tem tudo da 1.1. As vozes vêm da memória extra e são as gravações do arcade (12 kHz em vez de 3 a 9 kHz, com a duração completa), convertidas na montagem a partir do ROM set. Cada animação restaurada é conferida com os dados do arcade (restaurada inteira ou não).
 - Eles só são usados quando o console tem 8 MB de RAM (DuckStation / SwanStation: Settings → Console → Enable 8MB RAM). Aí o menu principal mostra “8MB”. Num console de 2 MB, a mesma imagem roda como o tag hack normal.
 
 ## mshvsf: Compatibilidade

@@ -1,7 +1,7 @@
 # X-Men vs. Street Fighter Tag Hack: achievements
 
 Built into the image (since 1.3): an **ACHIEVEMENTS** page in the main menu (above OPTION MODE), a popup when one
-unlocks, and progress saved in its own memory card file. Nothing is sent anywhere; the set runs on the console.
+unlocks, and progress saved in a separate memory card file. Nothing is sent anywhere; the set runs on the console.
 
 RetroAchievements has no set for X-Men vs. Street Fighter on the PlayStation, so this set was written for the
 tag hack: 28 achievements, 205 points.
@@ -38,12 +38,12 @@ tag hack: 28 achievements, 205 points.
 | 28 | Rival Showdown | 5 | Beat a player in Versus mode |
 
 - "Arcade clear with ..." counts when that character is on your team, as first or second pick.
-- Combos count the real hit counter of the character on point.
+- Combos are read from the game's hit counter for the character on point.
 - Achievements count with ARCADE BALANCE on or off.
 
 ## Memory card
 
-- Progress goes into its own save file on a memory card (slot 1 or 2). The page's first line shows where it is saved, or "NO MEMORY CARD" / "MEMORY CARD FULL".
+- Progress goes into a separate save file on a memory card (slot 1 or 2). The page's first line shows where it is saved, or "NO MEMORY CARD" / "MEMORY CARD FULL".
 - Without a usable card the main menu shows "ACHIEVEMENTS NOT SAVED" once, and popups read "UNLOCKED (NOT SAVED)".
   The unlocks wait: the menu checks the card again every few seconds and saves them as soon as it can.
 

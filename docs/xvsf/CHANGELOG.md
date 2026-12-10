@@ -13,12 +13,12 @@ A VERSUS CPU mode, an EX OPTIONS menu, cut arcade content restored, and fixes.
   - ACHIEVEMENT POPUP ON / OFF.
   - INFINITE SUPER METER OFF / ON (default OFF): every fighter's meter stays full, both teams; achievements do not
     unlock while it is ON.
-  - 8 MB: ARCADE FRAMES ON / OFF is an EX OPTIONS row now; OPTION MODE is the game's own again.
-- **Apocalypse's pre-fight dialogue** from the Japanese arcade version is back, with an English text of our own
-  (drawn with the game's own font from your disc).
-- **The chemical plant explodes on the first knock-out**, as in the arcade (the stage changes in the middle of the
+  - 8 MB: ARCADE FRAMES ON / OFF is an EX OPTIONS row now; OPTION MODE is the stock screen again.
+- Apocalypse's pre-fight dialogue from the Japanese arcade version is back, with an English text we wrote
+  (drawn with the game's font, taken from your disc).
+- The chemical plant explodes on the first knock-out, as in the arcade (the stage changes in the middle of the
   fight).
-- **PERFECT** needs the whole team undamaged, as in the arcade (it was given when only the last character standing
+- PERFECT needs the whole team undamaged, as in the arcade (it was given when only the last character standing
   was undamaged).
 - 8 MB: Storm, Gambit and Juggernaut no longer stand still in their idle pose; Juggernaut's walk forward is
   animated again. Every restored animation is now checked against the arcade data and restored completely or not at
@@ -52,16 +52,16 @@ Fixes for the bugs reported on 1.2, a faster after-match flow, an ARCADE BALANCE
 
 ## 1.2 (2026)
 
-- Partners load their full sound bank: a tagged-in or replacement character has all its own voices and
+- Partners load their full sound bank: a tagged-in or replacement character has all its voices and
   sound effects (before, most were silent).
 - The tag voices play (they were silent on the PS1 for every character), as do Juggernaut's KO scream,
   Wolverine's throw sound and an Akuma voice that were missing from the fight banks.
 - 2 MB: teams of four different characters fit by lowering some sample rates, never below the port's
-  lowest. 8 MB: full quality for almost every team, and Wolverine's tag voice from the arcade set.
+  lowest. 8 MB: the disc's sample rates for almost every team, and Wolverine's tag voice from the arcade set.
 - 8 MB: the menu could show the version of a previously played build after a MiSTer core reload; the
   8 MB module is now always read from the disc at boot.
 - The builder and web patcher contain no code from the game: the few original instructions the patch
-  keeps are taken from your own disc at build time.
+  keeps are taken from the disc at build time.
 
 ## 1.1 (2026)
 
@@ -70,7 +70,7 @@ Fixes for the bugs reported on 1.2, a faster after-match flow, an ARCADE BALANCE
 - 8 MB: characters are decoded during loading, so supers with restored frames are much smoother.
 - After a team super or a variable counter, the partner who came in stays on point, as in the arcade.
 - Fixed: specials and supers did not work after a variable counter.
-- The fight against your own partner after Apocalypse is one on one: one life bar per side, no tag,
+- The fight against your partner after Apocalypse is one on one: one life bar per side, no tag,
   one round (issue #1).
 - New boot card: a notice that this is a free fan patch. The first card shows only PEPA SOFT HOUSE.
 - The builder and web patcher no longer need a compiler.

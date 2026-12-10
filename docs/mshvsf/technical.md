@@ -21,10 +21,10 @@ covers what is different in this game.
 MSHvSF's CROSS OVER mode is the arcade tag-team game, and every difference between it and the other fight modes
 reads one byte, `0x800250c7` ("partners are assist-only"). The menu sets it on mode entry: 1 for Arcade, Versus,
 Training and Hero Battle, 0 for Cross Over. It plays the role of X-Men vs. Street Fighter's PS1-mode flag, with one
-difference: here the value 0 is a shipped, fully working mode. So the gameplay needs one patch: at battle init
+difference: here the value 0 is a mode the game ships. So the gameplay needs one patch: at battle init
 (after the battle loader, before match init), set the flag to 0 when every partner is loaded in full in Arcade,
 Versus or Training. Tagging, the four life bars, red-life recovery on the bench, KO replacement, the single round,
-the CPU's tag logic, Variable Counter and Variable Combination and the music change are then the game's own Cross
+the CPU's tag logic, Variable Counter and Variable Combination and the music change are then the stock Cross
 Over code. The stub runs once per battle and adds no work per frame. The attract demo keeps its stock rules.
 
 ## Four full characters
@@ -58,7 +58,7 @@ The stock decoder at `0x8001bd68` is replaced in place by a dispatcher that reco
 | strong | DSH1 | 0.48 | loaded per battle at `0x801fe200` |
 
 DSH1 is the port of the X-Men vs. Street Fighter strong codec: 4-bit pixels in raster order, canonical Huffman
-codes chosen by the neighbouring pixels' context, plus copy-from-above runs. Every tile of all 37,695 sprite tiles
+codes chosen by the neighbouring pixels' context, plus copy-from-above runs. Each of the 37,695 sprite tiles
 decodes to the same bytes as the stock decoder. The files are re-encoded on the user's computer at build time; the
 repository holds only the encoders.
 
@@ -79,7 +79,7 @@ disc, and trap-fill tests through boot, attract, fights and the ending).
 ## Sound
 
 In the original, a partner only had a small helper bank (3 to 11 assist sounds): after a tag or a KO hand-over most
-of its moves, its tag voice and its KO scream were silent. The hack gives every character of a tag battle its own
+of its moves, its tag voice and its KO scream were silent. The hack gives every character of a tag battle its
 full bank. Four stock banks need about 370 KB; sound RAM has about 240 KB for them. So:
 
 - win-quote voices (never requested in a fight) are left out of the fight banks;
@@ -118,7 +118,7 @@ unchanged. With 8 MB:
 - all four characters run from upper RAM in the stock sprite format (no slower encodings);
 - a file cache from `0x80271000` keeps characters between fights (least recently used first, checked by a word sum
   on reuse), so loading is shorter;
-- the full-quality sound banks are used;
+- the sound banks are not resampled;
 - with an arcade ROM set, a character's animation records whose PlayStation frame is not its
   arcade sprite get a new frame converted from the arcade graphics at build time; the loader points the game at
   the extended frame table. ARCADE FRAMES OFF in OPTION MODE loads the stock files instead (from the next fight).
@@ -126,7 +126,7 @@ unchanged. With 8 MB:
 ## The builder
 
 `builder/build.py` recognises the game from the files on the disc (`builder/games.py`) and hands MSHvSF to
-`builder/mshb`. As for X-Men vs. Street Fighter, the input is checked by SHA-1, all of our MIPS code is stored
-compiled in `builder/data/mshvsf/blobs/` with the game's own instructions stored as references filled in from the
+`builder/mshb`. As for X-Men vs. Street Fighter, the input is checked by SHA-1, all of the patch's MIPS code is stored
+compiled in `builder/data/mshvsf/blobs/` with the game's instructions stored as references filled in from the
 user's disc, the sprite tiers and sound levels are encoded at build time, and the result is checked against the
 reference SHA-1 (`builder/data/mshvsf/known.json`). See [BUILDING.md](../../BUILDING.md).

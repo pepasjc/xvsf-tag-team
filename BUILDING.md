@@ -1,7 +1,7 @@
 # Building
 
-Everything here runs from a checkout of this repository on Windows, Linux or macOS. You need your own disc image,
-and for the restored frames your own arcade ROM set; nothing from either is in the repository. One builder makes
+Everything here runs from a checkout of this repository on Windows, Linux or macOS. You need a disc image,
+and for the restored frames an arcade ROM set; nothing from either is in the repository. One builder makes
 every hack: it recognises the game from the files on the disc.
 
 ## Requirements
@@ -45,7 +45,7 @@ each stage: [builder/README.md](builder/README.md).
 | `--name NAME` | base name of the output files |
 | `--work DIR` | keep the work directory; the re-encoded sprites (and sound levels) are reused on the next run |
 | `--jobs N` | processes for the encoders |
-| `--verbose` | print the tools' own output |
+| `--verbose` | print the tools' output |
 
 ### X-Men vs. Street Fighter only
 
@@ -53,7 +53,7 @@ each stage: [builder/README.md](builder/README.md).
 |---|---|
 | `--no-menu-version` | no version line on the main menu (2 MB build only; with restored frames the line carries the 8MB indicator) |
 | `--plain` | no boot card and no version line; the plain images the regression references were made with |
-| `--buttons stock` | the game's own button layout instead of HP = R1, HK = R2, 3P = L1, 3K = L2 |
+| `--buttons stock` | the stock button layout instead of HP = R1, HK = R2, 3P = L1, 3K = L2 |
 | `--tool-flag=--nosound` | the 1.1 image (2 MB only, without the 1.2 sound banks and everything newer) |
 | `--tool-flag=--nospeed` | the 1.0.1 image (2 MB only, without the 1.1 speed-ups and everything newer) |
 
@@ -74,7 +74,7 @@ final-boss freeze fix and the Blackheart fix; EX OPTIONS, ARCADE BALANCE and VER
 ### Marvel vs. Capcom
 
 The builder makes the two release images only (2 MB; 8 MB with `--arcade mvsc.zip`); the options above
-do not apply, except `--out`, `--name`, `--work`, `--jobs` and `--chd`. The MvC build runs the hack's own tools unmodified
+do not apply, except `--out`, `--name`, `--work`, `--jobs` and `--chd`. The MvC build runs the hack's tools unmodified
 from the frozen copy in `builder/data/mvc/tools` (sources under `games/mvc/tools/`, shared parts in `tools/` and
 `common/`), with the MIPS toolchain's results recorded in `builder/data/mvc/tc`; see
 [builder/README.md](builder/README.md).
@@ -95,7 +95,7 @@ The page has no options and is available in English and Brazilian Portuguese.
 The code that runs on the PlayStation is stored assembled in `builder/data/blobs/`: one file per piece,
 named by its SHA-1, and `manifest.json`, which maps every code-generating function in `tools/` and its
 arguments to its piece. A normal build only reads these, so neither the builder nor the web patcher needs a
-compiler. Where our code keeps some of the game's own instructions, a blob holds a reference to your disc
+compiler. Where our code keeps some of the game's instructions, a blob holds a reference to your disc
 instead of the words, and the builder fills them in from your image. The sources:
 
 | Source | What it is |
@@ -106,7 +106,7 @@ instead of the words, and the builder fills them in from your image. The sources
 | `tools/speed/upload/`, `quad/`, `frame/`, `logic/` | the 1.1 sprite upload, quad builder, main loop and GPU queue, game logic; `frame/bgtile.py` and `bghand.py` generate the stage background rewrites |
 | `tools/snd/sndres.S`, `snddir.c`, `snd.h` | the 1.2 sound code: resident part and the sound directory (`tools/sndpatch.py` assembles them; `tools/snd/*.py` rebuild the sound banks from your disc at build time) |
 | `tools/ap8/` | the 8 MB boot stub and module |
-| `tools/logo/` | the boot cards (`logo.S`, `card2.S`; `card.bin` and `card2.bin` are the cards' own artwork) |
+| `tools/logo/` | the boot cards (`logo.S`, `card2.S`; `card.bin` and `card2.bin` are the cards' artwork) |
 | `tools/*patch.py` | patches assembled by `tools/mipsasm.py` (tag, HUD, CPU, rounds, music, START skip, ARCADE BALANCE, ...) and the version line |
 | `tools/ach/` | the achievements runtime (`ach.c`, `eval.c`, `copy.S`, `start.S`; shared with MSHvSF) and the XvSF port and set (`xvsf/`); `xvach.py` patches it in |
 | `tools/skip/xvskip.c` | the START skip |
@@ -127,7 +127,7 @@ for the load-delay check of the speed modules. It is found through `XVSF_MIPS_PR
    `python tools/speed/logic.py build`, `python tools/speed/frame.py build` (in this order: `frame` reads
    `decode`'s symbols; the upload module is compiled on the fly). `frame.py build` reads the original stage
    files from `disc/files/P/P4/` in the repository root (extract them from your disc image).
-2. Re-bake the blobs with record-mode builds, which run the tools' own code generation instead of reading
+2. Re-bake the blobs with record-mode builds, which run the tools' code generation instead of reading
    the blobs and store the results:
 
        python builder/build.py --disc … --out OUT --record-blobs

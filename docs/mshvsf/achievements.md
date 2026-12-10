@@ -1,11 +1,11 @@
 # Marvel Super Heroes vs. Street Fighter Tag Hack: achievements
 
 Built into the 1.0 image: an **ACHIEVEMENTS** page in the main menu, a popup when one unlocks, and progress saved
-in its own memory card file. Nothing is sent anywhere; the set runs on the console.
+in a separate memory card file. Nothing is sent anywhere; the set runs on the console.
 
 The set is adapted from the RetroAchievements set for this game
 ([game 16340](https://retroachievements.org/game/16340)), by **Lowsun**. Every achievement keeps its goal; the
-conditions were rewritten for the tag hack (single-round fights, either member of your team counts, the game's real
+conditions were rewritten for the tag hack (single-round fights, either member of your team counts, the game's
 hit counter for the combo achievements). 46 achievements, 420 points.
 
 | # | Title | Points | Goal |
@@ -58,11 +58,11 @@ hit counter for the combo achievements). 46 achievements, 420 points.
 | 46 | The First Mutant Ascends | 10 | Finish Arcade mode with Apocalypse on your team (default or higher difficulty) |
 
 - "Finish Arcade mode with ... on your team" counts that character as first or second pick.
-- "Default or higher difficulty" is the set's own condition: the game's default difficulty setting or a harder one.
+- "Default or higher difficulty" is a condition of the RetroAchievements set: the game's default difficulty setting or a harder one.
 
 ## Memory card
 
-- Progress goes into its own save file on the memory card. Without a usable card the game shows "NO MEMORY CARD"
+- Progress goes into a separate save file on the memory card. Without a usable card the game shows "NO MEMORY CARD"
   or "CARD FULL" and "ACHIEVEMENTS NOT SAVED" once after the main menu; unlocks wait until the card can be written.
 
 ## When they switch off

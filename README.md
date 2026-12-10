@@ -14,14 +14,13 @@ How it was made (memory layout, speed work and the hardest bugs): **[Making of t
 
 [![X-Men vs Street Fighter Tag Hack trailer](https://img.youtube.com/vi/aVJAqBGNwyk/maxresdefault.jpg)](https://youtu.be/aVJAqBGNwyk)
 
-- Four full characters, tag with HP + HK, two life bars per side, KO hand-over, a CPU that tags, full sound for
-  every character, a rewritten sprite engine.
+- Four full characters, tag with HP + HK, two life bars per side, KO hand-over, a CPU that tags, every character's
+  voices and sound effects, full speed in normal play.
 - New in 1.4: VERSUS CPU in the main menu, an EX OPTIONS menu (ARCADE BALANCE, STAGE ANIM, achievement popups,
   INFINITE SUPER METER), Apocalypse's pre-fight dialogue, the chemical plant exploding on the first KO, the arcade's
   PERFECT rule, and the 8 MB idle animation fix.
-- Also: START skips the end of a won match, ARCADE BALANCE (the arcade's meter gain and super rules),
-  built-in achievements.
-- With 8 MB of RAM and your own arcade ROM set: restored arcade animation frames.
+- Also: START skips the end of a won match, built-in achievements.
+- With 8 MB of RAM and an arcade ROM set: restored arcade animation frames.
 
 Features and hashes: **[docs/xvsf](docs/xvsf/README.md)** ·
 [changelog](docs/xvsf/CHANGELOG.md) · [achievements](docs/xvsf/achievements.md) ·
@@ -32,13 +31,12 @@ Features and hashes: **[docs/xvsf](docs/xvsf/README.md)** ·
 [![Marvel Super Heroes vs Street Fighter Tag Hack trailer](https://img.youtube.com/vi/ms0N8HAE9A0/maxresdefault.jpg)](https://youtu.be/ms0N8HAE9A0)
 
 - Every Arcade, Versus and Training match becomes a 2-on-2 tag battle with four different, full characters, with
-  the tag rules of the game's own Cross Over mode. Every team fits on every stage.
+  the tag rules of the game's Cross Over mode. Every team fits on every stage.
 - Full sound banks for partners, secret characters without unlocking, START skip, built-in achievements.
 - New in 1.1: VERSUS CPU in the main menu, Norimaro selectable, an EX OPTIONS menu (STAGE ANIM, achievement
   popups, ARCADE BALANCE, INFINITE SUPER METER), and fixes for the final-boss freeze and Blackheart's 8 MB walk.
-- With 8 MB of RAM and your own arcade ROM set: every 1.1 feature plus original sprite quality, characters cached
-  between fights, restored animation frames and enhanced voices (streamed at full quality; the arcade's own
-  recordings for 345 voice samples).
+- With 8 MB of RAM and an arcade ROM set: sprites and voices taken from the arcade ROMs, characters kept loaded
+  between fights, and restored animation frames.
 
 Features and hashes: **[docs/mshvsf](docs/mshvsf/README.md)** ·
 [changelog](docs/mshvsf/CHANGELOG.md) · [achievements](docs/mshvsf/achievements.md) ·
@@ -50,11 +48,11 @@ Features and hashes: **[docs/mshvsf](docs/mshvsf/README.md)** ·
 
 - Every Arcade and Versus match becomes a 2-on-2 tag battle with four different, full characters plus a special
   partner (assist): ROULETTE (the arcade's roulette), NORMAL or OFF.
-- Onslaught playable, Variable Cross (Duo Team Attack) with your real partner, a CPU that tags, full sound banks
+- Onslaught playable, Variable Cross (Duo Team Attack) with your partner, a CPU that tags, full sound banks
   for partners and assists, built-in achievements.
 - VERSUS CPU in the main menu and an EX OPTIONS menu (STAGE ANIM, INTRO, achievement popups, ASSISTS, ARCADE
   BALANCE, INFINITE SUPER METER), saved with the game's memory card save.
-- With 8 MB of RAM and your own arcade ROM set: arcade animation frames, full-resolution effects and arcade voices.
+- With 8 MB of RAM and an arcade ROM set: arcade animation frames, full-resolution effects and arcade voices.
 
 Features and hashes: **[docs/mvc](docs/mvc/README.md)** ·
 [changelog](docs/mvc/CHANGELOG.md) · [achievements](docs/mvc/achievements.md) ·
@@ -62,8 +60,8 @@ Features and hashes: **[docs/mvc](docs/mvc/README.md)** ·
 
 ## How to patch
 
-No patched game is distributed. The patcher turns your own disc image (and, optionally, your own arcade ROM set)
-into the patched image on your computer. It recognises the game by itself.
+No patched game is distributed. The patcher builds the patched image on your computer from a disc image and,
+optionally, an arcade ROM set. It detects which of the three games the disc is.
 
 | Game | Disc you need (redump BIN/CUE) | SHA-1 of the `.bin` |
 |---|---|---|

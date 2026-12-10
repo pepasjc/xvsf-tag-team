@@ -47,9 +47,8 @@ assist or a team super but not to fight; the tag button does nothing.
 
 The tag rules themselves are all in the executable, switched by one flag (`0x8007b75d`, 1 in Arcade and Versus,
 0 in Cross Over): the tag move, the four life bars, the KO hand-over, the single round, bench regeneration, the
-CPU's team logic. The hard part is memory. A character's code and data are 65-134 KB (X-Men vs. Street Fighter's
-are much smaller), its sprite file 360-490 KB in the stock RLE, and four of them need about 1.48 MB even with a
-good codec, against about 1.33 MB the battle leaves free. Measured against the other two games, MvC carries about
+CPU's team logic. The limit is memory. A character's code and data are 65-134 KB, its sprite file 360-490 KB in the stock RLE, and four of them need about 1.48 MB even
+compressed, against about 1.33 MB the battle leaves free. Measured against the other two games, MvC carries about
 89 KB of resident code per character (X-Men vs. Street Fighter 55 KB) and 65 KB of tables (its per-frame box data
 alone averages 28 KB, against 2.6 KB), so its sprites have about 280 KB less room and need denser, slower codecs.
 
@@ -63,7 +62,7 @@ Everything is loaded from the disc at the start of a battle and nothing during t
 
 | Address | Contents |
 |---|---|
-| up to about `0x800b8d58` | executable, stage, common effects, the GPU primitive pool (capped to what the game really uses) |
+| up to about `0x800b8d58` | executable, stage, common effects, the GPU primitive pool (capped to what the game uses) |
 | region | special partners first, then the four characters in slot order: P1 main, P2 main, P1 partner, P2 partner |
 | below `0x801fd400` | a reserve that the plan never touches: the strong-tier payload, the VRAM cache's image, the winner's frozen sprite at the post-battle loading screen (`0x801fa280`, see below) |
 | `0x801fd400` | the decoders and the patch's resident code, copied there after the last disc read |
@@ -122,7 +121,7 @@ sprite decode arena (`0x80092c40`, idle during the load), checks its word sum an
    penalty. The planner is monotone and exact (it never trades a faster plan for a slower one); in battles with
    special partners a greedy planner keeps the load time down. Every four-character team on every stage fits;
 3. it reads each character in slot order: the sound bank, the code with its relocation table (relocated in place,
-   then the character's own init routine), the small sprite set whose pixels go to SPU RAM, and the sprite file of
+   then the character's init routine), the small sprite set whose pixels go to SPU RAM, and the sprite file of
    the chosen tier, registered with the engine's set table;
 4. after the last read it copies the decoders and resident code to the top of RAM and loads the two mains' super
    cut-in portraits into the end of the decode arena; a super's cut-in then decodes in bands so that it does not
@@ -134,14 +133,14 @@ unchanged.
 ### Tagging
 
 - **Rules.** A battle-init stub (`0x80045fc8`) sets the Versus flag `0x8007b75d` to 0 when the loader loaded four
-  full characters; the post-battle phase puts it back. With 0 the game runs its own Cross Over code: tag with HP + HK
+  full characters; the post-battle phase puts it back. With 0 the game runs the stock Cross Over code: tag with HP + HK
   (R1 + R2 by default), the partner jumps in with an attack, four life bars, red life recovered on the bench, one
   round decided by team life, a knocked-out character replaced by the partner. Because MvC switches a tag by
   activating the other object (it does not exchange objects), each object keeps its character for the whole fight
   and the engine's per-character tables, indexed by character id, hold all four side by side.
 - **CPU.** The stock CPU never tags: its branch of the tag routine (`0x80055fa8`) waits for an AI command the
   PlayStation CPU almost never issues, then leaves anyway. The patch replaces that branch with a rule on the game's
-  own random numbers (`0x8003bc88`) that tags at the arcade's rate, 1-3 tags per 6,000 frames, measured on the arcade
+  random numbers (`0x8003bc88`) that tags at the arcade's rate, 1-3 tags per 6,000 frames, measured on the arcade
   game in an emulator. The stock veto (busy, in the air, partner knocked out) still applies. In Arcade, where the
   stock CPU team has no partner, the loader gives the CPU a random partner different from the other three.
 - **Variable Cross (Duo Team Attack).** The engine has the Duo: QCB + HP + HK at super level 2 or more (team-super
@@ -181,7 +180,7 @@ Every tag battle also has the special partners, as in the arcade.
 
 A boot stub at the executable's entry point draws two cards before any game code runs: the PEPA SOFT HOUSE logo,
 then a notice that this is a free fan patch, over panels with six select-screen portraits (Spider-Man, Captain
-America, Wolverine, Ryu, Mega Man, Strider). The repository holds only the card's own layer; the portraits are
+America, Wolverine, Ryu, Mega Man, Strider). The repository holds only the card's layer; the portraits are
 decoded at build time from the user's disc (`SP_SEL4.DSP` and the colours in `SEL01.ARC`). The code and picture live
 in the executable's zero area (`0x80100000`-`0x80140000`), which the game clears and uses later; the stub chains to
 the game's entry point.
@@ -263,7 +262,7 @@ decode work; each one was checked for exact output, and the speed was measured i
 
 When a player's frame group changes, the engine decodes every tile of the new group. The patch predicts the next
 group from the animation script (the engine already resolves the next record into `+0x34`) and decodes it in the
-time the CPU waits while the GPU draws the frame. It runs after DrawSync (overlapping the GPU's own memory traffic
+time the CPU waits while the GPU draws the frame. It runs after DrawSync (overlapping the GPU's memory traffic
 lost speed on hardware), and DSR1 tiles are decoded in row slices so a large tile does not stall a frame. Its
 hooks go through kernel-RAM gates that call it only inside a battle the tag loader loaded.
 
@@ -286,8 +285,8 @@ to 54, supers 37 to 51.
 Each sprite file has streams that are drawn rarely or never in a fight: taunts, intros, win poses, rare KO poses,
 up to 24 KB per file. In battles with special partners those streams are stored in free SPU RAM, which lets the
 characters use faster tiers. A fake decoder section routes a request for such a tile to a fetch by DMA from SPU RAM
-before the decode. The game's own sound library waits for its SPU transfers through the DMA interrupt, so the fetch
-masks that interrupt and clears its flag; it also waits for the transfer to finish completely before the decode
+before the decode. The game's sound library waits for its SPU transfers through the DMA interrupt, so the fetch
+masks that interrupt and clears its flag; it also waits for the transfer to finish before the decode
 starts.
 
 ### Smaller changes
@@ -302,7 +301,7 @@ starts.
 
 ## Sound
 
-Every character of a tag battle, partners included, plays its own full sound bank (`CHRxx_0.SE`); before, a partner
+Every character of a tag battle, partners included, plays its full sound bank (`CHRxx_0.SE`); before, a partner
 had only the few ids of its cut-down bank. Four full banks do not fit the SPU next to the common bank and the
 small sprite sets, so:
 
@@ -329,9 +328,9 @@ file (`OPDEMO.ARC`), so the stock OPTION MODE screen is unchanged. Its rows are 
 ASSISTS, ARCADE BALANCE and INFINITE SUPER METER (each a byte in RAM the patch reads at its own point: at the
 battle load, every frame, or at the character pick).
 
-The rows are saved with the game's own option save. The game's 0x500-byte save file has unused bytes inside its
+The rows are saved with the game's option save. The game's 0x500-byte save file has unused bytes inside its
 checksummed area; the patch's hooks in the save and load routines (`0x8009ec28`, `0x8009edb8`) write the rows there
-with a marker and read them back at boot, and the game's own checksum covers them.
+with a marker and read them back at boot, and the game's checksum covers them.
 
 INFINITE SUPER METER holds every fighter, the CPU too, at level 3 (`+0x298`) every frame; achievements are not
 evaluated while it is on.
@@ -339,7 +338,7 @@ evaluated while it is on.
 ### VERSUS CPU
 
 A main-menu line below VERSUS. The player who confirms it picks both teams; the other side's objects are marked as
-CPU (`+3` = 0), so the game's own AI fights, at the OPTION difficulty. The mode stays VERSUS, which is why
+CPU (`+3` = 0), so the game's AI fights, at the OPTION difficulty. The mode stays VERSUS, which is why
 achievements do not count. The code sits in executable space the game does not use, and the menu line is added by
 the main-menu module of the achievements (below).
 
@@ -364,13 +363,13 @@ Arcade clear and whether any of the player's characters fell.
   game's file table points at the copy), so the game loads them with the main menu. The core calls them when the
   main menu is up: the page, the menu lines (with ACHIEVEMENTS and VERSUS CPU added) and the card. When the attract
   sequence's second intro loads over the module, the core reads it again before the menu uses it.
-- **Memory card.** Its own file (`BASLUS-01059ACH`), written only while the main menu is idle.
+- **Memory card.** A separate file (`BASLUS-01059ACH`), written only while the main menu is idle.
 
 The evaluation costs about one scan line per frame in fights; the popup about three while it is shown.
 
 ## PS2 and PS3
 
-The PS1 BIOS of a PS2 or PS3 keeps its own tables in kernel RAM (`0x8000A8D0`-`0x8000AD60`, `0x8000B1A0`-
+The PS1 BIOS of a PS2 or PS3 keeps tables in kernel RAM (`0x8000A8D0`-`0x8000AD60`, `0x8000B1A0`-
 `0x8000B7A8`). The boot stub reads the BIOS date (`0xbfc00100`); on a PS2 or PS3 BIOS:
 
 - the achievements core is not installed, so the menu has no ACHIEVEMENTS or VERSUS CPU line;
@@ -381,7 +380,7 @@ Everything else, the tag battles included, is the same.
 
 ## The disc
 
-The game reads files through its own file table in the executable (`0x800255e4`, 8 bytes per file), not the ISO
+The game reads files through a file table in the executable (`0x800255e4`, 8 bytes per file), not the ISO
 directory. The build appends new or grown data after the end of the original image (character tiers, the loader,
 the directory, the special partners' files, the menu copy, sound levels), with fresh sector headers and EDC/ECC
 (mode 2 form 1), and points the file table at it where needed. The image stays a single MODE2/2352 track, about

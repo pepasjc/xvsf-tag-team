@@ -44,7 +44,7 @@ not enough to fight. The tag button does nothing, and a knocked-out character en
 Most of the arcade's tag system is still in the executable, switched off by one mode flag
 (`0x8004278c`, 1 in every PlayStation mode): the tag-out move, the swap of the two objects, the four
 life bars, the regeneration of the benched character, the CPU's tag decisions, the music change on a
-KO. The patch turns those parts back on one by one. The real work is memory: four full characters are
+KO. The patch turns those parts back on one by one. The limit is memory: four full characters are
 about 2.0 MB of code and graphics, and about 1.24 MB is free for them during a fight.
 
 ## The 2 MB tag hack
@@ -80,7 +80,7 @@ loader at `0x8002b1ac` and:
    the memory left by the stage (the policy is modelled in `tools/tagpolicy.py`): base where possible,
    mid or fat for characters with heavy supers when there is room, strong only when nothing else fits;
 3. reads the four characters from the top of the heap down, relocates their code, and runs each
-   character's own init routine;
+   character's init routine;
 4. leaves a debug block at `0x80017350` (what it loaded, where, in which tier).
 
 Nothing is read from the disc during a fight, as before.
@@ -88,7 +88,7 @@ Nothing is read from the disc during a fight, as before.
 ### Tagging
 
 - **Tag input** (`tools/tagpatch.py`): a hook in the per-frame player update (the sub-state dispatch at
-  `0x80076dd0`) starts the arcade's own tag-out move when HP + HK are pressed. The partner jumps in with
+  `0x80076dd0`) starts the arcade's tag-out move when HP + HK are pressed. The partner jumps in with
   its attack and the objects are swapped by the game's swap routine (`0x8006b248`). After the
   hand-over the tag is locked for 60 frames, as in the arcade.
 - **Full partners**: the per-object "assist only" flag (`+0x74`) that blocks a partner's special moves
@@ -102,7 +102,7 @@ Nothing is read from the disc during a fight, as before.
   shows its red part. A character that tags in, or replaces a knocked-out partner, loses the red part
   it has not recovered.
 - **CPU** (`tools/aipatch.py`): the CPU's script interpreter already has tag and assist commands; the
-  patch lets the CPU's team moves through, so it tags with the arcade's own logic.
+  patch lets the CPU's team moves through, so it tags with the arcade's logic.
 - **Team super and counter assist** need a partner that is still standing.
 - **Who stays on point** (1.1, `tools/tagpatch.py`): after a team super (variable combination) and after a
   variable counter, the partner who came in stays on point, as in the arcade. The port's end-of-team-move
@@ -117,7 +117,7 @@ Nothing is read from the disc during a fight, as before.
 - **Boss**: Apocalypse has no partner. The player's side keeps both bars and can tag; the boss side has
   one bar.
 - **The fight after Apocalypse** (1.1, `tools/hudpatch.py`): the arcade's last fight is the point
-  character against its own partner, one character per side. The port mirrors the whole team instead,
+  character against its partner, one character per side. The port mirrors the whole team instead,
   which in the hack became a tag match. In arcade mode with both sides mirrored (that fight only), the HUD
   stub sets both partner objects' life and red life to 0 every frame and hides their bars: tag, team
   super, counter, the CPU's tag and the KO replacement all refuse a partner with no life, so the fight is
@@ -168,7 +168,7 @@ dropped. The 8 MB build uses the extra memory to keep those frames.
 - the 8 MB module (`tools/ap8/ap8mod.c`, 14 KB) and the restored content, appended after the end of the
   original disc.
 
-Every hook first asks whether 8 MB is really there: it writes test patterns above 2 MB and checks that
+Every hook first checks that 8 MB is present: it writes test patterns above 2 MB and checks that
 they read back and that the corresponding address below 2 MB did not change (a 2 MB machine mirrors its
 memory over the 8 MB window). Then the module must be in RAM and intact (magic word and checksum), or
 is read from the disc. If either check fails, the hook does exactly what the 2 MB build does. A stock
@@ -266,7 +266,7 @@ lighter team.
 ### Pre-decoded tiles (1.1)
 
 At the end of every battle load the module decodes the tiles of the four characters and of the effects
-file, with the game's own decoder, into the free memory above 2 MB: each tile as a tagged copy
+file, with the game's decoder, into the free memory above 2 MB: each tile as a tagged copy
 (`XRAW`, the old offset, the 4 bpp pixels), and the tile's entry in the sprite file's tile table
 (section 1) is pointed at it. The order is by measured use: `tools/ap8/hot8.json` scores every tile of
 every character by how often it is decoded in play and in burst frames (measured on the 8 MB build with
@@ -281,7 +281,7 @@ send it to video memory straight from the copy. A tile that was not pre-decoded 
 left over the first time it is decoded. Every redirection is undone from the copies' headers before the
 next battle load, effects load, `LOADFILE` and select screen, so the stock files are intact whenever the
 game reads them. The decode adds 0.85 to 1.2 seconds to a battle load. Supers with restored frames
-lose far fewer frames (Chun-Li's Kikoshou: 53.8 to 56.6 loops per second on average).
+lose fewer frames (Chun-Li's Kikoshou: 53.8 to 56.6 loops per second on average).
 
 ## Speed
 
@@ -342,14 +342,14 @@ also played on a real PlayStation before the release.
 
 Result on a stock 2 MB console (Beetle, 10 teams in 12 situations, loops per second): situations below
 full speed went from 98 of 120 in 1.0.1 to about 65; walking, normals and most specials run at full speed
-with four characters loaded. The original
-game, with two characters and no tag, has 41 of 110 below full speed in the same test.
+with four characters loaded. The original game, with two characters and no tag, has 41 of 110 below full
+speed in the same test.
 
 **Prebaked code.** All of the patch's own MIPS code, the speed modules and the stage patches included, is
 stored assembled in `builder/data/blobs/` (one file per piece, named by its SHA-1 and checked on every
 read; `manifest.json` maps each code-generating function and its arguments to its piece). The builder
 and the web patcher install these in place of the generating functions and run no compiler or other
-program. Where a piece keeps some of the game's own instructions, the blob stores a reference (file,
+program. Where a piece keeps some of the game's instructions, the blob stores a reference (file,
 offset, length) instead of the words, filled in from the user's disc. [BUILDING.md](../../BUILDING.md)
 describes re-baking them after a source change.
 
@@ -436,7 +436,7 @@ objects, so the main object is always the one on point), the combo counter, KOs,
 - **Hooks.** The frame routine (popup), the frame's present before `DrawSync` (evaluation and card work) and the
   main-menu routine (the ACHIEVEMENTS item above OPTION MODE and the page). The main-menu overlay is patched in
   RAM when it loads.
-- **Memory card.** Its own file (`BASLUS-00627ACH`), written only from the main menu's idle state. Without a
+- **Memory card.** A separate file (`BASLUS-00627ACH`), written only from the main menu's idle state. Without a
   usable card the menu shows a notice once, popups read "UNLOCKED (NOT SAVED)", and the menu checks the card
   again every few seconds.
 
@@ -445,7 +445,7 @@ shown.
 
 ## The disc
 
-The game reads files through its own file table in the executable (`0x8003d91c`, 8 bytes per file),
+The game reads files through a file table in the executable (`0x8003d91c`, 8 bytes per file),
 not the ISO directory. The build rewrites files in place when they shrink and appends new or grown data
 after the end of the original image, with fresh sector headers and EDC/ECC (mode 2 form 1). The
 character files of all tiers are re-laid in one extent in the order the loader reads them, which also
@@ -455,6 +455,6 @@ shortens seeks. The image stays a single MODE2/2352 track.
 
 `builder/` regenerates every intermediate file from the user's inputs and checks the result against
 SHA-1 references (`builder/data/known.json`): the same inputs give the same image on any machine, in
-the command line and in the browser. Everything that needs a MIPS compiler (the loader, decoders, speed
-modules, stage patches, 8 MB module, boot cards, version line) is stored compiled in `builder/data/blobs/`,
-so a build needs no compiler; changing a source needs the compiler again. See [BUILDING.md](../../BUILDING.md).
+the command line and in the browser. The MIPS code (the loader, decoders, speed modules, stage patches,
+8 MB module, boot cards, version line) comes prebaked from `builder/data/blobs/` (see
+[Speed (1.1)](#speed-11)); changing a source needs the compiler again. See [BUILDING.md](../../BUILDING.md).

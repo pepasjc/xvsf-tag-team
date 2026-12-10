@@ -7,20 +7,20 @@
 - The page recognises the game from the files on your disc and checks the exact dump by its SHA-1. Other releases (Japan, Europe), already patched images and altered dumps are refused, with the reason.
 
 ## mshvsf: What this does
-- Arcade and Versus play as a real tag-team game: two full characters per side, the arcade tag rules of the game's own Cross Over mode.
+- Arcade and Versus play as a tag-team game: two full characters per side, with the arcade tag rules of the game's Cross Over mode.
 - Tag with **HP + HK** (R1 + R2 by default). A life bar per character; regeneration on the bench only; a knocked-out character is replaced by the partner and the round ends when both are down.
-- Every character in a battle plays its own complete sound bank (partners included), rebuilt from your disc.
+- Every character in a battle plays its complete sound bank (partners included), rebuilt from your disc.
 - Training mode uses the tag rules too, and the secret characters are picked by holding SELECT (Apocalypse: SELECT six times on Akuma).
 - START after a won match skips the win quote and the map.
 - **VERSUS CPU** in the main menu (below VERSUS): the player who picks it chooses both teams and fights the CPU.
 - **EX OPTIONS** in the main menu: STAGE ANIM, ACHIEVEMENT POPUP, ARCADE BALANCE (the arcade's meter and defence rules, default OFF) and INFINITE SUPER METER (default OFF; achievements do not unlock while it is ON).
-- **Norimaro** is selectable, with an English ending text of our own.
+- **Norimaro** is selectable, with an English ending text we wrote.
 - Fixed in 1.1: the freeze after the final boss when the partner was on point at the knock-out.
 - The CROSS OVER entry of the main menu is gone (this mode replaces it); the version line on the main menu shows the build.
 
 ## mshvsf: Restored frames (optional, 8 MB)
-- With your arcade ROM set, the image also carries animation frames the PlayStation port dropped, rebuilt from the arcade sprites at build time.
-- The 8 MB image has every 1.1 feature, plus **enhanced voices**: voices are streamed from the extra memory at full quality, and 345 voice samples are the arcade's own recordings (about 12 kHz, full length), converted at build time from your ROM set. Every restored animation is checked against the arcade data (restored completely or not at all).
+- With an arcade ROM set, the image also carries animation frames the PlayStation port dropped, rebuilt from the arcade sprites at build time.
+- The 8 MB image has everything in 1.1. Its voices are streamed from the extra memory, and they are the arcade's recordings (12 kHz instead of 3 to 9 kHz, at full length), converted at build time from the ROM set. Every restored animation is checked against the arcade data (restored completely or not at all).
 - They are used only when the machine has 8 MB of RAM (DuckStation / SwanStation: Settings → Console → Enable 8MB RAM). The main menu then shows “8MB”. On a 2 MB console the same image plays as the normal tag hack.
 
 ## mshvsf: Achievements

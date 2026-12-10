@@ -1,7 +1,7 @@
 # Marvel vs. Capcom Tag Hack: achievements
 
 Built into the 1.0 image: an **ACHIEVEMENTS** page in the main menu, a popup when one unlocks, and progress saved
-in its own memory card file. Nothing is sent anywhere; the set runs on the console.
+in a separate memory card file. Nothing is sent anywhere; the set runs on the console.
 
 The set is adapted from the RetroAchievements set for this game
 ([game 11314](https://retroachievements.org/game/11314)), by **SherryBirkin**. Every achievement keeps its goal;
@@ -106,10 +106,10 @@ Notes:
 
 ## Memory card
 
-- Progress goes into its own save file, `BASLUS-01059ACH`, on the memory card in slot 1 or 2. It is created at the
+- Progress goes into a separate save file, `BASLUS-01059ACH`, on the memory card in slot 1 or 2. It is created at the
   main menu the first time (one block) and read at later boots.
 - New unlocks are written while the main menu is idle, never during a fight or in the option screens, where the
-  game's own card code runs. The page's first line shows where the progress is saved, or "NO MEMORY CARD" /
+  game's card code runs. The page's first line shows where the progress is saved, or "NO MEMORY CARD" /
   "MEMORY CARD FULL"; unlocks then wait until the card can be written.
 - EX OPTIONS **ACHIEVEMENT POPUP OFF** hides the popup and its sound; unlocks are still recorded and saved.
 

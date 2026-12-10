@@ -71,7 +71,7 @@ looked at.
 - Team-move veto `0x8006f84c(obj)`: nonzero while the engine forbids a tag or team move (guard stun,
   opponent in a throw, ...). In PlayStation mode (mode test at `0x8006f850`) it also reports "blocked" while
   the side's `0x80042387` bit is set. Called by the command parser, the tag and counter routines.
-- The arcade's last fight (after the boss) is the point character against its own partner, one per side:
+- The arcade's last fight (after the boss) is the point character against its partner, one per side:
   the arcade sets both partner slots to the boss id with 0 life. The port mirrors the team instead (P1
   main = P1 partner, P2 main = P2 partner, all four with full life); in arcade mode (`0x8004218c` = 1)
   that is the only fight in which both sides are mirrored.

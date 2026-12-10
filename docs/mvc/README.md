@@ -6,7 +6,7 @@
 
 The PlayStation port of Marvel vs. Capcom: Clash of Super Heroes only keeps the arcade's tag battles in CROSS OVER
 mode; in Arcade and Versus the partner is a special partner (assist) only. This hack makes every Arcade and Versus
-match a real 2-on-2 tag battle with four different, complete characters plus a special partner, on a stock 2 MB
+match a 2-on-2 tag battle with four different, complete characters plus a special partner, on a stock 2 MB
 PlayStation.
 
 How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-team/> or the command line, see the
@@ -16,19 +16,19 @@ How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-t
 
 ## What it does
 
-- **Tag battles in every Arcade and Versus match.** Tag with **HP + HK** (R1 + R2 by default), one life bar per
+- Tag battles in every Arcade and Versus match. Tag with **HP + HK** (R1 + R2 by default), one life bar per
   character, red-life recovery on the bench, a knocked-out character is replaced by the partner. The CPU tags at
   about the arcade's rate (the PlayStation CPU almost never did).
-- **Special partners (assists)** in every tag battle. EX OPTIONS **ASSISTS**: **ROULETTE** (default: the arcade's
+- Special partners (assists) in every tag battle. EX OPTIONS **ASSISTS**: **ROULETTE** (default: the arcade's
   roulette, button codes included), **NORMAL** (pick from the grid) or **OFF** (fastest for heavy teams).
-- **Onslaught is playable** in Versus and Arcade, with his own ending. In Arcade you fight on the normal stage
+- Onslaught is playable in Versus and Arcade, with his own ending. In Arcade you fight on the normal stage
   rotation, the select screen shows him on his secret cell, his damage is scaled for a playable fighter (the CPU
   boss is unchanged), and the stage music comes back after a knock-out.
-- **Variable Cross** (Duo Team Attack): quarter-circle back + HP + HK at super level 2 or more, and your real tag
+- **Variable Cross** (Duo Team Attack): quarter-circle back + HP + HK at super level 2 or more, and your tag
   partner joins the attack. The cut-in screen is skipped; the attack starts after the super flash.
 - **VERSUS CPU** in the main menu, right below VERSUS: the player who confirms it (controller 1 or 2) picks both
   teams; the other side is played by the CPU at the OPTION difficulty. Achievements do not count in VERSUS CPU.
-- **EX OPTIONS** in the main menu, saved with the game's own memory card save:
+- **EX OPTIONS** in the main menu, saved with the game's memory card save:
   - **STAGE ANIM** ON / OFF;
   - **INTRO** SIMPLE / STOCK (SIMPLE skips the slow character intro animations; default on 2 MB);
   - **ACHIEVEMENT POPUP** ON / OFF;
@@ -36,27 +36,27 @@ How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-t
   - **ARCADE BALANCE** OFF / ON, default OFF: ON = the arcade's meter gain when blocking and its red-life minimum
     ([details](balance.md));
   - **INFINITE SUPER METER** OFF / ON, default OFF (achievements do not unlock while it is ON).
-- **Achievements** built in: 75 achievements adapted from the RetroAchievements set by SherryBirkin, an
-  ACHIEVEMENTS page in the main menu, popups, progress in its own memory card file.
-- **Voices:** every partner and assist plays its own sound bank; voices get a clarity and loudness correction where
+- Achievements built in: 75 achievements adapted from the RetroAchievements set by SherryBirkin, an
+  ACHIEVEMENTS page in the main menu, popups, progress in a separate memory card file.
+- Voices: every partner and assist plays its sound bank; voices get a clarity and loudness correction where
   four banks share the sound memory.
-- **Speed:** a rewritten sprite decoder, decode-ahead and a VRAM tile cache keep typical teams at full speed in
+- Speed: a rewritten sprite decoder, decode-ahead and a VRAM tile cache keep typical teams at full speed in
   normal play.
-- **Boot cards:** PEPA SOFT HOUSE, then a notice that this is a free fan patch. The main menu shows the version,
+- Boot cards: PEPA SOFT HOUSE, then a notice that this is a free fan patch. The main menu shows the version,
   "TAG HACK 1.0".
 
 ## 8 MB
 
-Give the patcher your own arcade ROM set too (`mvsc`) and the image carries the 8 MB loader. On a machine with 8 MB
+With an arcade ROM set as well (`mvsc`), the image carries the 8 MB loader. On a machine with 8 MB
 of RAM (emulator option, MiSTer, modified console) it then uses the extra memory:
 
-- **arcade animation frames**: frames the port cut, converted at build time from your ROM set and checked against
+- arcade animation frames: frames the port cut, converted at build time from the ROM set and checked against
   the arcade data animation by animation (EX OPTIONS > **ARCADE FRAMES** ON / OFF; the INTRO row becomes this row,
   intros are always full on 8 MB);
-- **full-resolution effects** (the 2 MB image draws some, such as Spider-Man's web, at half resolution) and full
+- full-resolution effects (the 2 MB image draws some, such as Spider-Man's web, at half resolution) and full
   character intros; characters cached between fights;
-- **arcade voices**: voices are streamed from the extra memory at full quality, with the arcade's own recordings
-  where they match the PlayStation samples, converted at build time from your ROM set;
+- arcade voices: voices are streamed from the extra memory, and where an arcade recording matches a PlayStation
+  sample, the arcade recording is used, converted at build time from the ROM set;
 - "8MB" before the version line on the main menu.
 
 On a 2 MB console the same image plays exactly like the 2 MB image (it carries both; the 8 MB parts only switch on

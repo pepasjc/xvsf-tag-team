@@ -1,11 +1,11 @@
-# builder — one command from your disc image to the patched image
+# builder: one command from the disc image to the patched image
 
     python builder/build.py --disc "path/to/original.bin" --out OUTDIR
     python builder/build.py --disc original.bin --arcade xmvsfu.zip xmvsf.zip --out OUTDIR
 
 `build.py` recognises the game from the files on the disc (`builder/games.py`) and hands it to its package:
 X-Men vs. Street Fighter `xvb` (this page), Marvel Super Heroes vs. Street Fighter `mshb`, Marvel vs. Capcom `mvcb`
-(sections below). The first form builds the 2 MB tag hack. With `--arcade` (your own arcade ROM set; a clone zip
+(sections below). The first form builds the 2 MB tag hack. With `--arcade` (an arcade ROM set; a clone zip
 followed by its parent zip) the image also carries the 8 MB parts. Output for X-Men vs. Street Fighter:
 `OUTDIR/X-Men vs. Street Fighter (USA) [Tag Hack 1.4].bin` + `.cue` (`… [Tag Hack 1.4 + Restored Frames]` with an
 arcade set; `--name` changes it), `build.log`, and a `.chd` with `--chd` when `chdman` is found (`XVSF_CHDMAN`,
@@ -20,7 +20,7 @@ The default is the **release configuration**: boot card + version line on the ma
 | `--no-logo` | version line only | no boot card |
 | `--no-menu-version` | boot card only | refused: the line carries the 8MB indicator |
 | `--plain` | neither: the plain regression reference | no boot card: the plain 8 MB reference |
-| `--buttons stock` | the game's own shoulder layout (`--nopad`) | the same (`--nopad`, handed on to the 2 MB build inside) |
+| `--buttons stock` | the stock shoulder layout (`--nopad`) | the same (`--nopad`, handed on to the 2 MB build inside) |
 | `--no-achievements` | without the built-in achievements (no `--ach`) | the same |
 
 Requirements: Python 3.11, `numpy`, `numba`. For `--arcade`: the `zopfli` Python module (without it
@@ -39,8 +39,8 @@ bit-identical to the released images (their hashes are in `data/known.json`): `-
 | verify | the image | SHA-1 and size against `data/known.json`; anything else is refused, with the reason (already patched, other region, not this game, not a raw image, altered dump) |
 | extract | the image | `files/…` (every file up to 8 MB), `lba_map.json` |
 | sprites | `files/A/A0/SP_PLxx.NSP`, `A2/SP_EFF1.NSP`, `data/tiles_*.json`, `data/hot_tiles.json` | `build/nspm` (base, XVM1), `build/nsp` (strong, XVH1; 1.0.x), `build/nsph4` (1.1 strong: XVH1 + its most decoded tiles as stock RLE, `xvb/strongrle.py`), `build/nspm4` (mid), `build/nspfat2` (fat), `build/nspm_eff` |
-| arcade (only with `--arcade`) | the ROM zip(s), the image | `ap8content_base/` — `tools/ap/build8.py --direct --shared`; then `ap8content/` — `tools/ap/sel2build.py --base ap8content_base` (second select-screen sprite set); `ap8content_eff/` — `tools/ap/eff2build.py` (common effects file); `ap8content_snd8/` — `tools/ap/snd8build.py` (the arcade samples the PS1 has no sound for: Wolverine's third tag voice) |
-| disc | all of the above, `data/blobs` | the patched image: `tools/mktagdisc.py`, or `tools/mkap8disc.py` (which runs the former inside). On the way the sound banks of every quality level are rebuilt from the image's own sound files (`tools/sndpatch.py`, below; cached in `build/snd/`) |
+| arcade (only with `--arcade`) | the ROM zip(s), the image | `ap8content_base/` from `tools/ap/build8.py --direct --shared`; then `ap8content/` from `tools/ap/sel2build.py --base ap8content_base` (second select-screen sprite set); `ap8content_eff/` from `tools/ap/eff2build.py` (common effects file); `ap8content_snd8/` from `tools/ap/snd8build.py` (the arcade samples the PS1 has no sound for: Wolverine's third tag voice) |
+| disc | all of the above, `data/blobs` | the patched image: `tools/mktagdisc.py`, or `tools/mkap8disc.py` (which runs the former inside). On the way the sound banks of every quality level are rebuilt from the image's sound files (`tools/sndpatch.py`, below; cached in `build/snd/`) |
 | seal | | EDC/ECC of every rewritten sector, in one vectorised pass |
 
 Encoder parameters (recovered by matching the hand-made files byte for byte): base/mid/fat = XVM1 with 48 tables,
@@ -48,7 +48,7 @@ run penalty 8, model threshold 32 (`XVM_MB=32`); mid keeps the tiles of `tiles_m
 union of `tiles_mid.json` and `tiles_fat.json`; a character with an empty mid list has mid = base; effects file =
 XVM1 with 16 tables; strong = XVH1 with 256 tables and 256 classes.
 
-The disc stages **run the project's own tools unmodified** (`xvb/pipeline.py`, class `Tools`): their path
+The disc stages run the project's tools unmodified (`xvb/pipeline.py`, class `Tools`): their path
 constants are pointed at the work directory, the output image they open is a copy-on-write overlay of the input
 (`xvb/cdrom.py`; no 400 MB copy, no whole image in memory), and their per-sector EDC/ECC is deferred. The mapping from the
 builder's options to the tools' flags is `pipeline.tool_flags()` (shared with the web page); `--tool-flag X` hands
@@ -73,12 +73,12 @@ the browser patcher (`patcher/src/kernels.js`). Two things in them are there for
 
 ## Data in this directory
 
-* `data/tiles_mid.json`, `data/tiles_fat.json` — tile numbers per character (measurement results: which tiles
+* `data/tiles_mid.json`, `data/tiles_fat.json`: tile numbers per character (measurement results: which tiles
   are decoded in bursts). Copies of `work/nspm4/tiles.json` and `work/fat/tiles.json`. Their generators
   (`work/nspm4/plan.py`, `work/fat/selfat.py`) need emulator measurement logs and are not part of the build.
-* `data/known.json` — SHA-1/size of the accepted input, and the SHA-1 of the output for the option
+* `data/known.json`: SHA-1/size of the accepted input, and the SHA-1 of the output for the option
   combinations that were built here (`--record-expected`).
-* `data/blobs/` — ALL of our own MIPS code, prebaked: `manifest.json` + one file per blob, named by its SHA-1
+* `data/blobs/`: all of our MIPS code, prebaked: `manifest.json` + one file per blob, named by its SHA-1
   (checked on every read; once the references below are filled in, the result is checked against the SHA-1 the
   manifest records as `resolved`). `calls`: the recorded results of the functions in `tools/` that generate code
   (`pipeline.PREBAKED`: the sprite decoders `nsppatch.patches`, the mipsasm patches `tagpatch` / `hudpatch` / `aipatch`
@@ -95,12 +95,12 @@ the browser patcher (`patcher/src/kernels.js`). Two things in them are there for
 No graphics, sound, code or other data from the game or the arcade ROMs is here. Where a rewritten routine keeps
 some of the original instructions unchanged (or moves them), the blob does not contain those words: it stores a
 reference ("N bytes of file F at offset O", `xvb/gameref.py`), and the builder fills it in from the files of the
-user's own image after the SHA-1 check. In a blob a bytes value is `{"__bytes__": hex}` (nothing of the game in it)
+user's image after the SHA-1 check. In a blob a bytes value is `{"__bytes__": hex}` (nothing of the game in it)
 or `{"__bref__": [hex | [file, offset, count], ...]}`. The rule: no stored byte string contains two consecutive
 32-bit words (at any byte offset) equal to two words at a 4-byte-aligned offset of any file of the original disc,
 unless at least one of the two is trivial (0, 0xffffffff, `jr ra` 0x03e00008, or 1..0xff). The encoder references
 more than the rule asks (every such pair of which at most one word is trivial). `work/release12/optA_scan.py`
-checks the blobs, the patcher's bundle and the page against every file of the original disc. The tools' own
+checks the blobs, the patcher's bundle and the page against every file of the original disc. The tools'
 sources carry the game words they check before patching (stock code) as SHA-1 values only.
 
 ## After the tools or the arcade content builder change
@@ -111,7 +111,7 @@ On the development machine (MIPS compiler, `zopfli`, the arcade sets in `work/ar
     python work/release12/record.py --check             # are the blobs current?
 
 `record.py` empties `data/blobs` (the old copy is kept in `work/release12/blobs_prev_<time>`) and re-bakes it with
-record-mode builds (`build.py --record-blobs`: the tools' own code generation runs, with the compiler; game words in
+record-mode builds (`build.py --record-blobs`: the tools' code generation runs, with the compiler; game words in
 the results become references), checks those images against `tools/mktagdisc.py` / `tools/mkap8disc.py` run
 directly, rebuilds every shipped configuration with no compiler reachable and records the hashes
 (`--record-expected`; the 1.0.1 and 1.1 configurations must reproduce their release hashes), runs the Option A
@@ -120,11 +120,11 @@ goes into the module table), so one baked `mkap8disc.build` serves every arcade 
 
 ## Checks
 
-* `python builder/tests/check_encoders.py` — the 77 re-encoded files against the hand-made ones in `build/`
+* `python builder/tests/check_encoders.py`: the re-encoded sprite files against the hand-made ones in `build/`
   (development machine only).
 * The build prints the SHA-1 and compares it with `data/known.json`; exit status 1 on a difference.
-* `python work/release12/optA_scan.py` — no game words in `data/blobs`, the patcher bundle or `patcher/index.html`.
-* `python work/release12/sndk_check.py` — the JavaScript sound kernels against the numba ones on real samples
+* `python work/release12/optA_scan.py`: no game words in `data/blobs`, the patcher bundle or `patcher/index.html`.
+* `python work/release12/sndk_check.py`: the JavaScript sound kernels against the numba ones on real samples
   (development machine; needs `node`).
 
 ## Marvel Super Heroes vs. Street Fighter (builder/mshb)
@@ -160,11 +160,11 @@ tools/snd/sn8build.py).  No compiler.
 | seal | EDC/ECC of the rewritten sectors | |
 
 How the tools run (`mshb/pipeline.py`): the files the build needs (`pipeline.ROOT_SPEC`: the tools, `common/dsp`, the
-XvSF modules they import, `builder/`) are copied into `<work>/root` with the repository's layout - the browser bundle is
-the same file list - and the tools run from there with their own relative paths; their data directories
+XvSF modules they import, `builder/`) are copied into `<work>/root` with the repository's layout (the browser bundle is
+the same file list), and the tools run from there with their relative paths; their data directories
 (`games/mshvsf/work/loader/files`, `work/dsp/<tier>`, `work/lba_map.json`, `build/snd`, `disc/SLUS_007.93`) are filled
 from the user's disc in that copy, never in the repository.  The harness gives them the user's image as `SRC_BIN`, an
-Overlay for the output image, defers EDC/ECC, and replaces every function that compiles OUR code by its prebaked result
+Overlay for the output image, defers EDC/ECC, and replaces every function that compiles our code by its prebaked result
 (`pipeline.PREBAKED`: the loader blobs, the 8 MB blob and menu code, the sound hook, the speed meter, the gameplay
 patches, the sprite decoders, the speed modules, the boot-card stubs; plus the DSH1 decoder file), from
 `data/mshvsf/blobs` (manifest + blobs named by SHA-1, game words as references to the user's disc: `xvb/gameref.py`).
@@ -183,7 +183,7 @@ Re-baking (development machine, MIPS compiler; holds `games/mshvsf/work/mktag.lo
 
 The 1.1 configurations reproduce games/mshvsf/build/m11_gf1.bin (sha1 `0c782cd7…`) and, with mshvsf or mshvsfu,
 mshvsf_ap8_i23e.bin (`586bf8b5…`, 8 MB with the GitHub #23 fix `--work2`); `--ram8` `e944cd90…` (11 configurations, re-baked 2026-11-27).  Every 8 MB
-image is a DUAL image (builder/mshb/dual.py): the 2 MB build with the same options + the 8 MB build appended, switched over
+image is a dual image (builder/mshb/dual.py): the 2 MB build with the same options + the 8 MB build appended, switched over
 only by a boot-time 8 MB test, so on a 2 MB console it runs exactly the 2 MB disc.
 The 1.0 release configurations reproduced `games/mshvsf/build/mshvsf_rc1.bin` (`mktag.py --meter`: `fed1e957…`) and
 `mshvsf_ap8_rc1.bin` (`mkap8.py --meter`, no content = `--ram8`: `48682176…`); with an arcade set (mshvsf or
@@ -200,7 +200,7 @@ The same command takes the MvC disc (USA, SLUS-01059); `build.py` recognises it 
     python builder/build.py --disc original.bin --arcade mvsc.zip --out OUTDIR                                   # 8 MB + arcade voices
 
 Output `Marvel vs. Capcom (USA) [Tag Hack 1.0].bin` + `.cue` (`… [Tag Hack 1.0 8MB]` with an arcade set), `build.log`,
-`.chd` with `--chd`.  No other options: the images are the finals (data/mvc/configs.json: the tools' own argument list and
+`.chd` with `--chd`.  No other options: the images are the finals (data/mvc/configs.json: the tools' argument list and
 environment of each final, recorded by the bake).  Requirements: Python 3.11, numpy, numba (much slower without),
 scipy (8 MB arcade voices).  No compiler.
 
@@ -218,21 +218,21 @@ What `derived.json` holds per file (kinds): `disc` (a stock file of the disc, by
 effects A0 of a character: the stock A0 with the listed tiles point-sampled, `mvcb/fxhalf.py` = tools/fxhalf build),
 `pair` (store-once pair union A0 + its json: tools/speed5/pairs.py build, `mvcb/pairs.py`), `tier` (a sprite tier file:
 DSH1 / DSM1 / DSR1 / RLE, see below), `diff` (copy runs from other derived / stock files at any offset + our literal
-bytes: the assists' .pix / .tab / variants), `data` (our own data file, `data/mvc/files/<sha1>`: plans, tables,
+bytes: the assists' .pix / .tab / variants), `data` (our data file, `data/mvc/files/<sha1>`: plans, tables,
 decoders).  Every entry carries the SHA-1 it must come out with.
 
-Sprite tiers (`mvcb/tiers.py`): the recipe of a tier file is OUR part only - the codec model read back from the file
-(code tables, context maps, probabilities: the encoder's choices), the frame-group rewrites of our cut tiers as
-"group g shows the parts of group k" (+ coordinate modes), the tile table bytes we changed, the padding - and for each
-coded tile where its content comes from: the same tile of the base DSP (the stock file, the half-res effects A0, the
+Sprite tiers (`mvcb/tiers.py`): the recipe of a tier file holds only our part. That is the codec model read back from
+the file (code tables, context maps, probabilities: the encoder's choices), the frame-group rewrites of our cut tiers as
+"group g shows the parts of group k" (+ coordinate modes), the tile table bytes we changed and the padding; and for each
+coded tile, where its content comes from: the same tile of the base DSP (the stock file, the half-res effects A0, the
 pair union), zeros (tiles our cuts freed), or another base tile.  The builder re-emits every tile stream with the
-encoder's own emission step (`mvcb/codecs.py`: dsh.encode / dsm.encode / codec2/dsr.py with the model given, parse
+encoder's emission step (`mvcb/codecs.py`: dsh.encode / dsm.encode / codec2/dsr.py with the model given, parse
 and entropy coding unchanged), so the file comes out byte for byte; no model search runs (the 2 MB tree took about
 2 hours of encoder search to make).
 
-Our MIPS code (`mvcb/toolbake.py`): the toolchain is prebaked per COMMAND.  Record runs every gcc / as / ld / objcopy /
+Our MIPS code (`mvcb/toolbake.py`): the toolchain is prebaked per command.  Record runs every gcc / as / ld / objcopy /
 nm / objdump command for real and keys it by the tool + its arguments with every input file replaced by the SHA-1 of
-its content (text normalised: machine paths, and runs of `.set` / `#define` lines sorted - generated sources list
+its content (text normalised: machine paths, and runs of `.set` / `#define` lines sorted, since generated sources list
 them in hash-randomised set order) plus the content of every file a source #includes; outputs the Python tools read
 (.bin, nm / objdump text, ld's stderr) are stored (`data/mvc/tc`, game words as references, xvb/gameref.py), the
 others (.o, .elf) as tokens.  The builder replaces `subprocess.run / check_call / check_output / call` while the tools
@@ -247,8 +247,8 @@ about an hour, run it detached through tools/heavyslot.py):
 1. trace: a real build of each configuration in the repository under an audit hook (`work/mvcb/trace.py`: every file
    opened, every toolchain command, every module); the image must equal the final;
 2. classify: every input -> derived.json / rootfiles.json / data/mvc/files (each recipe is checked to rebuild the file);
-3. record: a build in a FRESH tool root filled only from those recipes, with the compiler (toolchain recorded); then
+3. record: a build in a fresh tool root filled only from those recipes, with the compiler (toolchain recorded); then
    the tool files are frozen into data/mvc/tools;
-4. replay: the builder's own path in another fresh root with no compiler reachable; both images must equal the final;
+4. replay: the builder's path in another fresh root with no compiler reachable; both images must equal the final;
    known.json gets the hashes.
 Check: `python work/release12/optA_scan.py --disc games/mvc/disc/mvc.bin --blobs "" --bundle "" --page "" --tree builder/data/mvc`.
