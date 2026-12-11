@@ -78,6 +78,19 @@ into the patched image on your computer. It recognises the game by itself.
 
 Convert a `.chd` back first: `chdman extractcd -i game.chd -o game.cue`. Other regions are not supported.
 
+### What the patch contains
+
+The patcher and the builder carry our code, our tools and the changes recorded against the original disc. Everything
+else is read from your disc image and, for 8 MB, your arcade ROM set. Before each release the page and the builder
+data are scanned against every file of the original disc (`builder/record/optA_scan.py`). Two files contain runs
+that equal data on the disc:
+
+- `builder/data/mshvsf/nori_en.json`: Norimaro's English hyper and taunt frames for MSHvSF. They are built from the
+  arcade set over the disc's own frames, so parts of them equal those frames. They are included so the 2 MB image has
+  them without an arcade set.
+- `builder/data/mshvsf/tools/common/bossbgm.py`: short MIPS instruction sequences of the game's
+  executable, which the tool searches for to find the boss-stage KO music code.
+
 ### Web patcher
 
 Open **<https://pepasjc.github.io/xvsf-tag-team/>** in a desktop browser (Chrome or Edge). The page is available
