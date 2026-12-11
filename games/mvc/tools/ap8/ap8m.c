@@ -97,17 +97,31 @@ u8 *ap8_a0(int idx)
 
 #endif
 
+#ifdef AP8RC
+extern void rc_init(void);
+#endif
 int ap8_modmain(signed char *list)
 {
     u32 *d = m_sdir;
     const u32 *s = (const u32 *)AP8_BSDIR;
     while (d < m_end) *d++ = *s++;
+#ifdef AP8RC
+    rc_init();                                       /* per-match file cache (rc.c): RD -> rc_rd, new load epoch */
+#endif
 #ifdef AP8FR
-#ifdef AP8FR_LAZY
+#if defined(AP8FR_LAZY) && !defined(AP8RC)
     r8list = list;
 #else
     r8_prefetch(list);
 #endif
 #endif
+#ifdef AP8DEFER
+    {
+        int r = tl_main(list);
+        r8_defer_go(r);                              /* partners' records: the rest in the fight intro (ap8r.c, sel8) */
+        return r;
+    }
+#else
     return tl_main(list);
+#endif
 }

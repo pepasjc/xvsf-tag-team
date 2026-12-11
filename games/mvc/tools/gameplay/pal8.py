@@ -73,7 +73,7 @@ def analyse(b, exe_word):
 
 
 FR = (0x800a6280, 0x800a79c0)                     # the 49 fade frame lists (8-B entries), packed by stage_file
-APSITE, APW = 0x~~~~~~~~, (0x~~~~~~~~, 0x~~~~~~~~)  # stage-8 branch of the frame apply: lw s1,0x3c(s2); lui v0,0x8007
+APSITE, APW = 0x8003c51c, (0x8e51003c, 0x3c028007)  # stage-8 branch of the frame apply: lw s1,0x3c(s2); lui v0,0x8007
 APRET = 0x8003c5a8                                  # its epilogue
 
 

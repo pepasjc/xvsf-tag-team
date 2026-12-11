@@ -19,9 +19,9 @@ CFG = dict(
     strings=[(0x80010000, 0x80010620)],
     tables=[(0x80010490, 0x800105f8, 0x80015074, 0x8c220490), (0x800105b0, 0x8001060c, 0x800177a8, 0x8c2205b0)],
     hook=(0x80024d44, 0x0C009227),                                  # jal 0x8002489c (key mapper, end of the builder)
-    mask=(0x80024c08, bytes.fromhex("~~~~~~~~~~~~~~~~")),           # addiu sp,sp,-0x18; sw ra,0x14(sp)
-    stubs=[(0x800145c8, bytes.fromhex("~~~~~~~~~~~~~~~~")),         # printf (A0 0x3f)
-           (0x80014560, bytes.fromhex("~~~~~~~~~~~~~~~~"))],        # puts (B0 0x3f)
+    mask=(0x80024c08, bytes.fromhex("e8ffbd271400bfaf")),           # addiu sp,sp,-0x18; sw ra,0x14(sp)
+    stubs=[(0x800145c8, bytes.fromhex("a0000a2408004001")),         # printf (A0 0x3f)
+           (0x80014560, bytes.fromhex("b0000a2408004001"))],        # puts (B0 0x3f)
     spare=[(0x8001d0f4, 0x8001d14c, b"Library Programs")],
 )
 
@@ -96,6 +96,9 @@ def sel01_patches(mtc):
 # resident in the EXE debug-string block (the copyright spare span is --titlefix's: not used).  mt_select = mtmenu.h's lean one.
 CFG_M = dict(CFG, spans=[CFG["spans"][0]], keep=("mt_tick", "mt_mask_v", "mt_vsconf"))
 DEF_M = dict(MT_VSCPU=1, MT_VSMENU=1, MT_OWN_SELECT=1)
+if "--ps23" in sys.argv:                 # (MvC 1.1 #17) mt_tick calls the PS2 / PS3 tick (gameplay/ps23.py TICK) first
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gameplay")); import ps23
+    DEF_M["MT_PS23"] = "0x%08xu" % ps23.TICK
 
 
 def code_m(): return mtpatch.code(CFG_M, DEF_M)
@@ -107,3 +110,68 @@ def sel01_patches_m(mtc):
     oa, od = mtc["ovl"]
     assert oa == MOD_AT and oa + len(od) <= SEL_BASE + SEL_SIZE
     return [(oa - SEL_BASE, od)]
+
+
+# ---- (MvC 1.1) TEAM VERSUS (mktag --vscpu --teamvs, no --mtap): common/mtap/mtteam.c with mtgame.h + mtteam.h replaces the
+# menu-mode build of the VERSUS CPU row (games/mvc/docs/TEAM_VERSUS.md).  code_m / patches_m (mktag's --vscpu block,
+# mvcach.vsconf_words, ps23) take it when --teamvs is on the command line.  Spans: the debug-string block (as menu mode)
+# + class-N EXE spans (work/exedead/survey.json "never reached", stock in mvc_11_a3; TRAP TEST mvc_11_trtv, CODESPACE.md)
+# + the draw hook 0x80022ffc (`jal 0x800252a0` -> `jal mt_draw`, the first call after the frame begin).
+TEAMVS = "--teamvs" in sys.argv
+NSPANS = [(0x800126b0, 0x800128a8), (0x8001aa1c, 0x8001ab80), (0x8001cf58, 0x8001d0a8), (0x80023438, 0x80023558),
+          (0x800142cc, 0x800143c8), (0x80014188, 0x80014260), (0x8001c5b4, 0x8001c68c), (0x80044c2c, 0x80044cd8),
+          (0x8001a7e4, 0x8001a874), (0x8002bd20, 0x8002bdc8),
+          (0x8001eab0, 0x8001eb30), (0x8001ae2c, 0x8001aea8), (0x80011f88, 0x80012000),
+          (0x8001a96c, 0x8001a9e4), (0x8001abb4, 0x8001ac24), (0x80017738, 0x800177a8), (0x80017508, 0x80017574),
+          (0x800146d4, 0x80014740), (0x8001924c, 0x800192ac), (0x8002bfe4, 0x8002c040), (0x80011a78, 0x80011ac8),
+          (0x8008657c, 0x800865cc), (0x80015f24, 0x80015f70), (0x80022394, 0x800223d8), (0x80013fb0, 0x80013ff0),
+          (0x80086628, 0x80086668)]
+# (2026-11-30 poke trap test, work/teamvs/trapbis2.py: break-filled after the EXE load, boot -> menu -> ARCADE fight;
+#  these class-N runs FAILED (boot / menu code the survey missed): 8001af4c 800114e4 8001ba8c 8001443c 80017114
+#  8001bf14 8001b398 80010b2c 800117cc 80086a2c 80025214 80020e98 800873ac 80024840 8001c238 800247b0 8001b864;
+#  0x80045e88-0x80045f04 passed that but froze the ARCADE START shortcut (regress startcut1/2 on the trap disc mvc_11_trtv3))
+# (MvC 1.1 r6) 0x8001797c-0x80017a04 and 0x80011d50-0x80011dd4 left the list: the TEAM VERSUS code never used them
+# (stock in mvc_11_r5) and gameplay/fix11.py (--winmusic, --vcmusic) owns them now (the packer's result is unchanged).
+FIX11_SPANS = ((0x8001797c, 0x80017a04), (0x80011d50, 0x80011dd4))
+DRAW = (0x80022ffc, 0x0c0094a8)
+CFG_T = dict(CFG, spans=sorted([CFG["spans"][0]] + NSPANS, key=lambda sp: sp[1] - sp[0]),   # (ascending: first fit = best fit)
+             keep=("mt_tick", "mt_mask_v", "mt_vsconf", "mt_draw"), src="mtteam.c", obj="objtv", tries=3000)
+DEF_T = {k: v for k, v in DEF_M.items() if k == "MT_PS23"}
+
+
+def _stock_exe(a, n):
+    E = open(os.path.join(HERE, "..", "..", "disc", "SLUS_010.59"), "rb").read()
+    return E[0x800 + a - 0x80010000:0x800 + a - 0x80010000 + n]
+
+
+def code_t():
+    import struct
+    c = mtpatch.code(CFG_T, DEF_T)
+    c["hooks"].append((DRAW[0], struct.pack("<I", mtbuild_jal(c["sym"]["mt_draw"])), struct.pack("<I", DRAW[1])))
+    return c
+
+
+def mtbuild_jal(t): return 0x0C000000 | ((t >> 2) & 0x03FFFFFF)
+
+
+def patches_t(read):
+    import struct
+    out, c = mtpatch.patches(CFG_T, read, DEF_T)
+    for lo, hi in NSPANS:
+        assert read(lo, hi - lo) == _stock_exe(lo, hi - lo), "teamvs: EXE span %08x-%08x not stock" % (lo, hi)
+    assert read(DRAW[0], 4) == struct.pack("<I", DRAW[1]), "teamvs: draw hook %08x not stock" % DRAW[0]
+    jw = struct.pack("<I", mtbuild_jal(c["sym"]["mt_draw"]))
+    c["hooks"].append((DRAW[0], jw, struct.pack("<I", DRAW[1])))
+    return out + [(DRAW[0], jw)], c
+
+
+if TEAMVS:
+    code_m, patches_m = code_t, patches_t
+elif os.environ.get("TEAMVS_TRAPFILL") == "1":   # TEST discs (trap test of NSPANS): the menu-mode build + `break` in every NSPANS word
+    _patches_m0 = patches_m
+
+    def patches_m(read):
+        out, c = _patches_m0(read)
+        for lo, hi in NSPANS:
+            assert read(lo, hi - lo) == _stock_exe(lo, hi - lo), "teamvs trap: %08x not stock" % lo
+        return out + [(lo, bytes.fromhex("0d000000") * ((hi - lo) // 4)) for lo, hi in NSPANS], c

@@ -10,11 +10,12 @@
     --achpop     ACHIEVEMENT POPUP ON / OFF (default ON): OFF draws no popup and plays no sound; unlocks and the
                  memory-card record are unchanged (tools/ach/port.c PORT_POPBYTE).  Needs --exopt and --ach.
     --arcbal     ARCADE BALANCE OFF / ON (default OFF): the arcade's meter / block meter / counter-hit / per-character
-                 defence numbers (arcbal.py; OFF = the stock words).  Needs --exopt.
-    --infmeter   INFINITE SUPER METER OFF / ON (default OFF): ON holds every fighter's super meter (both teams, point
-                 and partner, human and CPU) at the maximum, level 3 (obj +0x258 = 3, +0x256 = 0, the game's own capped
-                 state) while fighting; refilled once per logic pass from the main-frame hook 0x80020ba8 (opts.S
-                 im_d, in front of FRAME SKIP's fs_d; with --frameskip at IM2).  A cheat: the
+                 defence numbers, Cyber-Akuma's damage taken x1 (arcbal.py; OFF = the stock words).  Needs --exopt.
+    --infmeter   INFINITE SUPER METER OFF / ON (default OFF): ON = the stock game's hidden EX OPTION
+                 HYPER COMBO GAUGE FULL (1.2, GitHub #21: supers spend the meter as usual, it refills by +2 per logic
+                 pass while the fighter is not in a super; both teams, human and CPU): while fighting, bit 1 of the
+                 stock byte 0x800250f6 is set from the main-frame hook 0x80020ba8 (opts.S im_d, in front of FRAME
+                 SKIP's fs_d; with --frameskip at IM2).  A cheat: the
                  achievements see no human side while ON (port.c PORT_INFBYTE).  Needs --exopt.
     --nosmrow    (finals, user 2026-11-24) no SPEED METER row in EX OPTIONS nor in the pause menu; the meter stays built
                  (its flag word holds the option bytes) and is never shown.  Dev / test builds keep the row.
@@ -205,16 +206,18 @@ def screen(optb, xsyms, argv=None):
     src = open(SRC_SCR).read().replace("ROWS:   ROWTAB", "ROWS:\n" + tab + strs)
     if "--afrow" in (sys.argv if argv is None else argv):
         # ARCADE FRAMES is the last row and shown only on an 8 MB console (tl_dbg[15] = 1): row count n = NROWS - 1 +
-        # tl_dbg[15], kept at 16($sp) for the frame (cursor wrap and the draw loop read it)
+        # tl_dbg[15], kept at 16($sp) for the frame (the draw loop reads it after its PRINT calls).  The cursor wrap
+        # uses the count from $t2, loaded at label 2: no call between there and the wrap (1.2 8 MB fix, msh8fix
+        # 2026-12-09: re-reading 16($sp) cost 12 B and the 1.1 features made the screen 1392 of 1388 B, docs/CODESPACE.md)
         assert R[-1][0] == "ARCADE FRAMES" and TLDBG, "--afrow: last row / tl_dbg"
         assert optb == AFOPT_OPTB, "--afrow: ap8.c AFOPT is OPTB 0x%x + 9, the build has 0x%x" % (AFOPT_OPTB, optb)
         defs["TLDBG15"] = TLDBG + 15
         reps = [("2:      lbu     $s2, 2($s0)                     # cursor",
-                 "2:      lui     $t0, %hi(TLDBG15)\n        lbu     $t1, %lo(TLDBG15)($t0)\n        lbu     $s2, 2($s0)\n"
-                 "        addiu   $t1, $t1, NROWS - 1\n        sb      $t1, 16($sp)"),
+                 "2:      lui     $t0, %hi(TLDBG15)\n        lbu     $t2, %lo(TLDBG15)($t0)\n        lbu     $s2, 2($s0)\n"
+                 "        addiu   $t2, $t2, NROWS - 1\n        sb      $t2, 16($sp)"),
                 ("        addiu   $s2, $s2, NROWS - 2             # UP: -1 (mod NROWS)",
-                 "        lbu     $t2, 16($sp)\n        addiu   $s2, $s2, -2\n        addu    $s2, $s2, $t2"),
-                ("3:      sltiu   $t0, $s2, NROWS", "3:      lbu     $t2, 16($sp)\n        nop\n        sltu    $t0, $s2, $t2"),
+                 "        addiu   $s2, $s2, -2\n        addu    $s2, $s2, $t2"),
+                ("3:      sltiu   $t0, $s2, NROWS", "3:      sltu    $t0, $s2, $t2"),
                 ("        addiu   $s2, $s2, -NROWS", "        subu    $s2, $s2, $t2"),
                 ("        addiu   $s3, $s3, 1\n        slti    $t0, $s3, NROWS",
                  "        lbu     $t0, 16($sp)\n        addiu   $s3, $s3, 1\n        slt     $t0, $s3, $t0")]

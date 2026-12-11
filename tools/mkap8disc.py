@@ -57,12 +57,19 @@ def build(syms, version):
         row = "ex_frow" if expatch.NOFS else "ex_xrow"   # 1.4 final: ARCADE FRAMES in FRAME SKIP's freed slot (ex_xrow = --infmeter)
         defs += ["-DEX_XROW=0x%08xu" % expatch.build(0x80007e60, syms["flushcache"])[1][row], "-DEX_LX=%d" % expatch.LAYOUT["EX_LX"], "-DEX_VX0=%d" % expatch.LAYOUT["EX_VX0"]]
     if "--apodlg" in sys.argv: defs.append("-DAPODLG")  # 1.4 final: the boss path reads the boss directory (bossfin -> apofont)
+    if "--mcache" in sys.argv:                          # 1.5 load time: per-match file cache (ap8mod.c MCACHE, docs/LOADTIME.md)
+        import sndpatch
+        defs += ["-DMCACHE", "-DSNDDIRBUF=0x%08xu" % sndpatch.DIRBUF, "-DSNDENT=0x%08xu" % sndpatch.code(syms["flushcache"])[1]["sndent"]]
+    if "--vsbg" in sys.argv:                            # 8 MB default path: VS jingle from SPU RAM + the battle's files read during the
+        assert "--mcache" in sys.argv, "--vsbg needs --mcache"     # VS animation (ap8mod.c VSBG, tools/jingle/xvjg.c JG_BG, docs/JINGLE.md)
+        assert "--vscut" not in sys.argv, "--vsbg and --vscut exclude each other"
+        defs.append("-DVSBG")
     for src, opt in (("ap8boot.c", "-Os"), ("ap8mod.c", "-Os")):      # size first; the decoder loop itself is O2 by attribute (inflate.h)
         subprocess.check_call([GCC + "gcc", opt, "-ffreestanding", "-msoft-float", "-fno-tree-loop-distribute-patterns", *cf, *defs,      # no memset/memcpy calls: there is no libc
                                "-c", os.path.join(SRC, src), "-o", os.path.join(OBJ, src[:-2] + ".o")])
     sdefs = [f"-DSTATEA=0x{STATEA:08x}", f"-DEFFHMAX={EFFHMAX}"]
     subprocess.check_call([GCC + "gcc", *cf, *sdefs, "-c", os.path.join(SRC, "ap8glue.S"), "-o", os.path.join(OBJ, "ap8glue.o")])
-    subprocess.check_call([GCC + "gcc", *cf, *sdefs, "-DMODULE", "-c", os.path.join(SRC, "ap8glue.S"), "-o", os.path.join(OBJ, "ap8modhead.o")])
+    subprocess.check_call([GCC + "gcc", *cf, *sdefs, *(["-DVSBG"] if "--vsbg" in sys.argv else []), "-DMODULE", "-c", os.path.join(SRC, "ap8glue.S"), "-o", os.path.join(OBJ, "ap8modhead.o")])
     defs = [f"--defsym={n}=0x{syms[n]:08x}" for n in ("effhook", "hook", "flushcache", "tl_dbg", "varload") + (("dirload", "bossdirent") if "--apodlg" in sys.argv else ())]
     disc = "/DISCARD/ : { *(.reginfo) *(.MIPS.abiflags) *(.pdr) *(.comment) *(.gnu.attributes) *(.mdebug*) *(.eh_frame) *(.bss) %s }"
     open(os.path.join(OBJ, "boot.ld"), "w").write("SECTIONS {\n" + "".join(
@@ -146,7 +153,7 @@ def main():
     # 1. the 2 MB build, untouched
     if "--apodlg" in sys.argv: os.environ["XV_APO8"] = "1"      # apo_ptr off the .dbg bytes this module uses (tools/tagload/glue.S)
     if "--excard" in sys.argv: os.environ["XV_EXCARD8"] = "1"   # --excard: ARCADE FRAMES (tl_dbg.title) saved too (8 MB disc only)
-    argv = sys.argv; sys.argv = [argv[0], name] + [a for a in argv if a in ("--logo", "--nopad", "--nopal", "--noai", "--nohud", "--nobgm", "--norank", "--nobal", "--nosound", "--ach", "--noskip", "--noarcbal", "--noahead", "--ex", "--mtap", "--vsmenu", "--achfix", "--st7ko", "--infmeter", "--apodlg", "--perfect", "--voldef", "--trsync", "--rdfix", "--pitchfix", "--nofskip", "--nosmeter", "--excard")]; M.main(); sys.argv = argv     # --logo: boot card, see tools/logopatch.py
+    argv = sys.argv; sys.argv = [argv[0], name] + [a for a in argv if a in ("--logo", "--nopad", "--nopal", "--noai", "--nohud", "--nobgm", "--norank", "--nobal", "--nosound", "--ach", "--noskip", "--noarcbal", "--noahead", "--ex", "--mtap", "--vsmenu", "--teamvs", "--achfix", "--st7ko", "--infmeter", "--apodlg", "--perfect", "--voldef", "--trsync", "--rdfix", "--pitchfix", "--nofskip", "--nosmeter", "--excard", "--txtcap", "--glowfix", "--bisonfx", "--skipblack", "--dq", "--voxoff", "--vscut", "--vsbg", "--satpal", "--random")]; M.main(); sys.argv = argv     # --logo: boot card, see tools/logopatch.py
     base_sha = hashlib.sha1(open(out, "rb").read()).hexdigest()
     print("2 MB base image sha1", base_sha)
     syms = M.symbols()
@@ -216,8 +223,32 @@ def main():
         # Without this the 8 MB select screen silently showed the stock sprites (x14_8f1 / x14_8g2).
         selsz = _ftab_size(out, lmap, 1)
         if selsz != len(selbin):
-            assert "--vsmenu" in sys.argv and selsz > len(selbin), f"SELECT.BIN file table size {selsz} (stock {len(selbin)})"
-            assert _ftab_data(out, lmap, 1)[:len(selbin)] == selbin, "the SELECT.BIN copy does not start with the stock file"
+            assert ("--vsmenu" in sys.argv or "--teamvs" in sys.argv) and selsz > len(selbin), f"SELECT.BIN file table size {selsz} (stock {len(selbin)})"
+            cpy = bytearray(_ftab_data(out, lmap, 1)[:len(selbin)])
+            if "--vscut" in sys.argv or "--vsbg" in sys.argv:   # the VS jingle's 5 words (tools/jingle/xvjg.py): not in AS8's patch set
+                sys.path.insert(0, os.path.join(HERE, "jingle")); import xvjg
+                vw = xvjg.patched_words()
+                for i in range(npat):
+                    o = struct.unpack_from("<I", sa, 28 + 8 * i)[0]
+                    assert not any(o < w + 4 and w < o + 4 for w in vw), "vscut: SELECT.AP8 patches a jingle word (+%x)" % o
+                for w in vw: cpy[w:w + 4] = selbin[w:w + 4]
+            if "--satpal" in sys.argv:                           # Saturn colours (tools/satpal.py): the 2 confirm jal sites
+                import satpal
+                for w in (*satpal.SITES, satpal.FIG_SITE, satpal.ART_SITE):
+                    o_ = w - satpal.SEL_BASE
+                    for i in range(npat):
+                        o = struct.unpack_from("<I", sa, 28 + 8 * i)[0]
+                        assert not (o < o_ + 4 and o_ < o + 4), "satpal: SELECT.AP8 patches a hook site (+%x)" % o
+                    cpy[o_:o_ + 4] = selbin[o_:o_ + 4]
+            if "--random" in sys.argv:                           # RANDOM stage + roulette (tools/rndsel.py): its in-place hook words
+                import rndsel
+                for w in rndsel.site_addrs():
+                    o_ = w - rndsel.SEL_BASE
+                    for i in range(npat):
+                        o = struct.unpack_from("<I", sa, 28 + 8 * i)[0]
+                        assert not (o < o_ + 4 and o_ < o + 4), "random: SELECT.AP8 patches a hook site (+%x)" % o
+                    cpy[o_:o_ + 4] = selbin[o_:o_ + 4]
+            assert bytes(cpy) == selbin, "the SELECT.BIN copy does not start with the stock file"
             sa = sa[:4] + struct.pack("<I", selsz) + sa[8:]
             print(f"select: SELECT.AP8 size word {len(selbin)} -> {selsz} (the --vsmenu SELECT.BIN copy)")
         items += [("sel0", sn, f"RESTORED SP_SEL0 ({len(sn)} bytes)"), ("selap", sa, f"SELECT.AP8 ({npat} patches)")]
@@ -351,9 +382,18 @@ def main():
             if idx == 1:                                        # SELECT.BIN: the select hook goes in below (file_patch) - same here
                 o2 = SEL_AT - OVL_BASE; jl = lambda t: struct.pack("<I", 0x0C000000 | ((t >> 2) & 0x03FFFFFF))
                 assert data[o2:o2 + 4] == jl(0x80053f78); data = data[:o2] + jl(sym["selhook8"]) + data[o2 + 4:]
-            z = zlib.compressobj(9, zlib.DEFLATED, -15, 9); pk = z.compress(data) + z.flush()
-            if zopfli_zlib: pk = min(pk, zopfli_zlib.compress(data, numiterations=15)[2:-4], key=len)
-            assert zlib.decompress(pk, -15) == data
+            def pack(data):
+                z = zlib.compressobj(9, zlib.DEFLATED, -15, 9); pk = z.compress(data) + z.flush()
+                if zopfli_zlib: pk = min(pk, zopfli_zlib.compress(data, numiterations=15)[2:-4], key=len)
+                assert zlib.decompress(pk, -15) == data
+                return pk
+            pk = pack(data)
+            if idx == 1 and "--vsbg" in sys.argv:       # the same copy without the VS jingle code: its AUX.PAK size places the arena
+                import xvjg
+                db = bytearray(data[:xvjg.BASE_LEN]); db += bytes(R(len(db)) - len(db))
+                stock = open(os.path.join(region.FILES, "P", "P4", "SELECT.BIN"), "rb").read()
+                for w in xvjg.patched_words(): db[w:w + 4] = stock[w:w + 4]
+                aux_base = len(pack(bytes(db)))
             auxe.append((idx, m[0] | m[1] << 8 | m[2] << 16, size, pk))
     while True:
         hdr = 8 + 20 * len(auxe); off = hdr; body = b""; tab = b""
@@ -363,6 +403,17 @@ def main():
         if R(len(auxpack)) + worst <= ARENA_END - ARENA: break
         auxe.pop()
     AUXAREA = ARENA
+    if "--vsbg" in sys.argv and any(e[0] == 1 for e in auxe):
+        # --vsbg: the arena starts where it does without the jingle code (the battle's RAM then matches that build's word
+        # for word); the larger AUX.PAK may begin up to the extra sectors earlier, in the unused tail of the slot tables
+        k = [e[0] for e in auxe].index(1)
+        q4 = lambda n: n + (-n) % 4
+        nb = len(auxpack) - q4(len(auxe[k][3])) + q4(aux_base)
+        extra = R(len(auxpack)) - R(nb)
+        slotneed = 8 * (sum(sorted(n + 1 for n in slots[:19] if n)[-4:]) + (slots[19] + 1 if slots[19] else 0))
+        assert extra <= SLOTSIZE - R(slotneed), f"vsbg: AUX.PAK {extra} bytes longer, slot table room {SLOTSIZE - R(slotneed)}"
+        AUXAREA -= extra
+        print(f"vsbg: AUX.PAK {len(auxpack)} bytes (without the jingle code {nb}): starts {extra} bytes into the slot tables' spare room")
     ARENA = AUXAREA + R(len(auxpack))
     auxsum = wsum(auxpack) if auxpack else 0
     if auxpack:
@@ -441,7 +492,7 @@ def main():
             f.seek(l * 2352 + 24 + o % 2048); assert f.read(4) == old, f"{path}+{o:x}: unexpected code"
             f.seek(l * 2352 + 24 + o % 2048); f.write(new); touched.add(l)
             print(f"overlay patch {path} {addr:08x}: {old.hex()} -> {new.hex()}")
-            if "--vsmenu" in sys.argv and path.endswith("/SELECT.BIN"):      # 1.4 --vsmenu: the game loads the SELECT.BIN copy
+            if ("--vsmenu" in sys.argv or "--teamvs" in sys.argv) and path.endswith("/SELECT.BIN"):      # 1.4 --vsmenu: the game loads the SELECT.BIN copy
                 sys.path.insert(0, os.path.join(HERE, "mtap")); import xvmtap  # in DMY.DAT (tools/mtap/xvmtap.py select_copy_m)
                 e = exe_read(xvmtap.FTAB_SELECT, 8)
                 bcd = lambda x: (x >> 4) * 10 + (x & 15)

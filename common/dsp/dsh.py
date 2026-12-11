@@ -354,7 +354,8 @@ def decoder(game="mshvsf", addr=None):
     dl = importlib.util.module_from_spec(spec); spec.loader.exec_module(dl)
     addr = DSH_ADDR_GAME[game] if addr is None else addr
     assert addr & 3 == 0
-    code, sym = dl.assemble(os.path.join(HERE, os.environ.get("DSH_SRC", "dshdec.S")), addr,      # DSH_SRC=dsxdec.S: LUT variant (dsx.py) outdir=os.path.join(ROOT, "work", "dsp_obj"),
+    src = os.path.join(os.path.dirname(__import__('pepa.engines.capcom_dsp', fromlist=['x']).__file__), os.environ.get("DSH_SRC", "dshdec.S"))   # decoder sources: pepa.engines.capcom_dsp
+    code, sym = dl.assemble(src, addr,      # DSH_SRC=dsxdec.S: LUT variant (dsx.py) outdir=os.path.join(ROOT, "work", "dsp_obj"),
                             defs=(("MVC",) if game == "mvc" else ()))
     assert len(code) <= DSH_MAX, "decoder %d bytes > %d" % (len(code), DSH_MAX)
     assert sym["dsh_dec"] == addr

@@ -84,10 +84,19 @@ exopt:  addiu   $sp, $sp, -56
         jal     SND_VAL
         move    $a0, $zero
 8:      lb      $v1, 0xd($s0)                   # cursor wrap
+        .if NRB                                 # (--ps23) row count = byte NR (ps23.py compacts the rows on PS2 / PS3)
+        lui     $t6, %hi(NR)
+        lbu     $t6, %lo(NR)($t6)
+        nop
+        bgez    $v1, 9f
+        slt     $t0, $v1, $t6
+        addiu   $v1, $t6, -1
+        .else
         nop
         bgez    $v1, 9f
         slti    $t0, $v1, NROWS
         li      $v1, NROWS - 1
+        .endif
         sb      $v1, 0xd($s0)
         li      $t0, 1
 9:      bnez    $t0, 10f
@@ -219,7 +228,14 @@ exdraw: addiu   $sp, $sp, -72
         nop
         addiu   $s2, $s2, 1
         addiu   $s3, $s3, DY
+        .if NRB
+        lui     $t0, %hi(NR)
+        lbu     $t0, %lo(NR)($t0)
+        nop
+        slt     $t0, $s2, $t0
+        .else
         slti    $t0, $s2, NROWS
+        .endif
         bnez    $t0, 1b
         addiu   $s1, $s1, 24
         lw      $ra, 64($sp)

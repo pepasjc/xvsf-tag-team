@@ -305,6 +305,15 @@ def copy_stub_spans(at, segs, hooks, prev_pc0, gd=None):
         a.beq("$t1", "$zero", "skip")                        # ROM is dated <= 2000 (v4.5 05/25/00): there the stub runs on
         a.nop()                                              # unchanged.  PS2/PS3: nothing touched, no hooks, stock game
                                                              # (+ START skip, own module).  ACH_NOROMCHECK=1: the 1.3/1.0 RC stub.
+        if os.environ.get("POPS_FORCE"):                     # PS2 POPS (OPL / POPStarter, 2026-12-01): it reports a PS1 ROM
+            a.beq("$zero", "$zero", "skip")                  # date, COP0 PRid 0x200 (PS1 / MiSTer / Beetle / SwanStation: 2;
+            a.nop()                                          # work/popsid).  Off as on the PS2 / PS3 ROM: immediate BIOS
+        else:                                                # card writes there are the suspect of XvSF's fight-2 freeze
+            a._i(lambda pc, L: 0x40000000 | REG["$t0"] << 16 | 15 << 11)   # (GitHub #25).  mfc0 $t0, $15 (PRid)
+            a.nop()                                          # (load delay)  POPS_FORCE=1: TEST builds that take this
+            a.addiu("$t1", "$zero", 0x200)                   # path in emulators (as the loaders' POPS_FORCE)
+            a.beq("$t0", "$t1", "skip")
+            a.nop()
     def la(r, lab, off=0):                                   # la r, label + off (resolved at assembly)
         a._i(lambda pc, L: 0x3C000000 | REG[r] << 16 | ((L[lab] + off) >> 16 & 0xFFFF))
         a._i(lambda pc, L: 0x34000000 | REG[r] << 21 | REG[r] << 16 | ((L[lab] + off) & 0xFFFF))

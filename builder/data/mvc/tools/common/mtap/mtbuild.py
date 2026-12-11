@@ -18,12 +18,12 @@ def run(args, cwd):
     return r.stdout
 
 
-def build(game_dir, spans, out_dir, defines=None, keep=("mt_tick", "mt_mask", "mt_mask_v")):
+def build(game_dir, spans, out_dir, defines=None, keep=("mt_tick", "mt_mask", "mt_mask_v"), src="mtcore.c", tries=0):   # (src: mtteam.c = TEAM VERSUS)
     import toolenv
     gcc = toolenv.mips_prefix()
     os.makedirs(out_dir, exist_ok=True)
     D = ["-D%s=%s" % kv for kv in (defines or {}).items()]
-    run([gcc + "gcc"] + CF + ["-I" + game_dir] + D + ["-c", os.path.join(HERE, "mtcore.c"), "-o", "mtcore.o"], out_dir)
+    run([gcc + "gcc"] + CF + ["-I" + game_dir] + D + ["-c", os.path.join(HERE, src), "-o", "mtcore.o"], out_dir)
     ent = " ".join("KEEP(*(%s))" % k if k.startswith(".") else "KEEP(*(.text.%s))" % k for k in keep)   # (".sec": a whole section name)
     open(os.path.join(out_dir, "p1.ld"), "w").write("SECTIONS { . = 0x80000000; .all : { %s *(.text*) *(.rodata*) *(.data*) *(.bss*) *(COMMON) } "
                                                     "/DISCARD/ : { *(.comment) *(.pdr) *(.reginfo) *(.MIPS.*) *(.gnu.*) *(.note*) } }" % ent)
@@ -39,18 +39,25 @@ def build(game_dir, spans, out_dir, defines=None, keep=("mt_tick", "mt_mask", "m
             if size and name not in gone and name.startswith((".text", ".rodata", ".data", ".bss", ".sbss", ".sdata")):
                 secs.append((name, size, max(al, 4)))
     total = sum(s for _, s, _ in secs)
-    room = [[sp[0], sp[1]] for sp in spans]
     tag = [sp[2] if len(sp) > 2 else "" for sp in spans]       # tagged span: only sections whose name has the tag
-    place = [[] for _ in spans]
-    for name, size, al in sorted(secs, key=lambda x: -x[1]):
-        for i, rr in enumerate(room):
-            want = next((t for t in tag if t and t in name), "")    # the section's tag ("" = untagged)
-            if tag[i] != want: continue
-            st = (rr[0] + al - 1) & ~(al - 1)
-            if st + size <= rr[1]:
-                place[i].append(name); rr[0] = st + size; break
+    order = sorted(secs, key=lambda x: -x[1])
+    rng = __import__("random").Random(1)
+    for attempt in range(1 + tries):                           # (tries: deterministic shuffles after a failed first fit)
+        room = [[sp[0], sp[1]] for sp in spans]
+        place = [[] for _ in spans]
+        for name, size, al in order:
+            for i, rr in enumerate(room):
+                want = next((t for t in tag if t and t in name), "")    # the section's tag ("" = untagged)
+                if tag[i] != want: continue
+                st = (rr[0] + al - 1) & ~(al - 1)
+                if st + size <= rr[1]:
+                    place[i].append(name); rr[0] = st + size; break
+            else:
+                if attempt < tries:
+                    order = sorted(secs, key=lambda x: -x[1] * rng.uniform(0.7, 1.3)); break
+                raise SystemExit("mtap does not fit the spans: %s %d bytes (all %d, spans %d)" % (name, size, total, sum(sp[1] - sp[0] for sp in spans)))
         else:
-            raise SystemExit("mtap does not fit the spans: %s %d bytes (all %d, spans %d)" % (name, size, total, sum(sp[1] - sp[0] for sp in spans)))
+            break
     body = " ".join(" .s%d 0x%08x : { %s . = ALIGN(4); }" % (i, a, " ".join("KEEP(mtcore.o(%s))" % n for n in place[i]))
                     for i, (a, b) in enumerate([sp[:2] for sp in spans]))
     open(os.path.join(out_dir, "mt.ld"), "w").write("SECTIONS { %s /DISCARD/ : { *(*) } }" % body)

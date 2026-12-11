@@ -51,7 +51,7 @@ def rows(argv=None):
         r.append(("ASSIST MODE", ["ROULETTE", "NORMAL"] if "--asrou" in argv else ["NORMAL", "ROULETTE"]))   # rc4.9 --asrou
     if "--arcbal" in argv: r.append(("ARCADE BALANCE", ["OFF", "ON"]))   # arcbal.py: arcade meter / red-life / Onslaught rules (default OFF)
     if "--arcspeed" in argv: r.append(("ARCADE SPEED", ["OFF", "ON"]))   # arcbal.py: TURBO period 10 -> 6 (arcade 7/6)
-    if "--infmeter" in argv: r.append(("INFINITE SUPER METER", ["OFF", "ON"]))   # (infinite meter) refill + no unlock: ach/core core.S INFB
+    if "--infmeter" in argv: r.append(("INFINITE SUPER METER", ["OFF", "ON"]))   # (infinite meter) = stock HYPER COMBO GAUGE FULL + no unlock: ach/core core.S INFB
     if "--voicehi" in argv: r.append(("VOICE QUALITY", ["NORMAL", "HIGH"]))
     if "--voicevol" in argv: r.append(("VOICE VOLUME", ["NORMAL", "+3 DB", "+6 DB"]))   # (voice 3) snd.c VOLROW at battle load   # (voice 2) tagload.c VOICEHI: read at battle load
     return r
@@ -89,9 +89,13 @@ def build(argv=None, ver=None):
     VX = LX + (lw + 2) * 8
     DY = 0x14 if len(R) <= 5 else 0x10 if len(R) <= 8 else 0x0e   # 8-9 rows (--arcbal / --arcspeed): start higher, 9 tighter
     Y0 = 0x58 if len(R) <= 7 else 0x48
-    src = open(SRC).read().replace("ROWS:   ROWTAB", "ROWS:\n" + tab + strs)
+    nrb = int("--ps23" in argv)                      # (MvC 1.1 #17) row count byte NR after the table, strings first:
+    if nrb:                                          # ps23.py sums exst .. ROWS and compacts ROWS on PS2 / PS3
+        src = open(SRC).read().replace("ROWS:   ROWTAB", strs + "        .align  2\nROWS:\n" + tab + "NR:     .byte   %d\n" % len(R))
+    else:
+        src = open(SRC).read().replace("ROWS:   ROWTAB", "ROWS:\n" + tab + strs)
     defs = dict(FONT=FONT, ICON=ICON, STRLEN=STRLEN, PAD=PAD, SND_MOVE=SND_MOVE, SND_VAL=SND_VAL, SND_EXIT=SND_EXIT,
-                FOOTER=FOOTER, NROWS=len(R), ASROW1=int("--asrow1" in argv), Y0=Y0, DY=DY, LX=LX, VX=VX, TITLEX=0xb4,
+                FOOTER=FOOTER, NROWS=len(R), NRB=nrb, ASROW1=int("--asrow1" in argv), Y0=Y0, DY=DY, LX=LX, VX=VX, TITLEX=0xb4,
                 VERX=CX - 4 * len(ver), VERY=0xc8)
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "exopt.S"); open(p, "w").write(src)

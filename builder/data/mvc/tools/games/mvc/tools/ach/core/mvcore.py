@@ -39,7 +39,7 @@ def menus5(ver=None):
     return struct.unpack("<9I", dict(menus.ram_patches(ver or menus.DEFAULT))[mvcach.STATES])[5]
 
 
-GATE_ST6, GATE_EXST, GATE_NOOP = 0x800b5c10, 0x801082d8, 0x800a2df8   # --titlefix gate: menus.py state-table [6] = exst (exopt,
+GATE_ST6, GATE_EXST, GATE_NOOP = 0x800b5c10, (__import__("ps23").EXGUARD if menus.PS23 else 0x801082d8), 0x800a2df8   # --ps23: [6] = ps23.EXGUARD   # --titlefix gate: menus.py state-table [6] = exst (exopt,
                                                                        # slack start), the stock no-op handler (parts() asserts)
 # --modreload: the attract intro animation buffers over 0x80102e14-0x8010d614 (OPDEMO's top, the slack, the module) and the
 # menu entered from it does not read OPDEMO.ARC again.  The core reads the copy's tail (from the sector holding the end of the

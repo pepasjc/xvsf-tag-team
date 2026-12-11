@@ -307,6 +307,9 @@ static int as_nown(void)                     /* store owners the assists take (S
     return n;
 }
 static int as_quick;                         /* 1 while as_plan probes (no exact planner) */
+#ifdef QCASSIST
+static u8 as_prev;                           /* (#25) the previous battle's AS_SAVE (VERSUS quick continue) */
+#endif
 
 static u32 as_spu, as_cap;                   /* SPC area start in SPU (top of the bank area); sound budget */
 static volatile u8 astier[4], aslv;
@@ -387,6 +390,50 @@ static u32 spuat[4];
 static u32 tabat[4][3], vcat[2];    /* fragment address of the slot's sprite table sections 1-3 / SPVC, 0: main region */
 
 static u32 vcsz(int c, int s) { return (s < 2 && (tl_dir.flags & 1)) ? fsize(main_vc(c, s)) : 0; }
+#if defined(MERGELD) && !defined(AP8MOD)
+/* --mergeld (docs/LOADTIME.md): mktag lays every tier of a character out as one disc block
+ *     code (a0) | set + relocation (st) | the tier's table variants (b / bu, or bv / bvu) | pixels (t / tv)
+ * (each piece sector-aligned, so the single fents still read them one by one).  mgread() reads the whole block in ONE
+ * command to F (the code's final place); the set, tables and pixels are then moved DOWN to where the separate reads
+ * would have put them, so the RAM after the load is the same.  It declines (0: separate reads) when the block does not
+ * fit below RTOP, a fragment lies inside it, or the read data is not the block (header check). */
+#define POS2INT ((int (*)(const void *))0x80014da8)   /* libcd CdPosToInt: BCD MSF -> sector (- 150) */
+#define INT2POS ((void (*)(int, void *))0x80014ca4)     /* libcd CdIntToPos */
+static u32 lba(const u32 *m) { return (u32)POS2INT(m); }
+static u32 mgtb, mgt, mgo[4];              /* block offsets of the tables / pixels; per slot the other table variant's
+                                               size (l2x, taken before the directory copy is overwritten) */
+static int mg;
+static struct fent mgf[2];                  /* the tables / pixels this slot reads (store variant or not) */
+static int mgread(int s, const struct chr *h, int sv, int t, u8 *F)    /* sv: bit0 store variant, bit1 may merge */
+{
+    u32 l, n, k;
+    mgf[0].msf = h->tb[t].msf; mgf[0].size = h->tb[t].size; mgf[1] = h->t[t];   /* always: the separate reads use */
+#ifdef SPUSTORE                                                                    /* them too (Onslaught battles: */
+    if (sv & 1) { mgf[0].msf = h->bvmsf[t]; mgf[1] = h->tv[t]; }                   /* no post VC, mains declined)  */
+#endif
+    if (!(sv & 2)) return 0;
+    l = lba(&mgf[1].msf); k = lba(&mgf[0].msf);
+    n = (sec(h->a0.size) + sec(h->st.size) + sec(mgf[0].size) + sec(mgo[s])) >> 11;
+    mgt = n << 11; n = l - n;                                /* n: block start */
+    mgtb = (k - n) << 11;
+    l = mgt + sec(mgf[1].size);                              /* l: block bytes */
+    if (!mgf[1].size || k < n || mgtb >= mgt) return 0;
+    k = 1;
+    if ((u32)F + l > RTOP) {                                 /* no room for the whole block: code + set only (2) */
+        l = sec(h->a0.size) + sec(h->st.size); k = 2;
+        if ((u32)F + l > RTOP) return 0;
+    }
+#ifdef FRAGS
+    { int q; for (q = 0; q < 3; q++) if (tabat[s][q] - (u32)F < l) return 0; }
+#endif
+    FTAB[SPARE * 2] = 0;
+    INT2POS((int)n, &FTAB[SPARE * 2]);
+    FTAB[SPARE * 2 + 1] = l;
+    RD(SPARE, F);
+    return ((u32 *)F)[1] == h->hdr && ((u32 *)F)[5] == h->setoff && ((u32 *)F)[6] == h->setsize ? (int)k : 0;
+}
+#endif
+
 /* flags bit7 ("post VC", mktag --postvc, with the tile-decode arena cut to 12 KB): the mains' SPVC files do not use the
  * region; after tl_main the resident post routine (glue.S .post, copied with the strong payload) reads them into the
  * freed arena tail PA_LO..PA_HI and registers them.  The blob occupies that RAM during the load, hence after it. */
@@ -1085,6 +1132,17 @@ static u32 l2cost(signed char *list, int *tier)
 /* after the plan: packed frame groups only where they buy a cheaper plan.  First everybody unpacked with no g2get
  * reserve (the rc3.1 tables); if that plan costs no more, L2 is off for this battle.  Else everybody packed, then each
  * slot back to unpacked when the plan still costs no more.  -> slot mask of packed tables (0: no g2get) */
+/* PS2 POPS (OPL / POPStarter) reports COP0 PRid 0x200 (a PS1, Beetle, SwanStation: 2; work/popsid).  g2get freezes the
+ * fight intro there (work/opl, games/mvc/work/pops_a3), so POPS always takes the unpacked tables. */
+static int on_pops(void)
+{
+    u32 p;
+#ifdef POPS_FORCE                                   /* TEST builds (mktag env POPS_FORCE=1): emulators report PRid 2 */
+    return 1;
+#endif
+    __asm__ volatile ("mfc0 %0, $15" : "=r" (p));
+    return p == 0x200u;
+}
 static int l2decide(signed char *list, int *tier, u32 start, int tmin)
 {
     int s, m = 0;
@@ -1099,7 +1157,7 @@ static int l2decide(signed char *list, int *tier, u32 start, int tmin)
     ((volatile u32 *)0x8000ce00u)[0] = 0x4c32504bu; ((volatile u32 *)0x8000ce00u)[1] = cb; ((volatile u32 *)0x8000ce00u)[2] = cu;
     for (s = 0; s < 4; s++) ((volatile u8 *)0x8000ce14u)[s] = (u8)tier[s];      /* unpacked plan's tiers */
 #endif
-    if (cu != 0xffffffffu && cu <= cb + L2PC_MIN) return 0;   /* packing must save more than L2PC_MIN (g2get's cost) */
+    if (cu != 0xffffffffu && (cu <= cb + L2PC_MIN || on_pops())) return 0;   /* packing must save more than L2PC_MIN (g2get's cost); POPS: never */
     for (s = 0; s < 4; s++) if (list[s] >= 0) { l2sw(list, s); m |= 1 << s; }
     l2res = L2RES0;
     for (s = 0; s < 4; s++) {
@@ -1386,6 +1444,9 @@ int tl_main(signed char *list)
 #endif
     LOADER_FULL = 0;
 #ifdef ASSIST
+#ifdef QCASSIST
+    as_prev = AS_SAVE;
+#endif
     AS_SAVE = 0; as_on = 0; as_cap = 0; aslv = 0xff; as_quick = 0;
 #endif
 #ifdef STAGEANIM
@@ -1399,7 +1460,16 @@ int tl_main(signed char *list)
         u32 st0 = *(u32 *)(tl_dbg + 8);
         if (st0 < 0x80090000u || st0 > REGION_START) st0 = REGION_START;
         st0 = a8(st0);
+#if defined(MERGELD) && defined(SPUSTORE) && defined(ASSIST)
+        {                                            /* --mergeld: the item holds the sound level table at a8(size) and
+                                                        the assist table 8 KB after it: one read for the three */
+            struct fent f = tl_dir.full;
+            f.size = a8(f.size) + 0x2000 + tl_asx.size;
+            rd_item(&f, (void *)st0);
+        }
+#else
         rd_item(&tl_dir.full, (void *)st0);
+#endif
         for (k = 0; k < 0x17; k++) dirp[k] = (struct chr *)st0 + k;
 #ifdef L2PC
         dir0 = (struct chr *)st0;                    /* alternates after the chr entries: n chr + n l2x */
@@ -1430,7 +1500,12 @@ int tl_main(signed char *list)
 #endif
 #ifdef ASSIST
         asd = 0;                                     /* assist table after the sound table (8 KB) */
-        if (tl_asx.size) { asd = (struct asx *)(st0 + a8(tl_dir.full.size) + 0x2000); rd_item(&tl_asx, asd); }
+        if (tl_asx.size) {
+            asd = (struct asx *)(st0 + a8(tl_dir.full.size) + 0x2000);
+#if !(defined(MERGELD) && defined(SPUSTORE))
+            rd_item(&tl_asx, asd);
+#endif
+        }
 #endif
 #ifdef SHARE
         npair = 0;                                   /* pair entries after the 0x17 characters: base, variant */
@@ -1567,6 +1642,12 @@ int tl_main(signed char *list)
          * the store froze every assist battle on the PS3 (webMAN ps1_netemu). */
         if (*(volatile u32 *)0xbfc00100u >= 0x20010000u) b = 0;   /* the row bytes stay untouched (forcing them froze the
                                                                          EX OPTIONS page on the PS3, mvc_ps3t_gate) */
+#endif
+        /* (MvC 1.1 #25) VERSUS / TEAM VERSUS quick continue: START after the match goes back to the battle without the
+         * select (0x8007b75a == 2); the post-battle restore cleared the bits -> the rematch had no assists (and its
+         * loader-less second rematch drew a garbled stage).  Keep the previous battle's assists (same ids, same teams). */
+#ifdef QCASSIST                                  /* (not in the 8 MB part's blob: its size limit; 8 MB mode keeps them) */
+        if (MODE == 1 && *(volatile u8 *)0x8007b75au == 2 && !(b & 3)) b = as_prev & 3;
 #endif
         if (list[1] == 0x11) b &= 1;                 /* Onslaught: the boss side has none */
         for (q = 0; q < 2; q++) {
@@ -1736,7 +1817,12 @@ int tl_main(signed char *list)
 
 #ifdef DIRX
     for (s = 0; s < 4; s++)                          /* before the first placement overwrites the region start */
-        if (list[s] >= 0) { copy((u8 *)&tl_dir.c[s], (const u8 *)dirp[list[s]], sizeof(struct chr)); dirp[list[s]] = &tl_dir.c[s]; }
+        if (list[s] >= 0) {
+#if defined(MERGELD) && defined(L2PC) && !defined(AP8MOD)
+            mgo[s] = l2xp[dirp[list[s]] - dir0].tbu[tier[s]].size;   /* the other table variant in the block */
+#endif
+            copy((u8 *)&tl_dir.c[s], (const u8 *)dirp[list[s]], sizeof(struct chr)); dirp[list[s]] = &tl_dir.c[s];
+        }
 #endif
 #ifdef SPUSTORE
     total(list, tier, start);                        /* the final plan's SPU shares (sps_mv / sps_at / sps_stg) */
@@ -1843,19 +1929,39 @@ int tl_main(signed char *list)
         /* code + set */
         p = place(cur, h);
         F = (u8 *)(p - h->hdr);
+#if defined(MERGELD) && !defined(AP8MOD)
+#ifdef SPUSTORE
+        mg = SPS_LIVE && sps_mv[s];
+#else
+        mg = 0;
+#endif
+        mg = mgread(s, h, mg | (postvc || s > 1) << 1, tier[s], F);   /* 1 block, 2 code + set only, 0 separate */
+        if (mg) T = F + sec(h->a0.size);                 /* set + relocation table in place, after the code */
+        else
+#endif
+        {
         rd_item(&h->a0, F);
 #ifdef AP8MOD
         ap8_uncut(c, F);                                         /* 8 MB: no frame substitution (stock tables) */
 #endif
         T = (u8 *)((RTOP - sec(h->st.size)) & ~7u);              /* part B: set + relocation table, scratch */
         rd_item(&h->st, T);
+        }
         reloc((u32 *)F, (const u16 *)(T + h->a0size), (int)(p - SLOT0));
+#ifdef ONSLCPU
+        if (h->xoff && *(volatile u8 *)0x8007bdd9u != 9) {   /* (#28) Onslaught off his arena (stage != 9): the playable
+                                                           form-1 rules for a CPU one too (gameplay/onsl.py ONSLCPU): his
+                                                           human-flag reads -> 1 (before the flush below) */
+            *(u32 *)(F + ONSL_W0) = 0x34080001u; *(u32 *)(F + ONSL_W1) = 0x34080001u;
+        }
+#endif
         flushcache();
         ((init_t)(INITM[c] + (p - SLOT0)))(&INITM[c], SLOT0);
         if (h->xoff) *(u32 *)0x80078a4cu = (u32)F + h->xoff;     /* Onslaught: giant-form block (stock main loader) */
 #ifdef ONSL
         if (h->xoff) *(volatile u32 *)0x8004b694u = 0x08000000u | ((((u32)F + h->xoff - ONSL_TO) >> 2) & 0x03ffffffu);
 #endif
+
         if (ramset[s]) {
             copy(F + h->setoff, T, h->setsize);
             REG(s + 4, F + h->setoff, 0);
@@ -1894,10 +2000,14 @@ int tl_main(signed char *list)
 #endif
         {                                                /* tables: scratch at the top, sections to their places, */
             u8 *S = (u8 *)(RTOP - sec(h->tabsz)), *P[3];  /* then SPVC, then the pixels (largest read last)       */
+#if defined(MERGELD) && !defined(AP8MOD)
+            if (mg == 1) S = F + mgtb; else rd_item(&mgf[0], S);
+#else
 #ifdef SPUSTORE
             if (SPS_LIVE && sps_mv[s]) { struct fent b = { h->bvmsf[tier[s]], h->tb[tier[s]].size }; rd_item(&b, S); } else
 #endif
             rd_item(&h->tb[tier[s]], S);
+#endif
             for (k = 0; k < 3; k++) {
                 if (tabat[s][k]) P[k] = (u8 *)tabat[s][k];
                 else { P[k] = (u8 *)cur; cur = a8(cur + secsz(h, k)); }
@@ -1911,6 +2021,14 @@ int tl_main(signed char *list)
                 REG(0xe + s, T, 0);
             }
             D = (u8 *)cur;
+#if defined(MERGELD) && !defined(AP8MOD)
+            if (mg == 1) { n = (int)mgf[1].size; copy(D, F + mgt, sec(n)); }   /* the whole sectors, as the read wrote */
+            else n = rd_item(&mgf[1], D);
+#ifdef SPUSTORE
+            if (SPS_LIVE && sps_mv[s]) { sps_cut(s, h, D, n, P[1]); n -= sps_mv[s]; }
+#endif
+            if (0)
+#endif
 #ifdef SPUSTORE
             if (SPS_LIVE && sps_mv[s]) {
                 n = rd_item(&h->tv[tier[s]], D);

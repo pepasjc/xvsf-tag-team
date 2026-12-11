@@ -119,6 +119,11 @@ static void hooks(void)
     ST->installed++;                          /* the caller (ap8.c) flushes the I-cache */
 }
 
+static u32 comsum(const struct s8dir *d)
+{
+    return wsum((u32 *)d->comat, d->com.size) + (d->far.size ? wsum((u32 *)S8_FAR, d->far.size) : 0);
+}
+
 /* after the cache fill: p[s] = the slot's .SN8 in its cache record (0: none); d = ap8.c's directory (comat, COMMON's
  * disc entry); stash[s] = kind-6 stash bytes of the mains.  0: streaming not used (snd.c plan) */
 int s8_begin(signed char *list, u8 *const *p, const struct s8dir *d, const u32 *stash, int first)
@@ -132,11 +137,16 @@ int s8_begin(signed char *list, u8 *const *p, const struct s8dir *d, const u32 *
     ST->comat = d->comat;
     s8_flush();
     /* COMMON.SN8 in upper RAM (read once per boot; checked by its word sum) */
-    if (ST->commsf != d->com.msf || ST->comn != d->com.size || wsum((u32 *)com, d->com.size) != ST->comsum) {
+    /* (1.2) and its far part above the engine state (S8_FAR), in the same word sum */
+    if (ST->commsf != d->com.msf || ST->comn != d->com.size || comsum(d) != ST->comsum) {
         FTAB[SPARE * 2] = d->com.msf; FTAB[SPARE * 2 + 1] = d->com.size;
         RD(SPARE, (void *)com);
+        if (d->far.size) {
+            FTAB[SPARE * 2] = d->far.msf; FTAB[SPARE * 2 + 1] = d->far.size;
+            RD(SPARE, (void *)S8_FAR);
+        }
         ST->commsf = d->com.msf; ST->comn = d->com.size;
-        ST->comsum = wsum((u32 *)com, d->com.size);
+        ST->comsum = comsum(d);
         TAB[0x13] = 0;                          /* upload it again */
     }
     if (com->magic != 0x31384e53) { snd8_dbg[5] = 1; return 0; }

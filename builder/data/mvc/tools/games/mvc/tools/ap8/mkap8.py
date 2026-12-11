@@ -17,7 +17,7 @@ GAME = os.path.abspath(os.path.join(HERE, "..", ".."))
 ROOT = os.path.abspath(os.path.join(GAME, "..", ".."))
 TL = os.path.join(GAME, "tools", "tagload")
 OBJ = os.path.join(HERE, "obj")
-LOCK = os.path.join(GAME, "work", "mktag.lock")
+LOCK = os.environ.get("MKTAG_LOCK") or os.path.join(GAME, "work", "mktag.lock")   # mk11tv8.sh: the shared MVC_LOCK
 
 MOD, PRIS, MODMAX = 0x80200000, 0x80210000, 0x10000
 AP8_START = int(os.environ.get("AP8_START", "0x80220000"), 0)   # (env: test builds)
@@ -261,9 +261,19 @@ def build_blob8(orig):
     open(o("uncut.h"), "w").write(uncut_header())
     cc(["-Os", "-ffreestanding", "-msoft-float", "-Wall", "-I", OBJ, "-DAP8_BSDIR=0x%08xu" % sym["snd_dir"]] + (["-DAP8FR"] if FR8 and not MENUONLY else []) +
         ["-DAP8FR_" + x.upper() for x in os.environ.get("FR8_DBG", "").split(",") if x] + [
-        "-DAP8_A0C=0x%08xu" % AP8_A0C, "-DAP8_A0SZ=0x%xu" % a0sz,
+        "-DAP8_A0C=0x%08xu" % AP8_A0C] + (["-DAP8RC"] if RC8 else []) + (["-DAP8DEFER=%du" % int(os.environ.get("DEFER8_SECT", "340"))] if DEFER8 else []) + [ "-DAP8_A0SZ=0x%xu" % a0sz,
         "-c", os.path.join(HERE, "ap8m.c"), "-o", "ap8m.o"])
     objs = ["ap8m.o", "tagload8.o", "snd.o", "s8.o"]
+    if RC8:                                             # --rcache: per-match file cache in front of RD (rc.c) + pepa inflate
+        import pepa.systems.ps1 as _p
+        pc = os.path.join(os.path.dirname(_p.__file__), "c")
+        inf = ["-DINFLATE_SM_ADDR=0x807dfc00", "-I", pc]     # InflateSm (0x1c0 B) between rc's state and the menu routine
+        cc(["-Os", "-ffreestanding", "-msoft-float", "-Wall"] + inf + (["-DRCDBG"] if os.environ.get("RCDBG") else []) +
+           (["-DAP8DEFER=1"] if DEFER8 else []) +
+           ["-c", os.path.join(HERE, "rc.c"), "-o", "rc.o"])
+        cc(["-O2", "-ffreestanding", "-msoft-float"] + inf + ["-c", os.path.join(pc, "inflate.c"), "-o", "inflate.o"])
+        cc(inf + ["-c", os.path.join(pc, "inflate_asm.S"), "-o", "inflate_asm.o"])
+        objs += ["rc.o", "inflate.o", "inflate_asm.o"]
     undef, defd = set(), set()
     for ob in objs:
         for l in subprocess.check_output([GCC + "nm", ob], cwd=OBJ).decode().splitlines():
@@ -293,6 +303,132 @@ def build_blob8(orig):
     return glue, out[".res"], bytes(b), sym
 
 
+SEL8 = False                                            # --sel8: the select-screen engine (sel8.c, docs/LOADTIME.md 14)
+SEL8_BASE, SEL8_TOP, SEL8_ST = 0x807f0000, 0x807f8000, 0x807f8000   # copied by the 8 MB boot chain; sel8.h
+SEL8_STSZ = 0x800
+
+
+def build_sel8():
+    """sel8.c linked at SEL8_BASE -> (image bytes up to the end of .dir, bss end, symbols)"""
+    import mktag
+    GCC, CF = mktag.GCC, mktag.CF
+    os.makedirs(OBJ, exist_ok=True)
+    cc = lambda args: subprocess.check_call([GCC + "gcc"] + CF + args, cwd=OBJ)
+    import pepa.systems.ps1 as _p
+    pc = os.path.join(os.path.dirname(_p.__file__), "c")
+    inf = ["-DINFLATE_SM_ADDR=0x807f8800", "-I", pc]       # sel8.h SEL8_SM: its own copy of pepa inflate
+    cc(["-Os", "-ffreestanding", "-msoft-float", "-Wall"] + inf + ["-c", os.path.join(HERE, "sel8.c"), "-o", "sel8.o"])
+    cc(["-O2", "-ffreestanding", "-msoft-float"] + inf + ["-c", os.path.join(pc, "inflate.c"), "-o", "sel8inf.o"])
+    cc(inf + ["-c", os.path.join(pc, "inflate_asm.S"), "-o", "sel8infa.o"])
+    open(os.path.join(OBJ, "sel8.ld"), "w").write(
+        "SECTIONS {\n  .sel 0x%08x : { sel8.o(.text) *(.text) *(.text.*) *(.rodata*) *(.data*) *(.sdata*) . = ALIGN(4); *(.dir) . = ALIGN(4); s8_img_end = .; }\n"
+        "  .bss : { *(.sbss*) *(.bss*) *(COMMON) . = ALIGN(4); s8_bss_end = .; }\n"
+        "  /DISCARD/ : { *(.reginfo) *(.MIPS.abiflags) *(.pdr) *(.comment) *(.gnu.attributes) *(.mdebug*) *(.eh_frame) }\n}\n" % SEL8_BASE)
+    subprocess.check_call([GCC + "ld", "-T", "sel8.ld", "sel8.o", "sel8inf.o", "sel8infa.o", "-o", "sel8.elf"], cwd=OBJ)
+    subprocess.check_call([GCC + "objcopy", "-O", "binary", "-j", ".sel", "sel8.elf", "sel8.bin"], cwd=OBJ)
+    sym = nm(GCC, "sel8.elf", OBJ)
+    img = open(os.path.join(OBJ, "sel8.bin"), "rb").read()
+    # sel8.c fills s8's state for COMMON.SN8 by word offsets (S8STW): check them against s8.h
+    open(os.path.join(OBJ, "s8off.c"), "w").write(
+        "typedef unsigned int u32; typedef unsigned short u16; typedef unsigned char u8;\n#include \"s8.h\"\n"
+        "#define O(f) __builtin_offsetof(struct s8st, f)\n"
+        "char o_magic[O(magic) + 1], o_vspu[O(vspu) + 1], o_commsf[O(commsf) + 1], o_comn[O(comn) + 1], "
+        "o_comsum[O(comsum) + 1], o_size[sizeof(struct s8st)];\n")
+    cc(["-I", os.path.join(HERE, "s8"), "-c", "s8off.c", "-o", "s8off.o"])
+    so = {q[3]: int(q[1], 16) for q in (l.split() for l in subprocess.check_output([GCC + "nm", "-S", "s8off.o"], cwd=OBJ).decode().splitlines()) if len(q) == 4}
+    assert (so["o_magic"] - 1, so["o_vspu"] - 1, so["o_commsf"] - 1, so["o_comn"] - 1, so["o_comsum"] - 1, so["o_size"]) == \
+        (0, 13 * 4, 71 * 4, 72 * 4, 73 * 4, 0x17ec), ("sel8.c S8STW offsets differ from s8.h", so)
+    assert len(img) == sym["s8_img_end"] - SEL8_BASE and len(img) % 4 == 0
+    assert sym["s8_bss_end"] <= SEL8_TOP, "sel8 image + bss %#x > %#x" % (sym["s8_bss_end"], SEL8_TOP)
+    assert struct.unpack_from("<2I", img, sym["sel8d"] - SEL8_BASE) == (0x44384c53, 0)
+    return img, sym
+
+
+SEL8_LL = 0x807fe000                                    # the late loader in upper RAM (free: below the game's stack,
+                                                        # 0x807fee00-0x80800000; dual8.py's 8 MB branch copies it there)
+SEL8_LL_SRC = 0x8014dd80                                # ... from the EXE's stub page (dual8.py LL_SRC, wiped with it)
+SEL8_NSECT = 16                                         # sectors reserved on the disc for the image (sel8dev.py may grow it)
+SEL8_LLMAG = 0x4c4c3853                                 # 'S8LL': the loader's data (image msf, bytes) follows
+RD_AT, FTAB_AT, ASYNC_AT, SPARE_IDX = 0x80024800, 0x800255e4, 0x8007b718, 0x1ab
+
+
+def sel8_ll(img_len, sym, rdw):
+    """docs/LOADTIME.md 15 (the 2 MB boot of l15): the sel8 image is not in the EXE.  On 8 MB, dual8.py's DUAL stub copies
+    this loader to SEL8_LL and points RD (the game's file loader) at it.  At the game's first RD call it puts RD's two
+    words back, reads the image with RD itself (the spare file-table entry, synchronously) to SEL8_BASE, zeroes the bss
+    and the state, calls sel8_boot() (its hooks), flushes the caches and goes on with the game's own RD call.
+    rdw = RD's two stock words.  -> bytes (the image's msf / size words after the 'S8LL' marker: add_module)"""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from mipsasm import Asm
+    a = Asm(SEL8_LL)
+    def li(r, v): a.lui(r, v >> 16 & 0xFFFF); a.ori(r, r, v & 0xFFFF)
+    def flush(): a.addiu("$t2", "$zero", 0xa0); a.jalr("$t2"); a.addiu("$t1", "$zero", 0x44)
+    a.addiu("$sp", "$sp", -56)
+    for k, r in enumerate(("$ra", "$a0", "$a1", "$s0", "$s1")): a.sw(r, 16 + 4 * k, "$sp")
+    li("$t0", RD_AT); li("$t1", rdw[0]); a.sw("$t1", 0, "$t0"); li("$t1", rdw[1]); a.sw("$t1", 4, "$t0")
+    flush()
+    li("$s0", FTAB_AT + 8 * SPARE_IDX)                 # the spare entry -> the image (saved, put back after)
+    a.lw("$t0", 0, "$s0"); a.nop(); a.sw("$t0", 36, "$sp")
+    a.lw("$t0", 4, "$s0"); a.nop(); a.sw("$t0", 40, "$sp")
+    li("$t1", 0); a.label("dat_ref")                   # (la t1, data: patched below)
+    a.lw("$t0", 4, "$t1"); a.nop(); a.sw("$t0", 0, "$s0")
+    a.lw("$t0", 8, "$t1"); a.nop(); a.sw("$t0", 4, "$s0")
+    li("$s1", ASYNC_AT)                                # synchronous read (async / busy words saved, 0)
+    a.lw("$t0", 0, "$s1"); a.nop(); a.sw("$t0", 44, "$sp"); a.sw("$zero", 0, "$s1")
+    a.addiu("$a0", "$zero", SPARE_IDX); li("$a1", SEL8_BASE); a.jal(RD_AT); a.nop()
+    a.lw("$t0", 44, "$sp"); a.nop(); a.sw("$t0", 0, "$s1")
+    a.lw("$t0", 36, "$sp"); a.nop(); a.sw("$t0", 0, "$s0")
+    a.lw("$t0", 40, "$sp"); a.nop(); a.sw("$t0", 4, "$s0")
+    li("$t0", sym["sel8d"]); a.lw("$t1", 0, "$t0"); li("$t2", 0x44384c53); a.bne("$t1", "$t2", "skip"); a.nop()
+    li("$t0", SEL8_BASE + img_len); li("$t1", SEL8_ST + SEL8_STSZ)
+    a.label("z"); a.sw("$zero", 0, "$t0"); a.addiu("$t0", "$t0", 4); a.bne("$t0", "$t1", "z"); a.nop()
+    flush()
+    a.jal(sym["sel8_boot"]); a.nop()
+    flush()                                            # (the hooks: code the game may have run already)
+    a.label("skip")
+    for k, r in enumerate(("$ra", "$a0", "$a1", "$s0", "$s1")): a.lw(r, 16 + 4 * k, "$sp")
+    a.nop()
+    a.j(RD_AT); a.addiu("$sp", "$sp", 56)
+    a.label("data"); a.word(SEL8_LLMAG); a.word(0); a.word(0)
+    L = a.labels()
+    code = bytearray(a.assemble())
+    o = (L["dat_ref"] - SEL8_LL) - 8                   # the li t1, 0 before dat_ref
+    struct.pack_into("<2I", code, o, 0x3C090000 | L["data"] >> 16, 0x35290000 | L["data"] & 0xFFFF)
+    assert SEL8_LL_SRC + len(code) <= 0x8014e000 and SEL8_LL + len(code) <= 0x807fee00
+    print("ap8: sel8 late loader %d B (EXE %#x -> %#x), image %d B (+ bss to %#x)" % (len(code), SEL8_LL_SRC, SEL8_LL,
+          img_len, sym["s8_bss_end"]))
+    return bytes(code)
+
+
+SEL8_IMG = None                                         # parts(): (image bytes, symbols); add_module puts it on the disc
+SEL8_C8, SEL8_R8F = None, None                         # add_blocks / add_module: the c8d / r8d.f words (sel8d copies)
+SEL8_STG = None                                         # add_module: [(stock msf, copy msf)] of the stage files
+SEL8_COM = None                                         # add_module: COMMON.SN8 (msf word, LBA, bytes) for sel8d
+
+
+def sel8_dir(mus_lba, mus_nsect, mus_nsamp):
+    """sel8d words (sel8.h struct sel8dir): music stream, the stock XA track's sectors (head parking), onset delay,
+    lead blocks, volume factor, stream samples per vblank (q8), flags (bit 0 music, 1 park)"""
+    sys.path.insert(0, HERE)
+    import xamus
+    spv = 44100.0 * 0xdb7 / 0x1000 / (44100.0 / 737.23)  # stream samples per vblank (SwanStation: 737.23 SPU ticks / vblank)
+    flags = int(os.environ.get("SEL8_FLAGS", "0x2d"), 0)  # bit 0 music, 1 park (off: the stage copies), 2 picks,
+                                                           # 3 hovered characters, 5 COMMON.SN8 at the menus
+    c8 = SEL8_C8 or [0] * (0x17 * 8)
+    r8f = SEL8_R8F or [0] * (0x17 * 2)
+    stg = sum((list(x) for x in (SEL8_STG or [])), []) + [0] * (20 - 2 * len(SEL8_STG or []))
+    assert len(c8) == 0x17 * 8 and len(r8f) == 0x17 * 2 and len(stg) == 20
+    return struct.pack("<16I", 0x44384c53, 1, mus_lba, mus_nsect, mus_nsamp, xamus.TRACK["lba0"], xamus.TRACK["lba1"],
+                       int(os.environ.get("SEL8_DELAY", "15")), 0, int(os.environ.get("SEL8_VOL", "61868")),
+                       int(round(spv * 256)), flags, int(os.environ.get("SEL8_INF", "0x100000"), 0),
+                       int(os.environ.get("SEL8_DWELL", "30")), int(os.environ.get("SEL8_LINE", "140")),
+                       int(os.environ.get("SEL8_STALL", "4"))) + struct.pack("<%dI" % (len(c8) + len(r8f) + 20), *(c8 + r8f + stg)) +         struct.pack("<6I", int(os.environ.get("SEL8_VSLINE", "190"), 0), int(os.environ.get("SEL8_DLINE", "175"), 0),
+                    int(os.environ.get("SEL8_DFLAGS", "1" if DEFER8 else "0"), 0), *(SEL8_COM or (0, 0, 0)))
+
+
+RC8 = False                                             # --rcache (main sets it)
+DEFER8 = False                                          # --defer8: partners' R8 records after the load (docs/LOADTIME.md 15)
+R8HEAD_KEY = 0xC8000048                                 # block item key of an R8 head (no disc MSF has the top bits; | c << 8)
 MENUONLY = "menuonly" in os.environ.get("FR8_DBG", "").split(",")   # (bisect) boot stub + 8 MB menu only, no frames module
 SPEED8 = False                                          # --frames8-speed (main sets it)
 ASCUT8 = False                                          # --frames8-ascut (main sets it)
@@ -359,6 +495,99 @@ def sn8_files(arcade):
     return [fs[n] for n in sn8build.S.bank_names()]
 
 
+def zr8(raw):
+    """raw DEFLATE of an R8 file + the bytes its record must reserve for the in-place decode (rc.c rc_fetch: the
+    deflated sectors sit at the END of the reserve and decode forward from its start).  The CD delivers whole sectors;
+    after input sector k has arrived the decoder may have written everything zlib outputs for sectors 0..k, while it
+    may still read from sector k on: so out(k) + 256 <= reserve - zsect + 2048 * k for every k."""
+    import zlib
+    co = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
+    z = co.compress(raw) + co.flush()
+    do = zlib.decompressobj(-15)
+    out, need = 0, 0
+    zs = r2k(len(z))
+    for k in range(0, len(z), 2048):
+        out += len(do.decompress(z[k:k + 2048]))
+        need = max(need, out + 256 - k + zs)
+    out += len(do.flush())
+    assert out == len(raw) and zlib.decompress(z, -15) == raw
+    return z, max(r2k(len(raw)), r2k(need))
+
+
+def add_blocks(name, mod, img, end, total, tail, sn8lba):
+    """--rcache: per character 01-16 one block at the end of the image, [header][code item a0 | set st | .SN8] and
+    then its PLxx.R8 deflated (rc.c).  The items' sectors are copied from the built image (a0 / st: the 8 MB loader's
+    own items, NAME.items.json; .SN8: the bank file s8 reads for that character, Mega Man's variants excluded); keys =
+    their MSF.  c8d (module) = {msf, sectors} of block, {msf, bytes} of the deflated R8, raw size, reserve."""
+    import json, mktag
+    items = {nm_: (l, n_) for l, n_, nm_ in json.load(open(os.path.join(mktag.BUILD, name + ".items.json")))}
+    o = build_blob8.msym["c8d"] - MOD
+    assert struct.unpack_from("<2I", mod, o) == (0x44423843, 0)
+    lba = end + total
+    ents, zs, rs = [0] * 8, 0, 0
+    def _rd(l):
+        img.f.seek(l * 2352 + 24); return img.f.read(2048)
+    for c in range(1, 0x17):
+        its = []
+        for key in ("a0/%d" % c, "st/%d" % c):
+            l, k = items[key]; its.append((l, k * 2048))
+        its = [(l, n_, b"".join(_rd(l + i) for i in range(n_ // 2048))) for l, n_ in its]
+        if c != 0x10:                                   # .SN8 bank of character c (snd.c bix: c < 0x10 -> c, else c - 1);
+            l, f = sn8lba[c if c < 0x10 else c - 1]     # its bytes from the build (not written to the image yet)
+            its.append((l, r2k(len(f)), f + bytes(r2k(len(f)) - len(f))))
+        if DEFER8:                                      # item 3: the R8's head, raw (docs/LOADTIME.md 15): header, record
+            R = struct.unpack_from("<10I", FR8[c], 0)     # patches, frame table, the sprite file's header - what the
+            h = r2k(max(R[3] + 0x20, R[4] + 4 * R[6], R[9] + 8 * R[8]))   # module needs at load when the rest of a
+            assert h <= 0x4000, (c, h)                    # partner's record comes later (key: R8HEAD_KEY | c << 8)
+            its += [(None, h, FR8[c][:h])]
+        hdr = [0x31423843, c, len(its)]
+        data, off = b"", 2048
+        for l, nbytes, d in its:
+            assert len(d) == nbytes
+            hdr += [struct.unpack("<I", mktag.msf(l))[0] if l is not None else R8HEAD_KEY | c << 8, nbytes, off]
+            data += d; off += nbytes
+        blk = struct.pack("<%dI" % len(hdr), *hdr); blk += bytes(2048 - len(blk)) + data
+        z, resv = zr8(FR8[c])
+        bl = lba; tail.append((bl, blk)); lba += len(blk) // 2048
+        zl = lba; tail.append((zl, z)); lba += r2k(len(z)) // 2048
+        zp = z + bytes(r2k(len(z)) - len(z))           # rc.c in_more: a sentinel no sector of this file ends with
+        ends = {struct.unpack_from("<I", zp, k + 2044)[0] for k in range(0, len(zp), 2048)}
+        sent = 0x5a5aa5a5
+        while sent in ends: sent += 1
+        ents += [struct.unpack("<I", mktag.msf(bl))[0], len(blk) // 2048, struct.unpack("<I", mktag.msf(zl))[0], len(z),
+                 len(FR8[c]), resv, sent, sum(struct.unpack("<%dI" % (-(-len(FR8[c]) // 4)), FR8[c] + bytes(-len(FR8[c]) % 4))) & 0xFFFFFFFF]
+        zs += len(z); rs += r2k(len(FR8[c]))
+    if DEFER8:                                          # --defer8: each R8 again as LZ4 (lz4w.py), read and decoded in the
+        import hashlib, lz4w                            # fight intro (DEFLATE decodes too slowly in its idle time)
+        cd = os.path.join(GAME, "work", "ap8fr", "lz4")
+        os.makedirs(cd, exist_ok=True)
+        l4 = []
+        for c in range(1, 0x17):
+            raw = FR8[c]
+            cp = os.path.join(cd, hashlib.sha1(raw).hexdigest() + ".lz4")
+            if os.path.isfile(cp): z = open(cp, "rb").read()
+            else:
+                z = lz4w.compress(raw)
+                assert lz4w.decompress(z, len(raw)) == raw
+                open(cp, "wb").write(z)
+            zp = z + bytes(r2k(len(z)) - len(z))
+            ends = {struct.unpack_from("<I", zp, k + 2044)[0] for k in range(0, len(zp), 2048)}
+            sent = 0x5a5aa5a5
+            while sent in ends: sent += 1
+            resv = r2k(max(r2k(len(raw)), lz4w.inplace_reserve(z, len(raw)) - len(z) + len(zp)))
+            l4 += [lba, len(zp) // 2048, len(z), resv, sent]
+            tail.append((lba, zp)); lba += len(zp) // 2048
+        o4 = build_blob8.msym["l4d"] - MOD
+        assert struct.unpack_from("<2I", mod, o4) == (0x44344c38, 0)
+        struct.pack_into("<2I%dI" % len(l4), mod, o4, 0x44344c38, 1, *l4)
+        print("ap8: defer8: 22 LZ4 R8 streams, %d sectors (%.3f of the raw R8)" % (sum(l4[1::5]), sum(l4[2::5]) / rs))
+    struct.pack_into("<2I%dI" % len(ents), mod, o, 0x44423843, 1, *ents)
+    global SEL8_C8
+    SEL8_C8 = list(ents)
+    print("ap8: rcache: 22 character blocks, %d sectors; R8 deflated %d of %d B (%.2f)" % (lba - end - total, zs, rs, zs / rs))
+    return lba - end
+
+
 def add_module(name, blob, sym, sn8=None):
     """module (+ the .SN8 files) after the end of the built image; tl8_dir in the blob on the disc (its word 2 keeps the
     sum at 0); the module's s8d directory points at the .SN8 files"""
@@ -369,21 +598,41 @@ def add_module(name, blob, sym, sn8=None):
     img = mktag.Img(out)
     n = r2k(len(mod)) // 2048
     tail = []
+    sn8lba = []
+    if SEL8:                                            # sel8: the stage files (FTAB 0-9) again, first of the 8 MB items:
+        global SEL8_STG                                 # the confirm's stage read then seeks 10-20 k sectors from the
+        SEL8_STG = []                                   # select's reads, as far as from the stock XA stream (its timing)
+        L = mktag.lba_map()
+        lba = end + n
+        for k in range(10):
+            sl, ssz = L["BG%02d.ARC" % k]
+            data = bytearray()
+            for i in range((ssz + 2047) // 2048):
+                img.f.seek((sl + i) * 2352 + 24); data += img.f.read(2048)
+            tail.append((lba, bytes(data)))
+            SEL8_STG.append((struct.unpack("<I", mktag.msf(sl))[0], struct.unpack("<I", mktag.msf(lba))[0]))
+            lba += len(data) // 2048
+        n0 = lba - end - n
+    else:
+        n0 = 0
     if sn8:
         o = build_blob8.msym["s8d"] - MOD
         assert struct.unpack_from("<2I", mod, o) == (0x44384e53, 0)
-        lba = end + n
+        lba = end + n + n0
         ents = []
+        sn8lba = []
         for k, f in enumerate(sn8):
             assert len(f) <= (0x60000 if k == 0 else 0x38000), ("SN8 file too big for its upper RAM area", k, len(f))
             samp = struct.unpack_from("<I", f, 16)[0]
             ents.append(struct.unpack("<I", mktag.msf(lba))[0]); ents += [len(f), samp]
-            tail.append((lba, f)); lba += r2k(len(f)) // 2048
+            tail.append((lba, f)); sn8lba.append((lba, f)); lba += r2k(len(f)) // 2048
         struct.pack_into("<2I%dI" % len(ents), mod, o, 0x44384e53, 1, *ents)
-        print("ap8: %d .SN8 files, %d sectors (COMMON %d B, largest bank %d B)" % (len(sn8), lba - end - n, len(sn8[0]), max(len(f) for f in sn8[1:])))
+        global SEL8_COM
+        SEL8_COM = (ents[0], sn8lba[0][0], ents[1])
+        print("ap8: %d .SN8 files, %d sectors (COMMON %d B, largest bank %d B)" % (len(sn8), lba - end - n - n0, len(sn8[0]), max(len(f) for f in sn8[1:])))
         total = lba - end
     else:
-        total = n
+        total = n + n0
     if FR8 and not MENUONLY:
         o = build_blob8.msym["r8d"] - MOD
         assert struct.unpack_from("<2I", mod, o) == (0x52443852, 0)
@@ -394,8 +643,36 @@ def add_module(name, blob, sym, sn8=None):
             ents += [struct.unpack("<I", mktag.msf(lba))[0], len(f)]
             tail.append((lba, f)); lba += r2k(len(f)) // 2048
         struct.pack_into("<2I%dI" % len(ents), mod, o, 0x52443852, 1, *ents)
+        global SEL8_R8F
+        SEL8_R8F = list(ents[:0x17 * 2])
         print("ap8: %d .R8 files, %d sectors" % (len(FR8), lba - end - total))
         total = lba - end
+    if RC8 and FR8 and not MENUONLY:                    # rc.c c8d: the per-character blocks (docs/LOADTIME.md 13)
+        total = add_blocks(name, mod, img, end, total, tail, sn8lba)
+    if SEL8:                                            # sel8: the select BGM as an SPU-ADPCM stream (xamus.py)
+        sys.path.insert(0, HERE)
+        import xamus
+        mus, nsamp = xamus.build(mktag.SRC_BIN)
+        ml = end + total
+        tail.append((ml, mus)); total += len(mus) // 2048
+
+        im, isym = SEL8_IMG
+        d = sel8_dir(ml, len(mus) // 2048, nsamp)
+        im = bytearray(im)
+        o = isym["sel8d"] - SEL8_BASE
+        assert im[o:o + 8] == struct.pack("<2I", 0x44384c53, 0), "sel8d not in the image"
+        im[o:o + len(d)] = d
+        assert len(im) <= SEL8_NSECT * 2048
+        il = end + total
+        tail.append((il, bytes(im) + bytes(SEL8_NSECT * 2048 - len(im)))); total += SEL8_NSECT
+        el, _ = mktag.lba_map()["SLUS_010.59"]          # the loader's data words (EXE): the image's msf, bytes
+        sec = bytearray(img.rbytes(el, 0, r2k(0x8014e000 - 0x80010000 + 0x800)))
+        q = sec.find(struct.pack("<I", SEL8_LLMAG), SEL8_LL_SRC - 0x80010000 + 0x800)
+        assert q > 0 and q % 4 == 0 and sec[q + 4:q + 12] == bytes(8), "sel8 late loader not in the EXE"
+        struct.pack_into("<2I", sec, q + 4, struct.unpack("<I", mktag.msf(il))[0], len(im))
+        img.wsectors(el + q // 2048, bytes(sec[q // 2048 * 2048:q // 2048 * 2048 + 2048]))
+        print("ap8: sel8: select BGM stream %d sectors at LBA %d (%d samples), image %d B at LBA %d" % (
+            len(mus) // 2048, ml, nsamp, len(im), il))
     mod = bytes(mod)
     img.extend(end, total + 150)
     img.wsectors(end, mod + bytes(n * 2048 - len(mod)))
@@ -426,8 +703,15 @@ def main(argv):
     ASCUT8 = "--frames8-ascut" in argv
     SPEED8 = "--frames8-speed" in argv
     fr8 = "--frames8" in argv or ASCUT8 or SPEED8                          # arcade animation frames (tools/ap/build8.py from the arcade set)
+    global RC8
+    RC8 = "--rcache" in argv                            # per-match file cache (rc.c, docs/LOADTIME.md 13)
+    global SEL8
+    SEL8 = "--sel8" in argv                             # select-screen engine (sel8.c, docs/LOADTIME.md 14)
+    global DEFER8
+    DEFER8 = "--defer8" in argv                         # partners' R8 records read in the fight intro (docs/LOADTIME.md 15)
+    assert not DEFER8 or (SEL8 and RC8), "--defer8 needs --sel8 --rcache"
     nosn8 = "--nosn8" in argv                           # A/B: 8 MB without voice streaming (the 2 MB sound plan)
-    args = [a for a in argv[1:] if a not in ("--chd", "--nosn8", "--frames8", "--frames8-ascut", "--frames8-speed")]
+    args = [a for a in argv[1:] if a not in ("--chd", "--nosn8", "--frames8", "--frames8-ascut", "--frames8-speed", "--rcache", "--sel8", "--defer8")]
     if fr8:
         assert arcade, "--frames8 needs --arcade (the user's mvsc.zip)"
         FR8 = r8_files(arcade)
@@ -443,9 +727,18 @@ def main(argv):
             return cs0(at, segs, hooks, BOOT8, gd)
         def parts(*a, **k):
             r = parts0(*a, **k)
-            bc = boot8_fr(prev[0], args) if FR8 else boot8_code(prev[0])
+            nxt = prev[0]
+            bc = boot8_fr(nxt, args) if FR8 else boot8_code(nxt)
             assert len(prev) == 1 and a[0](BOOT8, len(bc)) == bytes(len(bc)), "boot stub area not zero"
             r["exe"].append((BOOT8, bc))
+            if SEL8:                                    # the select engine: its late loader in the stub page (dual8.py
+                global SEL8_IMG                         # copies it to upper RAM on 8 MB); the image goes on the disc
+                img, ssym = build_sel8()
+                SEL8_IMG = (img, ssym)
+                rdw = struct.unpack("<2I", a[0](RD_AT, 8))
+                ll = sel8_ll(len(img), ssym, rdw)
+                assert a[0](SEL8_LL_SRC, len(ll)) == bytes(len(ll)), "sel8 loader area not zero"
+                r["exe"].append((SEL8_LL_SRC, ll))
             print("ap8: boot stub %#x (INTRO STOCK on 8 MB) -> %#x" % (BOOT8, prev[0]))
             return r
         mvcore.achbuild.copy_stub_spans, mvcore.parts = cs, parts

@@ -88,6 +88,14 @@ static void tick(void) {
 				   path's own init 0x80085334, which hangs (DrawSync) when the select screen's assets are not resident):
 				   picker / stage / "STAGE n ... NOW LOADING" + the battle load, then the battle */
 				U8(QUICK) = 1; V.quick = 1; V.latch = 0;
+#ifdef QBLACK
+				/* (1.5, GitHub #7) what the NOW LOADING set-up 0x8002a968 skips on the quick path (0x800421a8 != 0, scene 4):
+				   black stage / clear colours, stage effect 0x80046a60 off.  A KO flash still active when START lands
+				   kept the battle background routine 0x8006dfdc turning the loading screen's clear colour white. */
+				((void (*)(int, int, int))0x8002c62cu)(0, 0, 0);
+				((void (*)(int, int, int))0x8002c64cu)(0, 0, 0);
+				U16(0x80046a60) = 0; U16(0x8004212a) = 0;
+#endif
 				U8(0x80042386) = 0; U8(0x8004278f) = 3;
 				U8(0x80042a13) = (uint8_t)(hum & 1); U8(0x80042d5b) = (uint8_t)(hum >> 1 & 1);
 				U16(SCENE) = 4; U16(SUB) = 0; U16(SUB2) = 0; U16(SUB3) = 0;

@@ -30,10 +30,13 @@ def bundle_files():
             if os.path.isfile(p) and keep(f): out.append((rel + "/" + f, p))
     py = lambda f: f.endswith(".py")
     add("builder/xvb", py)
+    add("builder/xvb/ckernels", py)              # the C kernels' adapters (the module itself, src/xvk.wasm, is in the worker)
     add("builder/data", lambda f: f.endswith(".json"))
     add("builder/data/blobs", lambda f: f.endswith((".json", ".bin")))      # ALL of our MIPS code, prebaked (the page compiles nothing)
     add("tools", lambda f: py(f) and not f.startswith("cold"))
     add("tools/speed", py)                       # speedpatch.py + frame.py are imported (their results come from the blobs)
+    add("tools/speed15", lambda f: f == "s15.py")                # (1.5 beta, --dq: s15.patches comes from the blobs)
+    add("tools/speed/upload", lambda f: f == "ulib.py")          # (s15 imports it)
     add("tools/ap", lambda f: py(f) and not f.startswith("gt8"))     # (gt8*.py: sprite audit harnesses with game addresses; not builder code)
     add("tools/snd", py)                         # 1.2 sound banks: VAB editing, resampler, ADPCM encoder (hot loops: src/kernels.js)
     add("tools/ach", lambda f: f in ("xvach.py", "achbuild.py", "setc.py"))   # 1.3: built-in achievements (xvach.code comes from the blobs)
@@ -43,6 +46,9 @@ def bundle_files():
     add("tools/ap8", lambda f: f in ("hot8.json", _hot))
     add("tools/mtap", lambda f: f == "xvmtap.py")    # 1.4 VERSUS CPU row (its code comes from the blobs: mtpatch.code)
     add("common/mtap", lambda f: f in ("mtpatch.py", "mtbuild.py"))
+    # (builder/data/prebaked is not in the bundle: the page downloads it, see prebaked_config)
+    add("tools/jingle", lambda f: f == "xvjg.py")    # 1.5 VS jingle (extend_select comes from the blobs)
+    add("common/jingle", lambda f: f == "xa2spu.py")  # (xvjg imports it)
     add("tools/logo", lambda f: f.endswith(".bin"))   # card2.bin: the second card's own layer (composed with the user's portraits)
     out.append(("builder/games.py", os.path.join(REPO, "builder", "games.py")))     # which game is this disc
     # MSHvSF: the builder and the tools it runs (the same file list as the command line's tool root, builder/mshb/pipeline.py)
@@ -52,10 +58,13 @@ def bundle_files():
     have = {n for n, p in out}
     out += [(n, p) for n, p in msh.root_files() if n not in have]
     out += [("builder/data/mshvsf/blobs/" + f, os.path.join(msh.BLOBS, f)) for f in sorted(os.listdir(msh.BLOBS)) if f.endswith(".json")]
+    if os.path.isfile(msh.NORI_FILE):                    # (1.2) the English Norimaro text frames, baked (builder/mshb/pipeline.py nori_save)
+        out.append(("builder/data/mshvsf/" + os.path.basename(msh.NORI_FILE), msh.NORI_FILE))
     if os.environ.get("PATCHER_MVC") != "0":              # (2026-11-25: on by default; PATCHER_MVC=0 leaves MvC out) MvC: builder/mvcb + its data
         from mvcb import pipeline as mvp
         have = {n for n, p in out}
         add("builder/mvcb", py)
+        add("builder/mvcb/ckernels", py)          # (cpoc) MvC C kernels' adapters (src/mvk.wasm is in the worker: MVKC_WASM_B64)
         for rel in ("common/dsp/dsh.py", "common/dsp/dsm.py", "common/dsp/dsa.py", "common/dsp/dsp.py", "tools/nsp.py", "tools/nsp_codec.py",
                     "tools/nsp_huff.py", "tools/nsp_mid.py", "games/mvc/tools/codec2/dsr.py"):        # mvcb/kern.py's codec modules (imported from the repo)
             if rel not in have: out.append((rel, os.path.join(REPO, *rel.split("/")))); have.add(rel)
@@ -88,6 +97,47 @@ def readme_sections(md):
         elif new: out[cur].append(line.strip()); new = False
         else: out[cur][-1] += " " + line.strip()                   # continuation of a wrapped line
     return {k: out[k] for k in SHOW if k in out}
+
+
+PREBAKED_URL = "https://pepasjc.github.io/xvsf-tag-team/prebaked/"     # gh-pages (tools/publish_page.sh); GitHub Pages
+                                                                     # sends Access-Control-Allow-Origin: *, so a page
+                                                                     # opened from disk can download it too
+
+
+NO_PREBAKED = {"xvsf", "mvc", "mshvsf"}   # (2026-12-08) all: the page is not wired to pre-baked data any more (prebaked_config,
+#   copy_prebaked and builder/xvb/prebaked.py stay for the record step and its test; the page config carries none)
+NO_PREBAKED |= {g for g in os.environ.get("PATCHER_NO_PREBAKED", "").split(",") if g}   # (testing) e.g. PATCHER_NO_PREBAKED=mvc
+
+
+def prebaked_config():
+    """the pre-baked release images (builder/xvb/prebaked.py) -> {game: {image: {dir, files, bytes, variant, flags, sha1, keyed}}}:
+    the worker downloads the folder next to the page (or from PREBAKED_URL) when the player asks for that image"""
+    import sys
+    sys.path.insert(0, os.path.join(REPO, "builder"))
+    from xvb import prebaked as PB
+    out = {}
+    for d in (sorted(os.listdir(PB.DATA)) if os.path.isdir(PB.DATA) else []):
+        g, i = d.split("_", 1); ix = PB.index(g, i)
+        if g in NO_PREBAKED or d in NO_PREBAKED: continue
+        if not ix or ix.get("format") != PB.FORMAT: continue
+        pub, files = PB.published(g, i)
+        out.setdefault(g, {})[i] = dict(image=i, dir=pub, files=files, variant=ix["variant"], flags=sorted(ix["flags"]), sha1=ix["sha1"],
+                                        keyed=bool(ix.get("keyed")), bytes=sum(os.path.getsize(os.path.join(PB.folder(g, i), f)) for f in files))
+    return out
+
+
+def copy_prebaked(dest):
+    """the pre-baked folders next to the page, as tools/publish_page.sh puts them on gh-pages (patcher/prebaked/ is
+    git-ignored: the copy lets a local server, e.g. browser_test.cjs, serve the page as GitHub Pages will)"""
+    import shutil
+    from xvb import prebaked as PB
+    cfg = prebaked_config()
+    for g, p in ((g, p) for g, ims in cfg.items() for p in ims.values()):
+        d = os.path.join(dest, p["dir"]); os.makedirs(d, exist_ok=True)
+        for f in p["files"]:
+            src, dst = os.path.join(PB.folder(g, p["image"]), f), os.path.join(d, f)
+            if not (os.path.exists(dst) and os.path.getsize(dst) == os.path.getsize(src)): shutil.copyfile(src, dst)
+    print("pre-baked data next to the page: %s" % ", ".join(p["dir"] for ims in cfg.values() for p in ims.values()))
 
 
 def about_sections(md):
@@ -127,7 +177,10 @@ def main():
                about_pt=about_sections(open(os.path.join(HERE, "src", "about_pt.md"), encoding="utf-8").read()))      # PT-BR side panel (src/i18n.js: the other texts)
     adpcm = base64.b64encode(open(os.path.join(HERE, "wasm", "adpcm.wasm"), "rb").read()).decode()   # (patcher/wasm/build.sh)
     worker = (src("kernels.js") + "\n" + src("kernels_msh.js") + "\n" + src("kernels_mvc.js") + "\n" + src("zopfli.js") + "\n" +
-              'const ADPCM_WASM_B64 = "%s";\n' % adpcm + src("worker.js"))
+              'const ADPCM_WASM_B64 = "%s";\n' % adpcm + src("xvk_wasm.js") + "\n" +
+              'const XVKC_WASM_B64 = "%s";\n' % base64.b64encode(open(os.path.join(HERE, "src", "xvk.wasm"), "rb").read()).decode() +
+              'const MVKC_WASM_B64 = "%s";\n' % base64.b64encode(open(os.path.join(HERE, "src", "mvk.wasm"), "rb").read()).decode() +   # (cpoc) MvC: builder/mvcb/ckernels
+              src("worker.js"))     # (xvk.wasm: the C kernels, builder/xvb/ckernels: `python -m xvb.ckernels` in builder/)
     vz = os.path.join(HERE, "vendor", "zopfli")                # zopfli compiled to WebAssembly (Apache-2.0), for the 8 MB build
     zopfli = dict(glue=open(os.path.join(vz, "libzopfli.js"), encoding="utf-8").read(), wasm=json.load(open(os.path.join(vz, "libzopfli-wasm.json"))))
     page = src("page.html")

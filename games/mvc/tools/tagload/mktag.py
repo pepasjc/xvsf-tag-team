@@ -68,23 +68,15 @@ fxeng = _load("fxeng", os.path.join(GAME, "tools", "fxhalf", "fxeng.py"))
 import meter as metermod
 
 
-def _frozen_dsmpatch():
-    """common/dsp/dsmpatch.py + dsmdec.S as committed (git HEAD): the codec worker edits the working copies"""
-    o = os.path.join(GAME, "work", "tagload", "dsm_head")
-    os.makedirs(o, exist_ok=True)
-    for f in ("dsmpatch.py", "dsmdec.S"):
-        open(os.path.join(o, f), "wb").write(subprocess.check_output(["git", "show", "HEAD:common/dsp/" + f], cwd=ROOT))
-    m = _load("dsmpatch_head", os.path.join(o, "dsmpatch.py"))
-    m.SRC = os.path.join(o, "dsmdec.S"); m.OBJ = o; m.ROOT = ROOT
-    return m
-
-
-dsmpatch = _frozen_dsmpatch() if "--frozendsm" in sys.argv else _load("dsmpatch", os.path.join(ROOT, "common", "dsp", "dsmpatch.py"))
+# common/dsp/dsmpatch.py + dsmdec.S come from the pinned pepa package (pepa.engines.capcom_dsp): frozen by the pin,
+# so --frozendsm (which used to load them from git HEAD while the codec worker edited the working copies) only
+# keeps its other effects (no DSH tiers, free-list check off)
+from pepa.engines.capcom_dsp import dsmpatch
 USE_DSH = "--nodsh" not in sys.argv and "--frozendsm" not in sys.argv
 # tiers named dsx* (dsx, dsx_hot16, ..): the dsh* file of the same suffix converted while it is read (common/dsp/dsx.py:
 # 4-bit lookup table per Huffman table, +2.4-3.8 KB per character, ~27 % fewer decode cycles per byte); a tier list
 # with any dsx tier loads the unified RAM decoder dsxdec.S (work/dsp/dsx/dsxdec.bin: plain DSH1 and DSX files)
-dsxmod = _load("dsx", os.path.join(ROOT, "common", "dsp", "dsx.py"))
+from pepa.engines.capcom_dsp import dsx as dsxmod  # noqa: E402
 
 GCC = toolenv.mips_prefix()
 CF = ["-mips1", "-G0", "-mno-abicalls", "-fno-pic"]
@@ -109,8 +101,10 @@ EXE_BASE, EXE_HDR = 0x80010000, 0x800
 ARENA = 0x80092c40
 LDBUF_VAL = None                    # rc4.10 --ldbuf: set from the blob before exe_patches
 HOOK = 0x8002b950
-HOOK_ORIG = (0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~)
+HOOK_ORIG = (0x00008021, 0x27b20010, 0x00408821, 0x02502821)
 QUICKLOAD_AT, QUICKLOAD_ORIG = 0x80045e80, 0x14620024    # see exe_patches
+LOADER_AT, LOADER_ORIG = 0x80045f14, 0x0C00ADE9           # battle init full-load path `jal 0x8002b7a4` (--formkeep -> jal FK)
+SCART_AT, SCART_ORIG = 0x80045f04, 0x0C00AFF8             # SHORT CUT path `jal 0x8002bfe0` (--scart: -> jal 0x8002b7a4)
 HEAPHOOK, HEAPHOOK_ORIG = 0x8002b528, 0x0c008673            # jal 0x800219cc
 TAUNT_SB, TAUNT_SB_ORIG = 0x80024988, 0xa142be49           # sb v0, -0x41b7(t2) (--notaunt -> nop)
 CHARS = list(range(1, 0x17))                         # 0x11 Onslaught: P2 main only (boss)
@@ -247,6 +241,9 @@ def build_blob():
         open(os.path.join(HERE, "upskip.h"), "w").write(upskip.header(struct.unpack("<I", msf(dl + ds // 2048 - 2))[0]))
         defs.append("-DUPSKIP")
     if "--dirx" in sys.argv: defs.append("-DDIRX")         # dx worker: full directory as a disc item (blob space)
+    if MERGELD:                                             # one read per character (merge_order, tagload.c mgread)
+        assert "--dirx" in sys.argv, "--mergeld needs --dirx"
+        defs.append("-DMERGELD")
     if "--assisttest" in sys.argv: defs.append("-DASSIST_TESTKEEP")   # assists lead: TEST builds only (tl_main keeps P2 assist bit)
     if "--assist" in sys.argv:                              # assists lead (rc4.4): special-partner assists in tag battles
         assert "--spustore" in sys.argv and "--spsnostore" not in sys.argv and "--dirx" in sys.argv and not HRFX, \
@@ -254,6 +251,7 @@ def build_blob():
         defs.append("-DASSIST")
         assert TIERS.index("dsh_cut48") == 2, "tagload.c AS_TMIN = 2 assumes dsh_cut48 at tier index 2"
         if os.environ.get("AS_DBG"): defs.append("-DAS_DBG")
+        if os.environ.get("POPS_FORCE"): defs.append("-DPOPS_FORCE")   # TEST builds: loader acts as on PS2 POPS (no L2)
         if os.environ.get("ONS_DBG"): defs.append("-DONS_DBG")   # (rc4.15) TEST builds: Onslaught plan vs load at 0x8000C900   # TEST builds: as_search trace at 0x8000C800 (Beetle only)
     if "--strongx" in sys.argv: defs.append("-DSTRONGX")    # assists lead: the strong payload as a disc item (blob space)
     if "--ashud" in sys.argv:                               # assist bugs lead: HUD assist portrait upload (tagload.c AS_HUD)
@@ -271,10 +269,16 @@ def build_blob():
         defs.append("-DONSL")                               # (includes --onslp1's loader rules + EXE word)
         sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import onsl
         defs.append("-DONSL_TO=%du" % len(onsl.to_stub()))  # time-over stub length (it ends at the giant-form block)
+        if "--onslcpu" in sys.argv:                         # (MvC 1.1 r8, #28) a CPU Onslaught off his arena: playable rules
+            defs.append("-DONSLCPU")                        # (tagload.c ONSLCPU, onsl.py ONSLCPU)
+            defs += ["-DONSL_W%d=0x%xu" % (i, o) for i, o in enumerate(onsl.STG_WORDS)]
     if "--ldbuf" in sys.argv: defs.append("-DLDBUF")        # rc4.10: loading-screen winner prim buffer (tagload.c LDBUF, ldbuf.py)
     if "--asarc" in sys.argv:                               # assist bugs lead: ARCADE assists when START skips the VS screen
         assert "--assist" in sys.argv and "--assistsel" in sys.argv
         defs.append("-DASARC")
+    if "--assist" in sys.argv and not os.path.basename(sys.argv[0]).startswith("mkap8"):   # (1.1, #25) VERSUS quick continue
+        defs.append("-DQCASSIST")                           # keeps the assists (tagload.c); not in the 8 MB part's blob (size
+                                                            # limit; the 8 MB module keeps them already)
     if "--asps3" in sys.argv:                                # PS2/PS3 ROM: no assists -> no SPU store (tagload.c)
         assert "--assist" in sys.argv and "--asrow1" in sys.argv
         defs.append("-DASPS3")
@@ -407,6 +411,11 @@ def a0_item(c):
         if c in NI_FN:                                    # ground routine appended to the code item (no 4th section)
             assert len(s) == 3
             code += bytes(-len(code) % 4); ni_off = len(code); code += nointro.appendix(c, NI["cand"])
+    dth_at = None
+    if c == 0x11 and "--onsldeath" in sys.argv:      # (MvC 1.1 r10, #28 follow-up) Onslaught KO off his arena: pose, then
+        assert "--onsl" in sys.argv, "--onsldeath needs --onsl"                    # gone (gameplay/onsl.py DEATH); before
+        sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import onsl   # the time-over stub (it must END at xoff)
+        code += bytes(-(H + len(code)) % 4); dth_at = H + len(code); code += onsl.death_hook(dth_at)[0]
     if c == 0x11 and "--onsl" in sys.argv:           # playable Onslaught: time-over stub appended so that it ENDS at the
         sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import onsl   # giant-form block (xoff); the loader
         code += bytes(-(H + len(code)) % 8) + onsl.to_stub()                        # hooks 0x8004b694 to F + xoff - len
@@ -447,11 +456,13 @@ def a0_item(c):
         # (60 decode lines) every frame.  Group table entry #434 (code part, A0 file offset 0xa650; data, not relocated)
         # -> #433's sec1 offset: the hover shows #433 on both frames = the cached draw path, no decode.  Tag loader only.
         k = H + 0xa650 - s[0][0]
-        assert partA[k - 4:k + 4] == bytes.fromhex("~~~~~~~~~~~~~~~~"), "War Machine group table not stock"
+        assert partA[k - 4:k + 4] == bytes.fromhex("ab8effff118fffff"), "War Machine group table not stock"
         partA = partA[:k] + bytes.fromhex("ab8e") + partA[k + 2:]
     if c == 0x11 and "--onsl" in sys.argv:      # playable Onslaught: human form 1 KO / low timer = no form 2 (gameplay/onsl.py)
         sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import onsl
         partA = onsl.pl11_patch(partA)
+        if dth_at is not None:
+            partA = onsl.death_patch(partA, dth_at, r)
     if NI and c in NI_FN:                       # INTRO option (tools/hwprof/nointro.py): stock +8 dispatcher -> byte check
         ni_at, ni_blob = nointro.dispatcher(c, ni_off, NI["force"])
         assert nointro.stock_dispatch_ok(c, partA[H:]), ("intro dispatcher not stock", c)
@@ -811,6 +822,65 @@ def share_layout(chars):
 
 
 SHARE_N = [0]
+MERGELD = "--mergeld" in sys.argv
+
+
+MG_HEAD = ("dirx", "sndx", "asx")                       # read in this order at the start of tl_main
+MGHEAD = "--mghead" in sys.argv     # (2 MB load time, XvSF docs/LOADTIME.md 12) the battle's head reads near each other: COMMON's
+                                    # sound levels right after MG_HEAD, then copies of the 44 stock SPCxx_y.SE files (the file table
+                                    # points at them), then the assist items (each was a far seek: +3926, -17539, +487, +13306)
+MG_TAIL = ("strongx", "l2img", "vcimg", "spximg")       # read after the characters, around the KO sector (DMY1 end)
+
+
+def merge_order(items, chars):
+    """--mergeld (docs/LOADTIME.md): the disc items in load order.  Per directory entry and tier one block
+        a0 | st | tables (bu, b) | pixels t        (+ the --spustore variant: a0 | st | bvu | bv | tv)
+    (a0 / st are copies of the entry's code item: tagload.c mgread() reads the block in one command and finds its start
+    from the pixel item's position and the piece sizes).  Order: the head tables (MG_HEAD), the assist items, COMMON's
+    sound levels, the rest; then per entry its blocks with its sound level files among them (sound, then the block:
+    a short seek).  MG_TAIL items are put at the end of DMY1.DAT by main(), next to the KO sector read between them."""
+    D = dict(items)
+    assert len(D) == len(items), "duplicate item keys"
+    used, out = set(), []
+    def take(k):
+        if k in D and k not in used: used.add(k); out.append((k, D[k]))
+    blockk = ("a0", "st", "t", "b", "bu", "tv", "bv", "bvu", "snd")
+    for k in MG_HEAD: take((k,))
+    SB = sndbuild.S
+    if MGHEAD:
+        for L in range(SB.NL): take(("snd", SB.COMMON, L))
+        for k, _ in items:
+            if k[0] == "spc": take(k)
+    for k, _ in items:
+        if k[0] in ("asc", "ast", "asp"): take(k)
+    for L in range(SB.NL): take(("snd", SB.COMMON, L))
+    for k, _ in items:
+        if k[0] not in blockk and k[0] not in MG_TAIL: take(k)
+    sec = lambda x: (len(x) + 2047) // 2048
+    nb = 0
+    def snd_of(e):
+        for nm in ["%02X" % e] + (list(SB.MM) if e == 0x10 else []):
+            for L in range(SB.NL): take(("snd", nm, L))
+    for e in sorted(c for c in chars if isinstance(c, int)):
+        h = chars[e]; sc = h.get("src", e)
+        take(("a0", e)); take(("st", e))
+        a0, st = D[("a0", sc)], D[("st", sc)]
+        assert sec(st) * 2048 - h["kept"] >= 64 and len(a0) == h["setoff"], (e, "set / tables would not move down")
+        for k in range(len(TIERS)):
+            if k == 6 and e < 0x17: snd_of(e)
+            for tk, bk, uk in (("t", "b", "bu"), ("tv", "bv", "bvu")):
+                if (tk, e, k) not in D: continue
+                assert (bk, e, k) in D, (e, k, bk)
+                out += [(("m" + tk, "a0", e, k), a0), (("m" + tk, "st", e, k), st)]
+                take((uk, e, k)); take((bk, e, k)); take((tk, e, k)); nb += 1
+        if e < 0x17: snd_of(e)
+    for k, _ in items:
+        if k[0] not in MG_TAIL: take(k)
+    for k in MG_TAIL: take((k,))
+    assert len(out) == len(D) + 2 * nb
+    print("mergeld: %d blocks, items %d -> %d, +%d sectors of code copies" % (
+        nb, len(items), len(out), sum(sec(d) for k, d in out if k[0] in ("mt", "mtv"))))
+    return out
 
 
 CHR = (16 + 28 + 4 * NF + 16 * NT + 16 + 2 * NT + 3) & ~3   # sizeof(struct chr) (C pads to 4)
@@ -1001,7 +1071,7 @@ def dsh_decoder():
 SYM = {}
 
 
-RDHOOK, RDHOOK_ORIG = 0x~~~~~~~~, (0x~~~~~~~~, 0x~~~~~~~~)       # file loader entry
+RDHOOK, RDHOOK_ORIG = 0x80024800, (0x27bdffe0, 0xafb00010)       # file loader entry
 
 
 def exe_patches(sym, glue, res, blob_ent, mparts=None, frags=()):
@@ -1039,6 +1109,8 @@ def exe_patches(sym, glue, res, blob_ent, mparts=None, frags=()):
     if "--onsl" in sys.argv:                             # playable Onslaught: no endless phase 10 for a human loser (onsl.py)
         sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import onsl
         out += onsl.exe_patches()
+        if "--onslcpu" in sys.argv:                      # (MvC 1.1 r8, #28) CPU Onslaught off stage 9: no stage-9 death wait
+            out += onsl.cpu_exe_patches()
     if "--onslfix" in sys.argv:                          # (onslaught fixes 2026-11-24) ARCADE stage rotation etc. (onsl.py)
         assert "--onsl" in sys.argv, "--onslfix needs --onsl"
         sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import onsl
@@ -1047,6 +1119,11 @@ def exe_patches(sym, glue, res, blob_ent, mparts=None, frags=()):
         sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import cputag
         _ex = open(os.path.join(GAME, "disc", "SLUS_010.59"), "rb").read()
         out += cputag.exe_patches(lambda a, n: _ex[a - 0x80010000 + 0x800:a - 0x80010000 + 0x800 + n])
+    if "--random" in sys.argv:                           # (MvC 1.1, RANDOM stage) VERSUS battle-stage read (gameplay/rndsel.py)
+        assert "--nogpovl" not in sys.argv, "--random: the SEL01 part needs the gameplay overlays"
+        sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import rndsel
+        _ex = open(os.path.join(GAME, "disc", "SLUS_010.59"), "rb").read()
+        out += rndsel.exe_patches(lambda a: struct.unpack_from("<I", _ex, a - 0x80010000 + 0x800)[0])
     if "--notaunt" in sys.argv:                          # user decision 2026-11-18: no taunt (SELECT does nothing).
         out += [(TAUNT_SB, bytes(4))]                    # pad mapper 0x80024934: a button mapped to function 0x2000
                                                          # (taunt; SELECT by default) ORs its side's bit into
@@ -1057,7 +1134,16 @@ def exe_patches(sym, glue, res, blob_ent, mparts=None, frags=()):
     # START shortcut after a won fight: keeps the human side's characters from a RAM snapshot, loads only the CPU's,
     # bypasses our hook in 0x8002b7a4 -> stock load, no tag, a FREEZE on the MiSTer).  `bne v1,v0,0x80045f14` -> `b`:
     # every battle goes through 0x8002b7a4 (type 2 = 0x8008a700 is not affected: its beq comes first).
-    out += [(QUICKLOAD_AT, struct.pack("<I", 0x10000024))]
+    ldr_ = 0x0C00ADE9                                    # jal 0x8002b7a4 (the loader that calls tl_main)
+    if "--formkeep" in sys.argv:                         # (MvC 1.1 #21 item 2) both battle-init loader calls -> jal ps23.FK,
+        assert "--scart" in sys.argv                     # which restores the forms and tail-jumps to 0x8002b7a4 (the blob
+        sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import ps23   # has no room: 0 B there)
+        ldr_ = 0x0C000000 | (ps23.FK >> 2 & 0x03FFFFFF)
+        out += [(LOADER_AT, struct.pack("<I", ldr_))]
+    if "--scart" in sys.argv:                            # (MvC 1.1, #25 SHORT CUT art, work/i25_av/NOTES.md item 5) keep the
+        out += [(SCART_AT, struct.pack("<I", ldr_))]     # stock branch: the NOW LOADING art
+    else:                                                # (DAT/LDxx.TIM, 0x80023fd8) is shown again, then `jal 0x8002bfe0`
+        out += [(QUICKLOAD_AT, struct.pack("<I", 0x10000024))]   # -> `jal 0x8002b7a4`: the quick loader stays bypassed
     kol = next((int(a_.split("=", 1)[1]) for a_ in sys.argv if a_.startswith("--kolife=")), None)
     if kol is not None:                                  # TEST builds only (dx 2026-11-19, postko.py): every fighter starts
         assert 1 <= kol <= 0x90                          # with N life: the battle-start init 0x8002d9a8 `addiu v0, zero, 0x90`
@@ -1098,6 +1184,13 @@ def exe_patches(sym, glue, res, blob_ent, mparts=None, frags=()):
     if "--nogpovl" not in sys.argv:                      # gameplay/selscreen.py 5: ARCADE stage-screen CPU team stub
         import selscreen
         out += selscreen.exe_patches()
+        if "--cardfix" in sys.argv:                      # (MvC 1.1 #20) card tree faces: partner object ids = TEAM (selscreen 6)
+            out += selscreen.card_exe_patches()
+    else:
+        assert "--cardfix" not in sys.argv and "--asrepick" not in sys.argv
+    if any(f_ in sys.argv for f_ in ("--trainas", "--vcmusic", "--winmusic")):   # (MvC 1.1 #25) gameplay/fix11.py
+        sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import fix11
+        out += fix11.exe_patches(sys.argv)
     if "--zoom" not in sys.argv:                         # gameplay/nozoom.py: no throw / hit camera zoom
         out += nozoom.patches()
     if mparts:
@@ -1247,6 +1340,9 @@ def assist_table(pos):
 
 def main(argv):
     name = next((a for a in argv[1:] if not a.startswith("--")), "mvc_tag")
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "common", "mtap"))
+    import cvc                            # --cvc: CPU-vs-CPU TEST build (TEAM VERSUS, AI on all objects; *_cvc)
+    assert not cvc.from_argv(argv, name) or "--teamvs" in argv, "--cvc needs --teamvs"
     global mvcver
     _gp = os.path.join(GAME, "tools", "gameplay"); sys.path.insert(0, _gp); import mvcver; sys.path.remove(_gp)
     if mvcver.text_of(argv):                                 # (logo) --title[=TEXT]: needs --exopt (the 6th main-menu line is
@@ -1291,6 +1387,9 @@ def main(argv):
         items.append((("kpdir",), bytes(0x17 * len(TIERS) * 8)))
         items.append((("krlimg",), KRL_IMG))
     if "--dirx" in argv: items.append((("dirx",), bytes(dirx_len())))   # filled after directory() (needs pos)
+    MG3 = MERGELD and SPS and "--assist" in argv            # --mergeld: dirx item = directory | sound level table at
+    if MG3:                                                 # a8(size) | assist table 8 KB later (tagload.c: one read)
+        items = [(k, bytes((dirx_len() + 7 & ~7) + 0x2000 + ASX * 0x16) if k == ("dirx",) else v) for k, v in items]
     if SPS:                                          # SNDX (snd.c): the sound level table as a disc item (blob space)
         assert "--dirx" in argv, "--spustore needs --dirx"
         items.append((("sndx",), bytes(8 * len(sndbuild.S.bank_names()) * sndbuild.S.NL)))
@@ -1333,6 +1432,16 @@ def main(argv):
             SA6[st_] = r_; items.append((("sa06", st_), r_[0]))
             print("sa06: stage %d lite ARC -%d B (%d ranges, %d EXE words)" % (st_, sum(h - l for l, h in r_[2]), len(r_[2]), len(r_[1])))
         SL6.exe_word = ew
+    SPC = []
+    if MGHEAD:                                       # the stock SPCxx_y.SE files: copies next to the head (file table -> them)
+        assert MERGELD, "--mghead needs --mergeld"
+        _ex = open(os.path.join(GAME, "disc", "SLUS_010.59"), "rb").read() if os.path.exists(os.path.join(GAME, "disc", "SLUS_010.59")) else None
+        with open(SRC_BIN, "rb") as f_:
+            for nm in sorted(n for n in LBA if n.startswith("SPC") and n.endswith(".SE")):
+                l_, n_ = LBA[nm]
+                d_ = b"".join((f_.seek((l_ + i) * 2352 + 24), f_.read(2048))[1] for i in range((n_ + 2047) // 2048))
+                SPC.append((nm, l_, n_)); items.append((("spc", nm), d_))
+    if MERGELD: items = merge_order(items, chars)
     dmy_lba, dmy_size = LBA["DMY1.DAT"]
     dmy_end = dmy_lba + dmy_size // 2048
     if "--bgfast" in argv or "--upskip" in argv or "--kocache" in argv: dmy_end -= 2   # bgfast / upskip / kocache sectors
@@ -1343,7 +1452,14 @@ def main(argv):
     pos = {}
     img_end = os.path.getsize(SRC_BIN) // 2352
     ext = img_end                                    # what does not fit in DMY1.DAT goes after the end of the image
-    for key, data in items:
+    if MERGELD:                                      # MG_TAIL items: the last sectors before the reserved ones (KO sector)
+        tl_ = [(k_, d_) for k_, d_ in items if k_[0] in MG_TAIL]
+        dmy_end -= sum((len(d_) + 2047) // 2048 for k_, d_ in tl_)
+        t_ = dmy_end
+        for k_, d_ in tl_: pos[k_] = t_; t_ += (len(d_) + 2047) // 2048
+        items_p = [(k_, d_) for k_, d_ in items if k_[0] not in MG_TAIL]
+    else: items_p = items
+    for key, data in items_p:
         n = (len(data) + 2047) // 2048
         if lba + n <= dmy_end: pos[key] = lba; lba += n
         else: pos[key] = ext; ext += n
@@ -1410,6 +1526,13 @@ def main(argv):
         items = [(k, tab_ if k == ("asx",) else v) for k, v in items]
         ax = sym["tl_asx"] - ARENA
         blob = blob[:ax] + msf(pos[("asx",)]) + struct.pack("<I", len(tab_)) + blob[ax + 8:]
+        if MG3:                                       # the three tables in the dirx item (sector tails as their reads)
+            D_ = dict(items); full_ = D_[("dirx",)][:dirx_len()]; sx_ = D_[("sndx",)]
+            assert len(sx_) <= 0x2000 and len(tab_) == ASX * 0x16
+            sec_ = lambda b_: b_ + bytes(-len(b_) % 2048)
+            m_ = (sec_(full_)[:len(full_) + 7 & ~7] + sec_(sx_))[:(len(full_) + 7 & ~7) + 0x2000]
+            m_ += bytes((len(full_) + 7 & ~7) + 0x2000 - len(m_)) + tab_
+            items = [(k, m_ if k == ("dirx",) else v) for k, v in items]
     if "--strongx" in argv:                           # tagload.c STRONGX: read to TOP - 4096, copied down to STRONG
         if "--kofix" in argv:                         # hwfix: the CHK image rides in the same item at +3072
             assert len(strong) <= 0xc00, len(strong)
@@ -1440,7 +1563,11 @@ def main(argv):
     # 0x8009adf4 and 0x8009b214 that the blob bytes clobber.  Largest blob with a full regression: 32,948 B.
     # 2026-11-18 (bgfast): a 32,908 B blob failed glue's word sum (tl_dbg 0xfb, stock load) in a wprof stage-1 boot:
     # the RAM past ~0x8009ac44 is NOT quiet during the read on every path.  Limit = tag11 (31,632 B) + margin.
-    assert len(blob) <= 31800, f"blob {len(blob)} B: more than the 31,800 B limit (0xfb seen at 32,908 B)"
+    # --mergeld (2026-12-03): the --dirx blob read is padded to 16 sectors anyway (below), so RAM up to ARENA + 32768 is
+    # overwritten by every build's read; 32,908 B failed because it made the read 17 sectors.  A blob inside the 16
+    # sectors writes the same RAM: limit 32,700 B there (tests/test_loadtime_mvc.py checks the loaded data).
+    lim_ = 32700 if MERGELD else 31800
+    assert len(blob) <= lim_, f"blob {len(blob)} B: more than the {lim_} B limit (0xfb seen at 32,908 B)"
     if flags & 128 and "--dirx" in argv and ARENA + (len(blob) + 2047) // 2048 * 2048 < 0x8009ac40:
         blob += bytes(0x8009ac40 - 2048 + 4 - ARENA - len(blob))      # --dirx: smaller content, read stays 16 sectors
         assert len(blob) <= nblob * 2048
@@ -1453,6 +1580,20 @@ def main(argv):
         assert 0x801f0000 <= LDBUF_VAL < 0x801fce00 and LDBUF_VAL % 128 == 0, hex(LDBUF_VAL)
         print("ldbuf: winner prim buffer %08x-%08x" % (LDBUF_VAL, LDBUF_VAL + 0x1000))
     patches = exe_patches(sym, glue, res, blob_ent, mparts, frags)
+    if SPC:                                          # --mghead: the file table entries of the SPC .SE files -> the copies
+        ft_ = 0x800255e4; u_ = lambda x: (x >> 4) * 10 + (x & 15)
+        sx_ = open(SRC_BIN, "rb"); sx_.seek(LBA["SLUS_010.59"][0] * 2352 + 24)
+        exe0_ = b"".join((sx_.seek((LBA["SLUS_010.59"][0] + i) * 2352 + 24), sx_.read(2048))[1] for i in range(160))
+        inv_ = {}
+        for i in range(0x1c0):
+            m_ = exe0_[ft_ - EXE_BASE + EXE_HDR + 8 * i:][:8]
+            inv_[(u_(m_[0]) * 60 + u_(m_[1])) * 75 + u_(m_[2]) - 150] = (i, struct.unpack_from("<I", m_, 4)[0])
+        for nm, l_, n_ in SPC:
+            i_, sz_ = inv_[l_]
+            assert sz_ == n_, nm
+            patches = list(patches) + [(ft_ + 8 * i_, msf(pos[("spc", nm)]))]
+        print("mghead: %d SPC .SE copies (%d sectors) at %d..%d" % (len(SPC), sum((n_ + 2047) // 2048 for nm, l_, n_ in SPC),
+              min(pos[("spc", nm)] for nm, l_, n_ in SPC), max(pos[("spc", nm)] for nm, l_, n_ in SPC)))
     if "--ram" in argv:
         return patches, blob, sym
     os.makedirs(BUILD, exist_ok=True)
@@ -1462,7 +1603,7 @@ def main(argv):
     if appended:                                     # form-1 data sectors after the last one (+150 empty: read-ahead)
         img.extend(img_end, appended + 150)
     exe_lba, exe_size = LBA["SLUS_010.59"]
-    for at, orig in ((HOOK, HOOK_ORIG), (HEAPHOOK, (HEAPHOOK_ORIG,)), (QUICKLOAD_AT, (QUICKLOAD_ORIG,))):
+    for at, orig in ((HOOK, HOOK_ORIG), (HEAPHOOK, (HEAPHOOK_ORIG,)), (QUICKLOAD_AT, (QUICKLOAD_ORIG,)), (SCART_AT, (SCART_ORIG,)), (LOADER_AT, (LOADER_ORIG,))):
         for i, w in enumerate(orig):
             assert img.rbytes(exe_lba, at - EXE_BASE + EXE_HDR + 4 * i, 4) == struct.pack("<I", w), "hook site not stock"
     if "--notaunt" in argv:
@@ -1517,9 +1658,9 @@ def main(argv):
         ver = next((a.split("=", 1)[1] for a in argv if a.startswith("--ver=")), None)
         for fn, off, data in gpovl.overlay_patches(ver, assist=asl):
             img.wbytes(LBA[fn][0], off, data)
-        if "--askeep" in argv:                       # assist bugs lead: ARCADE stage screen no longer re-picks the
-            assert asl, "--askeep needs --assistsel"     # human's assist (tools/gameplay/askeep.py)
-            import askeep
+        if "--askeep" in argv and "--asrepick" not in argv:   # assist bugs lead: ARCADE stage screen no longer re-picks
+            assert asl, "--askeep needs --assistsel"     # the human's assist (tools/gameplay/askeep.py); --asrepick keeps
+            import askeep                                # the call: its rewritten 0x801909fc returns at once unless ROULETTE
             l_, n_ = LBA[askeep.FILE]
             askeep.check_file(img.rbytes(l_, 0, n_))
             for fn, off, data in askeep.overlay_patches():
@@ -1529,6 +1670,11 @@ def main(argv):
             w_ = img.rbytes(l_, 0x15ec, 4)                                                       # (CROSS OVER gone) GALLERY = state 4 and
             assert w_ == struct.pack("<I", 0x24020005), "ILLUST.BIN +0x15ec not stock"            # 5 = OPTION / ACHIEVEMENTS page
             img.wbytes(l_, 0x15ec, struct.pack("<I", 0x24020004))
+        if "--cardfix" in argv and "--asrepick" not in argv:   # (MvC 1.1 #20) SEL01 0x8018eda4 -> CARD (selscreen 6)
+            import selscreen as _ssc
+            _ssc.card_check_file(img.rbytes(LBA[_ssc.FILE][0], 0, LBA[_ssc.FILE][1]))
+            for fn, off, data in _ssc.card_overlay_patches():
+                img.wbytes(LBA[fn][0], off, data)
         if "--asselfix" in argv:                     # assist-bugs helper B (rc4.8): partner figure / name kept under the
             assert asl, "--asselfix needs --assistsel"   # roulette (tools/gameplay/asselfix.py)
             import asselfix
@@ -1547,12 +1693,43 @@ def main(argv):
             asopt.check_file(img.rbytes(l_, 0, n_))
             for fn, off, data in asopt.overlay_patches():
                 img.wbytes(LBA[fn][0], off, data)
+        if "--asrepick" in argv:                     # (MvC 1.1, #25 item 1) ARCADE + ASSISTS ROULETTE: a new roulette
+            assert asl and "--asopt" in argv and "--asrou" in argv and "--asrow1" in argv and "--asselfix" in argv,                 "--asrepick needs --assistsel --asopt --asrou --asrow1 --asselfix"   # before every fight (asrepick.py)
+            import asrepick, selscreen as _ssr
+            l_, n_ = LBA[asrepick.FILE]
+            asrepick.check_file(img.rbytes(l_, 0, n_))
+            for fn, off, data in asrepick.overlay_patches(_ssr.CARD if "--cardfix" in argv else None):
+                img.wbytes(LBA[fn][0], off, data)
         if "--onsl" in argv:                         # playable Onslaught: hidden cell open + (with --assistsel) no roulette
             import onsl                              # for his side (tools/gameplay/onsl.py; after asopt: chains its clr)
             l_, n_ = LBA[onsl.FILE]
             onsl.check_file(img.rbytes(l_, 0, n_))
             if asl: onsl.check_slack(img.rbytes(l_, 0, (n_ + 2047) // 2048 * 2048), argv)
             for fn, off, data in onsl.overlay_patches(argv if asl else ()):
+                img.wbytes(LBA[fn][0], off, data)
+        if "--random" in argv:                       # (MvC 1.1) RANDOM stage entry (tools/gameplay/rndsel.py; SEL01 slack
+            import rndsel                            # between arcbal's hook and onsl's oclr)
+            l_, n_ = LBA[rndsel.FILE]
+            d_ = img.rbytes(l_, 0, (n_ + 2047) // 2048 * 2048)
+            rndsel.check_file(d_)
+            if "--arcbal" in argv:
+                import arcbal
+                assert arcbal.HOOK_AT + len(arcbal.hook("--arcspeed" in argv)[0]) <= rndsel.AT, "rndsel: arcbal hook reaches the RANDOM code"
+            if "--onsl" in argv and asl:
+                import onsl
+                assert rndsel.END <= onsl.OCLR_AT
+            for fn, off, data in rndsel.overlay_patches(d_):
+                img.wbytes(LBA[fn][0], off, data)
+        if "--asdown" in argv or "--trpick" in argv:  # (MvC 1.1 r8) assist grid: Shadow / Sentinel by DOWN, TRAINING dummy's
+            assert asl and "--asopt" in argv, "--asdown / --trpick need --assistsel --asopt"   # assist from pad 1 (asgrid.py)
+            import asgrid
+            if "--trpick" in argv:                   # PSIDE lives in rndsel's dead span DEAD[0], after its data
+                assert "--random" in argv, "--trpick needs --random"
+                import rndsel
+                assert rndsel.DEAD[0] == (rndsel.DATA_AT, asgrid.PS_END) and rndsel.DATA_AT + len(rndsel.build_roul()[0][0][1]) <= asgrid.PS_AT
+            l_, n_ = LBA[asgrid.FILE]
+            asgrid.check_file(img.rbytes(l_, 0, (n_ + 2047) // 2048 * 2048), argv)
+            for fn, off, data in asgrid.overlay_patches(argv):
                 img.wbytes(LBA[fn][0], off, data)
     vss = next((int(a_.split("=", 1)[1]) for a_ in argv if a_.startswith("--vsstage=")), None)
     if vss is not None:                              # TEST builds (dx 2026-11-19, preko discs): VERSUS stage pinned.  The
@@ -1600,6 +1777,36 @@ def main(argv):
             assert img.rbytes(LBA[fn2][0], off2, 4) == struct.pack("<I", mvcver.MENU_ORIG), "--title: menu routine end not stock"
             img.wbytes(LBA[fn][0], off, code); img.wbytes(LBA[fn2][0], off2, jw)
             print("title: '%s', stub %d B at %08x" % (mvcver.text_of(argv), len(code), optrows.OPD_BASE + off))
+    if "--ps23" in argv or "--formkeep" in argv or os.environ.get("MVC_TRAPFILL") == "1":
+        # (MvC 1.1 #17 / #18 / #21) four fnscan-dead EXE spans (tools/gameplay/ps23.py, CODESPACE.md): static menu labels,
+        # form snapshot, EX OPTIONS guard, PS2 / PS3 rows + tick.  MVC_TRAPFILL=1 (TEST discs): `break` in all four spans.
+        sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import ps23
+        stock_exe = _stock_exe()
+        if os.environ.get("MVC_TRAPFILL") == "1":
+            assert "--ps23" not in argv and "--formkeep" not in argv, "MVC_TRAPFILL: test disc of the spans' old users only"
+            pp_ = ps23.trapfill(ps23.SPANS)
+        else:
+            pp_ = []
+            if "--ps23" in argv:
+                assert "--exopt" in argv and "--vscpu" in argv and "--ach" in argv and "--modreload" in argv and "--asrepick" in argv \
+                    and "--mtap" not in argv, "--ps23 needs --exopt --vscpu (menu mode) --ach --modreload --asrepick"
+                code_, syms_ = exopt.build(argv)
+                assert img.rbytes(LBA[optrows.OPD][0], optrows.SLACK - optrows.OPD_BASE, len(code_)) == code_, "--ps23: exopt slack"
+                pp_ += ps23.parts(argv, code_, syms_)
+            if "--formkeep" in argv:
+                assert "--arcbal" in argv, "--formkeep needs --arcbal (the select hook stores the snapshot)"
+                pp_ += ps23.fk_part()
+        for a_, d_ in pp_:
+            lo_ = next(lo for lo, hi in ps23.SPANS if lo <= a_ < hi)
+            hi_ = next(hi for lo, hi in ps23.SPANS if lo <= a_ < hi)
+            assert a_ + len(d_) <= hi_, "ps23 patch %08x past its span" % a_
+            o_ = a_ - EXE_BASE + EXE_HDR
+            assert img.rbytes(exe_lba, o_, len(d_)) == stock_exe[o_:o_ + len(d_)], "ps23: EXE span %08x not stock (used by another flag)" % a_
+            for b, d in patches:
+                assert a_ + len(d_) <= b or a_ >= b + len(d), "ps23 patch %08x overlaps %08x" % (a_, b)
+            img.wbytes(exe_lba, o_, d_)
+        patches = list(patches) + list(pp_)
+        print("ps23: %s" % ", ".join("%08x+%d" % (a_, len(d_)) for a_, d_ in pp_))
     elif "--fs05" in argv:                           # fs05 (fx worker): OPTION rows + values (tools/gameplay/optrows.py)
         assert "--frameskip" in argv, "--fs05: the PAUSE row lives in the FRAME SKIP menu spans"
         import optrows
@@ -1841,6 +2048,9 @@ def main(argv):
         jd["patches"] += [(a, d.hex()) for a, d in ach["exe"] if a < mvcach.COPY_AT]
         jd["ach_sym"] = {k: v for k, v in ach["info"]["sym"].items() if k.startswith(("ach_", "port_", "c_"))}
     json.dump(jd, open(os.path.join(BUILD, name + ".patches.json"), "w"))
+    isz = {k_: (len(d_) + 2047) // 2048 for k_, d_ in items}       # item map for tools/loadtime (read -> item)
+    json.dump(sorted([pos[k_], isz.get(k_, 0), "/".join(str(x) for x in k_)] for k_ in pos),
+              open(os.path.join(BUILD, name + ".items.json"), "w"))
     open(os.path.join(BUILD, name + ".cue"), "w").write(f'FILE "{name}.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n')
     print(f"blob {len(blob)} bytes, data {lba - dmy_lba} sectors of DMY1.DAT + {appended} appended, {len(patches)} EXE patches -> {out}")
     if "--chd" in argv:

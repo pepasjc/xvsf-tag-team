@@ -17,11 +17,14 @@
 #ifndef MT_MENU_STEP8
 #define MT_MENU_STEP8 0x0d
 #endif
+#ifndef VM_ROW3
+#define VM_ROW3 "VERSUS CPU\0\0\0\0\0\xd4"        /* (TEAM VERSUS: mtteam.h) */
+#endif
 static const char vm_tab8[8][16] __attribute__((section(".rodata.vmtab"))) = {
-	" BATTLE MODE\0\0\0\xc8", " VERSUS MODE\0\0\0\xc8", "VERSUS CPU\0\0\0\0\0\xd4", "TRAINING MODE\0\0\xc8",
+	" BATTLE MODE\0\0\0\xc8", " VERSUS MODE\0\0\0\xc8", VM_ROW3, "TRAINING MODE\0\0\xc8",
 	"SURVIVAL MODE\0\0\xc8", "ACHIEVEMENTS\0\0\0\xcc", " OPTION MODE\0\0\0\xc8", "EX OPTIONS\0\0\0\0\0\xd4" };
 static const char vm_tab7[7][16] __attribute__((section(".rodata.vmtab7"))) = {   /* without the achievements runtime */
-	" BATTLE MODE\0\0\0\xc8", " VERSUS MODE\0\0\0\xc8", "VERSUS CPU\0\0\0\0\0\xd4", "TRAINING MODE\0\0\xc8",
+	" BATTLE MODE\0\0\0\xc8", " VERSUS MODE\0\0\0\xc8", VM_ROW3, "TRAINING MODE\0\0\xc8",
 	"SURVIVAL MODE\0\0\xc8", " OPTION MODE\0\0\0\xc8", "EX OPTIONS\0\0\0\0\0\xd4" };
 
 /* overlay words: lui s1 / addiu s1 (table, at run time), then x per entry, lines, cursor wrap (2), first y, step, the

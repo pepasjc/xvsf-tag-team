@@ -145,8 +145,8 @@ def intro_byte():
         sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import optrows
         return optrows.byte("INTRO", sys.argv)
     return int(os.environ.get("NOINTRO_BYTE", "0x800858cb"), 16)
-DISPATCH = [0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~,
-            0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~]           # stock words, asserted
+DISPATCH = [0x00031c00, 0x00031403, 0x00031fc2, 0x00431021, 0x00021043, 0x00021080, 0x00441021, 0x8c420000,
+            0x00000000, 0x00400008, 0x00000000]           # stock words, asserted
 
 
 def mode():

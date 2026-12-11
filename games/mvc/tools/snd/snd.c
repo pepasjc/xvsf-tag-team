@@ -207,7 +207,11 @@ void snd_table(void *dst)
     struct slev v = { snd_dir.bx_msf, (u16)(snd_dir.bx_size >> 4), 0, 0 };
     TB = 0;
     if (snd_dir.magic != 0x43444e53 || !snd_dir.bx_size) return;
+#ifdef MERGELD
+    (void)v;                                  /* --mergeld: read with the directory item (tagload.c) */
+#else
     rdfile(&v, snd_dir.bx_size, dst);
+#endif
     TB = (const struct slev *)dst;
 }
 #endif

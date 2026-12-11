@@ -38,26 +38,23 @@ fs_d:   lui     $t0, %hi(OPTB)
 
 # ---------------------------------------------------------------- INFINITE SUPER METER (--infmeter): main frame
 # 0x80020ba8 (was lh v0,0x75a(v0); v0 = 0x80070000 from the lui at 0x80020ba4, kept for the load), then FRAME SKIP's
-# fs_d (with --frameskip: this piece sits at exopt.IM2, 18 words) or the replaced load.  Option byte OPTB+IMO 1 = ON:
-# while fighting (battle phase 0x80070778 == 8) every fighter object (P1 0x80070b50, P2 0x80070f10, P1 partner
-# 0x80071310, P2 partner 0x800716c8) gets level 3 (+0x258, the maximum) and meter 0 (+0x256, the game's own capped
-# state at level 3), human and CPU.  OFF: one byte test.
+# fs_d (with --frameskip: this piece sits at exopt.IM2, 18 words) or the replaced load.  Option byte OPTB+IMO 1 = ON =
+# the stock hidden EX OPTION "HYPER COMBO GAUGE FULL" (byte 0x800250f6, read only by the fighter routine 0x8002e698:
+# lb + beqz): while fighting (battle phase 0x80070778 == 8) bit 1 of that byte is set, so the game's own FULL rule
+# runs (supers spend the meter as usual, it refills by +2 per logic pass while the fighter is not in a super: both
+# teams, human and CPU).  Bit 1 is ours (stock values 0 / 1 stay in bit 0): cleared on every other pass / when OFF.
 im_d:   lui     $t0, %hi(OPTB)
         lbu     $t1, %lo(OPTB)+IMO($t0)
         lbu     $t3, 0x778($v0)                 # battle phase (8 = fighting)
-        ori     $t5, $zero, 3
-        beqz    $t1, 9f
-        addiu   $t3, $t3, -8
-        bnez    $t3, 9f
-        nop
-        sh      $zero, 0xb50+0x256($v0)
-        sb      $t5, 0xb50+0x258($v0)
-        sh      $zero, 0xf10+0x256($v0)
-        sb      $t5, 0xf10+0x258($v0)
-        sh      $zero, 0x1310+0x256($v0)
-        sb      $t5, 0x1310+0x258($v0)
-        sh      $zero, 0x16c8+0x256($v0)
-        sb      $t5, 0x16c8+0x258($v0)
+        lui     $t4, 0x8002
+        lbu     $t5, 0x50f6($t4)                # 0x800250f6 HYPER COMBO GAUGE (0 NORMAL, 1 FULL)
+        xori    $t3, $t3, 8
+        sltiu   $t3, $t3, 1
+        and     $t3, $t3, $t1
+        sll     $t3, $t3, 1
+        andi    $t5, $t5, 0xfd
+        or      $t5, $t5, $t3
+        sb      $t5, 0x50f6($t4)
 9:
         .if     FS
         j       fs_d

@@ -24,9 +24,11 @@ Relocation table (u16 little endian, word index = offset/4 inside the overlay):
                      also the second card (fan-patch notice, tools/card2patch.py)
         --ach        built-in achievements (tools/ach/xvach.py, docs/ACHIEVEMENTS.md); changes the image
         --vsmenu     with --ex: VERSUS CPU main-menu row below VERSUS (tools/mtap/mtmenu.h; replaces --mtap / --vscpu)
+        --teamvs     (1.5) replaces --vsmenu: the row is TEAM VERSUS (common/mtap/mtteam.c, tools/mtap/mtteam.h; docs/TEAM_VERSUS.md)
         --achfix     with --ach: "Last One Standing" needs the 1st pick down (tools/ach/xvsf/set.py; 1.5)
-        --infmeter   with --ex --ach: EX OPTIONS row INFINITE SUPER METER OFF / ON (default OFF; ON = every fighter's
-                     meter held at level 3, achievements never unlock; tools/ach/xvsf/port.c ACH_INFMETER)
+        --infmeter   with --ex --ach: EX OPTIONS row INFINITE SUPER METER OFF / ON (default OFF; ON = the stock hidden
+                     HYPER COMBO GAUGE FULL in battle: supers spend, the meter refills; achievements never unlock;
+                     tools/ach/xvsf/port.c ACH_INFMETER)
         --noskip     no START skip of the end of a match (tools/skippatch.py; default on in the 1.3 US
                      configuration, never with --nospeed / --nosound)
         --noarcbal   no ARCADE BALANCE option line (tools/arcbalpatch.py, docs/BALANCE.md; default on with the START skip)
@@ -42,6 +44,19 @@ Relocation table (u16 little endian, word index = offset/4 inside the overlay):
                      now keys off noise voices and clears NON first (tools/expatch.py RDFIX).
         --voldef     1.4 (issue #5): power-on OPTION defaults BGM VOLUME 3 / S.E. VOLUME 5 (stock 4 / 4; scale 0-8 stars).
                      Boot init 0x800f00a0-0x800f00b8 only; a memory card save still loads the player's own values.
+        --txtcap / --glowfix / --bisonfx   1.5 fixes of GitHub #11 / #10 / #24 (tools/x15patch.py, work/x15/NOTES.md)
+        --random     1.5 (with --teamvs / --vsmenu): VERSUS stage select RANDOM entry ("?" picture, every fight rolls a stage) and
+                     the hold-START character roulette (tools/rndsel.py, docs/RANDOM_SELECT.md); env RNDTRAP=1 = the
+                     write-trap test disc (stage name slot 11 poisoned)
+        --satpal     test candidate (with --teamvs / --vsmenu): the Sega Saturn extra colours, SELECT + HP / HK on the select
+                     (tools/satpal.py, tools/satpal_cols.py, docs/SATPAL.md)
+        --voxoff     1.5 load time (needs --rdfix): the bank loader's silence wait (0x8004cb18) finds silence at once - released
+                     voices get the fastest release, noise voices keyed off (the --rdfix work, moved from its EX-area stub
+                     into the sound directory's code, tools/snd/snddir.c VOFF; 0x8004cb68 stays the stock call); docs/LOADTIME.md
+        --skipblack  1.5 fix of GitHub #7: the SHORT CUT quick path blacks out the loading screen (tools/skip/xvskip.c QBLACK)
+        --dq         1.5 speed engine stage 1: deferred pre-decode (tools/speed15/s15.py, docs/SPEED_ENGINE.md section 4);
+                     needs --ex (EX OPTIONS' idle callback); applied last.  Env POPS_FORCE=1 (the POPS_FORCE twin of --ach)
+                     also builds its PS2 POPS path (never queue: the stock synchronous pre-decode) for the emulators
         --title[=TEXT]  version line on the main menu (tools/titlepatch.py; default text "TAG HACK 1.3", "TAG HACK 1.0.1" with --nospeed, "TAG HACK 1.1" with --nosound); changes the image
 """
 import hashlib, os, struct, subprocess, sys, json, shutil
@@ -340,7 +355,14 @@ def finish_dir(d, code="tagload.ram.bin"):
     return d + struct.pack("<I", sum(struct.unpack("<510I", d[:2040])) & 0xFFFFFFFF)
 
 
-def patches(dmy_lba=None, info=None, gamefile=None, base_lba=None):
+_exe_read_for_rdz = None
+VSPRE_JG = None                                       # --vspre: the jingle's SPU copy (main(), before patches())
+VSPRE_INFO = {}                                       # --vspre: jingle lba + the reader's table (patches() -> main())
+G_PLF = 0x10d                                         # PLFACE.TEX (portraits), the battle load's first file
+RDZ_APPEND = []                                       # --rdz: (lba, data, label) of the raw files appended after the image
+
+
+def patches(dmy_lba=None, info=None, gamefile=None, base_lba=None, ftent=None, app_lba=None):
     """[(addr, bytes)] of the loader.  With dmy_lba: also lays out the DMY.DAT extent (info gets
     (lba, data, label) for every file incl. the directory sector), fills the directory entry and
     repoints the game's file table (MSF only) to the copies.  gamefile(index) -> bytes as on the disc.
@@ -386,10 +408,28 @@ def patches(dmy_lba=None, info=None, gamefile=None, base_lba=None):
             snd_items, snd_ref = sndpatch.disc_items()
             items += snd_items                                  # read first at a battle load (the bank list)
         def game(idx, label): items.append((("g", idx), gamefile(idx), label))
+        import rdzpatch
+        VSPRE = rdzpatch.enabled() and SND and "--vspre" in sys.argv     # 2 MB: VS-screen prefetch (tools/jingle/xvjg.c JG_PRE)
         def stages(lo, hi):
             for st in range(lo, hi):
                 game(G_STAGE + st, f"STAGE{st:X}.BIN"); game(G_VS + st, f"VS{st:X}.SCR")
-        stages(0, 6)
+                if VSPRE:                               # the effects copies and the directory sector next to every stage
+                    for j, nm in enumerate(("AKE.PAC", "SP_EFF2", "SP_EFF0")):
+                        items.append((("dup", st, j), b"", f"{nm} (rdz copy, next to stage {st:X})"))
+                    items.append((("dupso", st), gamefile(G_SO + st), f"SP_SO{st:02X} (copy, next to stage {st:X})"))
+                    items.append((("dupdir", st), bytes(2048), f"directory sector (copy, next to stage {st:X})"))
+                    for j, nm in ((3, "SP_EFF1 (XVM1)"), (4, "SP_EFF1 (stock RLE)")):
+                        items.append((("dup", st, j), b"", f"{nm} (rdz copy, next to stage {st:X})"))
+        if VSPRE:                                       # the reader's first command: jingle, PLFACE copy, sound directory;
+            assert VSPRE_JG is not None and items[0][0] == ("snddir",)     # then the stage blocks (a short seek for the
+            snd_rest = items[1:]                        #  VS-screen reader), then the sound banks
+            del items[1:]
+            items.insert(0, (("g", G_PLF), gamefile(G_PLF), "PLFACE.TEX"))
+            items.insert(0, (("jgl",), VSPRE_JG, "VS jingle SPU copy (--vspre)"))
+            stages(0, 11)
+            items += snd_rest
+        else:
+            stages(0, 6)
         game(G_AKE, "AKE.PAC"); game(G_EFF2, "SP_EFF2"); game(G_EFF0, "SP_EFF0")
         for st in range(11): game(G_SO + st, f"SP_SO{st:02X}")
         AHEAD = "--nospeed" not in sys.argv and region.REGION == "us" and "--noahead" not in sys.argv   # 1.1: decode-ahead predictor read with the directory (1.4 --noahead: dropped, see work/x14/AUDIT.md)
@@ -397,7 +437,7 @@ def patches(dmy_lba=None, info=None, gamefile=None, base_lba=None):
         items.append((("bossdir",), bytes(2048), "boss directory sector (stock RLE files + boss-path code)"))
         game(G_EFF1, "SP_EFF1 (XVM1, in the game file table)")
         items.append((("eff",), open(EFFSTOCK, "rb").read(), "SP_EFF1 (stock RLE)"))
-        stages(6, 11)
+        if not VSPRE: stages(6, 11)
         for c in range(19):
             base = sprite_file(FASTDIR, c)
             assert len(sprite_file(_strongdir(), c)) < len(base) <= len(sprite_file(MIDDIR, c)) <= len(sprite_file(FATDIR, c)), f"tier sizes out of order for char {c}"
@@ -419,12 +459,42 @@ def patches(dmy_lba=None, info=None, gamefile=None, base_lba=None):
             import apodlg
             for c, data in enumerate(apodlg.font_files(apodlg.kanji_from(region.FILES))[0]):
                 items.append((("apo", c), data, f"char {c:2d} Apocalypse dialogue tiles"))
+        RDZ = rdzpatch.enabled() and SND                        # 2 MB load time: compressed copies (tools/rdzpatch.py)
+        rawsize = {key: len(data) for key, data, label in items}
+        rz = []                                                 # (key, lzb.pack dict) in marker order: k = index + 1
+        if RDZ:
+            want = {("g", G_STAGE + st) for st in range(11)} | {("g", G_VS + st) for st in range(11)} | \
+                   {("g", G_AKE), ("g", G_EFF2), ("g", G_EFF0), ("g", G_EFF1), ("eff",)} | {("code", c) for c in range(19)} | \
+                   ({("g", G_PLF)} if VSPRE else set())
+            for i, (key, data, label) in enumerate(items):
+                if key not in want: continue
+                p = rdzpatch.pack(data + bytes(-len(data) % 2048))
+                if p is None or len(p["file"]) >= len(data): continue
+                rz.append((key, p))
+                items[i] = (key, p["file"], label + " (rdz copy of %d sectors)" % ((len(data) + 2047) // 2048))
+            rzk = {key: k + 1 for k, (key, p) in enumerate(rz)}
+            if VSPRE:
+                pz = dict(rz)
+                for i, (key, data, label) in enumerate(items):
+                    if key[0] == "dup":
+                        items[i] = (key, pz[(("g", G_AKE), ("g", G_EFF2), ("g", G_EFF0), ("g", G_EFF1), ("eff",))[key[2]]]["file"], label)
+            RDZ_APPEND.clear(); al = app_lba                     # raw copies of our own files (the fallback read)
+            for key, data, label in items:
+                if key in rzk and key[0] != "g":
+                    raw = {("eff",): open(EFFSTOCK, "rb").read()}.get(key) or code_file(11 if key[1] == 18 else key[1])[0]
+                    assert len(raw) == rawsize[key]
+                    RDZ_APPEND.append((al, raw, label.split(" (rdz")[0] + " (raw, fallback)")); al += (len(raw) + 2047) // 2048
+            apos = {key: lba for (lba, raw, label), key in zip(RDZ_APPEND, [k for k, d, l in items if k in rzk and k[0] != "g"])}
         pos = {}; lba = dmy_lba
         for key, data, label in items:
             assert len(data) % 4 == 0 or key[0] in ("g", "code")
             pos[key] = lba; lba += (len(data) + 2047) // 2048
         size = {key: len(data) for key, data, label in items}
-        ent = lambda key: msf(pos[key]) + struct.pack("<I", size[key])
+        if RDZ:                                                 # entries of our files: the raw copy (fallback) + byte 3 = k
+            size = rawsize
+            ent = lambda key: ((msf(apos[key])[:3] + bytes([rzk[key]])) if key in rzk else msf(pos[key])) + struct.pack("<I", size[key])
+        else:
+            ent = lambda key: msf(pos[key]) + struct.pack("<I", size[key])
         d = b"".join(ent(("code", c)) for c in range(19))
         for tier in ("strong", "fat", "mid"):                   # = tiers 1, 2, 3 of tagload.c
             d += b"".join(ent((tier, c)) if (tier, c) in pos else ent(("g", G_SPR + c)) for c in range(19))
@@ -444,14 +514,49 @@ def patches(dmy_lba=None, info=None, gamefile=None, base_lba=None):
         if HOT:
             hd = hot_dir_sector({k[1]: p for k, p in pos.items() if k[0] == "hot"}, json.load(open(os.path.join(BUILD, HOTDIR, "steps.json"))))
         if SND:
+            if RDZ:                                             # the decoder's table in the directory's code (rdzx.c rz_dir)
+                o = sndpatch.DSYM["rz_dir"] - (sndpatch.DIRBUF + sndpatch.CODEOFF)
+                sc = [(rzk[g], [msf(pos[("dup", st, j)]) for st in range(11)])
+                      for j, g in enumerate((("g", G_AKE), ("g", G_EFF2), ("g", G_EFF0), ("g", G_EFF1), ("eff",)))] if VSPRE else None
+                rzd = rdzpatch.rzdir_bytes([(msf(pos[key]), p) for key, p in rz], sc)
+                assert snd_dcode[o:o + 8] == struct.pack("<2I", 0x315a5258, 0) and o + len(rzd) + 4 <= len(snd_dcode)
+                snd_dcode = snd_dcode[:o] + rzd + struct.pack("<I", rdzpatch.TAIL_MAGIC) + snd_dcode[o + len(rzd) + 4:]
+                out += rdzpatch.exe_patches(_exe_read_for_rdz, s["c_end"], sndpatch.DSYM["rdz"],
+                                            sndpatch.DSYM["rz_dir"] + len(rzd), sndpatch.MAGIC)
+                print("rdz: %d compressed copies, %d -> %d sectors; %d raw files appended (%d sectors)" % (
+                    len(rz), sum((rawsize[k] + 2047) // 2048 for k, p in rz), sum(len(p["file"]) // 2048 for k, p in rz),
+                    len(RDZ_APPEND), sum((len(d) + 2047) // 2048 for l, d, lb in RDZ_APPEND)))
             snd_dir = sndpatch.dir_data(pos, size, snd_ref, snd_dcode)
-            out += sndpatch.exe_patches(snd_res, snd_sym, msf(pos[("snddir",)]) + struct.pack("<I", len(snd_dir)))
+            sde = msf(pos[("snddir",)])
+            if VSPRE:                                           # k = 0xff: rdzx.c skips the read when the VS screen fetched it
+                sde = sde[:3] + b"\xff"
+                pz = dict(rz); nb = lambda key: len(pz[key]["file"]) if key in pz else 0
+                VSPRE_INFO.clear()
+                VSPRE_INFO.update(jg_lba=pos[("jgl",)], table=__import__("xvjg").pre_table(
+                    (rzk[("g", G_PLF)], pos[("g", G_PLF)] + 150, nb(("g", G_PLF))),
+                    (0xff, pos[("snddir",)] + 150, len(snd_dir)),
+                    [[(rzk[("g", G_STAGE + st)], pos[("g", G_STAGE + st)] + 150, nb(("g", G_STAGE + st))) if ("g", G_STAGE + st) in rzk else None,
+                      (rzk[("g", G_VS + st)], pos[("g", G_VS + st)] + 150, nb(("g", G_VS + st))) if ("g", G_VS + st) in rzk else None]
+                     + [(rzk[("g", g)], pos[("dup", st, j)] + 150, nb(("g", g))) for j, g in enumerate((G_AKE, G_EFF2, G_EFF0))]
+                     + [(0xfd, pos[("dupso", st)] + 150, (rawsize[("g", G_SO + st)] + 2047) & ~2047, msf(pos[("g", G_SO + st)])),
+                        (0xfe, pos[("dupdir", st)] + 150, 2048, msf(pos[("dir",)]))]
+                     + [(rzk[g], pos[("dup", st, j)] + 150, nb(g)) for j, g in ((3, ("g", G_EFF1)), (4, ("eff",)))]
+                     for st in range(11)],
+                    [(rzk[("code", c)], pos[("code", c)] + 150, nb(("code", c))) if ("code", c) in rzk else None for c in range(19)]))
+            out += sndpatch.exe_patches(snd_res, snd_sym, sde + struct.pack("<I", len(snd_dir)))
         for key, data, label in items:
             if key == ("snddir",): data = snd_dir
-            info.append((pos[key], (d + ahead_area() if AHEAD else d) if key == ("dir",) else bd if key == ("bossdir",) else hd if key == ("hdir",) else data, label))
-            if key[0] == "g":
+            info.append((pos[key], (d + ahead_area() if AHEAD else d) if key in (("dir",),) or key[0] == "dupdir" else bd if key == ("bossdir",) else hd if key == ("hdir",) else data, label))
+            if key[0] == "g" and RDZ and key in rzk:           # --rdz: the game's own file (fallback), byte 3 = copy k
+                out.append((FTABLE + 8 * key[1], ftent(key[1])[:3] + bytes([rzk[key]])))
+            elif key[0] == "g" and VSPRE and G_SO <= key[1] < G_SO + 11:   # --vspre: k = 0xfd (rdzx.c: the VS screen's copy)
+                out.append((FTABLE + 8 * key[1], msf(pos[key])[:3] + b"\xfd"))
+            elif key[0] == "g":
                 out.append((FTABLE + 8 * key[1], msf(pos[key])))    # file table: MSF only, the size stays
         dirent = msf(pos[("dir",)]) + struct.pack("<I", 2048 * (3 if AHEAD else 1))   # the loader reads all of it to 0x801fe004
+        if VSPRE:                                               # k = 0xfe: rdzx.c copies it when the VS screen fetched it
+            assert not AHEAD
+            dirent = dirent[:3] + b"\xfe" + dirent[4:]
         bossdirent = msf(pos[("bossdir",)]) + struct.pack("<I", 2048)
     for sec, (addr, end) in CHUNKS.items():
         b = open(os.path.join(D, "tagload" + sec + ".bin"), "rb").read()
@@ -475,6 +580,9 @@ def main():
     configure()
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     name = args[0] if args else region.DISC
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common", "mtap"))
+    import cvc                                          # --cvc: CPU-vs-CPU TEST build (TEAM VERSUS, AI on all objects; *_cvc)
+    assert not cvc.from_argv(sys.argv, name) or "--teamvs" in sys.argv, "--cvc needs --teamvs"
     if "--build" in sys.argv or FORCETIER() or (APODLG() and not PREBUILT) or not os.path.exists(os.path.join(D, "tagload.sym")):
         build()
     if APODLG():                                        # patched Apocalypse code (both links) for the relocation tables
@@ -485,6 +593,11 @@ def main():
         for slot, L in ((0, apodlg.P0_BASE), (1, apodlg.P2_BASE)):
             reloc.OVERRIDE[(8, slot)] = apodlg.patch_code(open(reloc.path(8, slot), "rb").read(), L, _apotab)
         reloc._cache.pop(8, None); _cf.pop(8, None)
+    if "--bisonfx" in sys.argv:                         # 1.5 #24: Bison's afterimages as partner (tools/x15patch.py)
+        import x15patch
+        for slot in (0, 1):
+            reloc.OVERRIDE[(x15patch.BISON, slot)] = x15patch.bison_code(open(reloc.path(x15patch.BISON, slot), "rb").read())
+        reloc._cache.pop(x15patch.BISON, None); _cf.pop(x15patch.BISON, None)
     import mknspdisc
     argv = sys.argv
     sys.argv = [argv[0], name, "--dir=" + FASTDIR, "--tag", "--eff1=" + EFFDEFAULT]
@@ -562,6 +675,11 @@ def main():
                 assert exe_read(0x8003b780, 4) == struct.pack("<I", 0x14400011), "perfect: unexpected word at 0x8003b780"
                 exe_write(0x8003b780, bytes(4))
                 print("perfect: 0x8003b780 bnez -> nop (PERFECT = whole team undamaged)")
+            import x15patch                                 # 1.5 fixes: --txtcap (#11), --glowfix (#10) (tools/x15patch.py)
+            for a, old_w, new_w in x15patch.exe_patches(sys.argv):
+                assert exe_read(a, 4) == struct.pack("<I", old_w), "x15patch: unexpected word at %08x" % a
+                exe_write(a, struct.pack("<I", new_w))
+                print("x15patch: %08x %08x -> %08x" % (a, old_w, new_w))
             info = []
             def gamefile(idx):
                 ent = exe_read(FTABLE + 8 * idx, 8)
@@ -571,13 +689,28 @@ def main():
                 for i in range((n + 2047) // 2048):
                     f.seek((l + i) * 2352 + 24); b += f.read(2048)
                 return bytes(b[:n])
-            pl = patches(dmy_lba, info, gamefile, [lmap["A/A0/SP_PL%02X.NSP" % c][0] for c in range(19)])
+            global _exe_read_for_rdz, VSPRE_JG
+            _exe_read_for_rdz = exe_read
+            if "--vspre" in sys.argv:                   # (2 MB) the jingle's SPU copy goes with the reader's first files
+                sys.path.insert(0, os.path.join(HERE, "jingle")); import xvjg
+                VSPRE_JG = xvjg.data(f, lmap)
+            f.seek(0, 2); img_end = f.tell() // 2352
+            pl = patches(dmy_lba, info, gamefile, [lmap["A/A0/SP_PL%02X.NSP" % c][0] for c in range(19)],
+                         ftent=lambda i: exe_read(FTABLE + 8 * i, 8), app_lba=img_end)
             import nsppatch, tagpatch, palpatch
             pal = [] if "--nopal" in sys.argv else list(palpatch.patches())     # CLUT fix after a tag
             import aipatch, hudpatch                                            # CPU tag AI, partner life bars
             pal += ([] if "--noai" in sys.argv else list(aipatch.patches())) + ([] if "--nohud" in sys.argv else list(hudpatch.patches()))
             import roundpatch, bgmpatch                                         # single-round matches, arcade-style BGM
             pal += ([] if "--norounds" in sys.argv else list(roundpatch.patches())) + ([] if "--nobgm" in sys.argv else list(bgmpatch.patches()))
+            if "--teamvs" in sys.argv and "--nobgm" not in sys.argv:   # TEAM VERSUS: the KO theme switch on stage 0 too
+                if region.REGION == "us":                               # (common/bossbgm.py; its words cover bgmpatch's two)
+                    sys.path.insert(0, os.path.join(ROOT, "common")); import bossbgm
+                    bb = bossbgm.patches("xvsf", exe_read)
+                    inb = lambda a: any(b <= a < b + len(d) for b, d in bb)
+                    pal = [(a, d) for a, d in pal if not inb(a)] + bb
+                else:
+                    print(f"bossbgm: region {region.REGION}: TEAM VERSUS stage-0 KO music not patched (US addresses)")
             import padpatch                                                     # default button layout (HP=R1 HK=R2 3P=L1 3K=L2)
             pal += [] if "--nopad" in sys.argv else list(padpatch.patches())
             import diffpatch, balpatch                                          # arcade parity: CPU rank ticker (port bug), round timer 110
@@ -632,6 +765,21 @@ def main():
                     wr_data(lba + i, 0, pad[i * 2048:(i + 1) * 2048])
                 print(f"{label}: {len(data)} bytes at lba {lba}, {nsec} sectors")
             print(f"DMY.DAT sectors used: {info[-1][0] + (len(info[-1][1]) + 2047) // 2048 - dmy_lba} of {dmy_size // 2048}")
+            if RDZ_APPEND:                                  # --rdz: raw files after the image (+ 150 empty sectors, as MvC)
+                f.seek((img_end - 1) * 2352); tmpl = f.read(2352)
+                assert tmpl[15] == 2 and not tmpl[18] & 0x20, "rdz: the image's last sector is not mode 2 form 1"
+                bcd = lambda x: (x // 10) << 4 | x % 10
+                end = RDZ_APPEND[-1][0] + (len(RDZ_APPEND[-1][1]) + 2047) // 2048 + 150
+                for l in range(img_end, end):
+                    a = l + 150
+                    f.seek(l * 2352); f.write(tmpl[:12] + bytes([bcd(a // 4500), bcd(a // 75 % 60), bcd(a % 75), 2]) + tmpl[16:24] + bytes(2328))
+                    touched.add(l)
+                for lba, data, label in RDZ_APPEND:
+                    pad = data + bytes(-len(data) % 2048)
+                    for i in range(len(pad) // 2048):
+                        wr_data(lba + i, 0, pad[i * 2048:(i + 1) * 2048])
+                    print(f"{label}: {len(data)} bytes at lba {lba}, {len(pad) // 2048} sectors (appended)")
+                print(f"rdz: image {img_end} -> {end} sectors")
         title = [a for a in sys.argv if a == "--title" or a.startswith("--title=")]
         if title:                                           # optional version line on the main menu (NOT in the default build)
             import titlepatch
@@ -643,15 +791,21 @@ def main():
                 import card2patch                                           # --nospeed keeps the 1.0.x image
                 card2patch.apply(exe_read, exe_write, orig, region.FILES)
         EXOPT = "--ex" in sys.argv                          # 1.4: EX OPTIONS + in-battle options (tools/expatch.py)
-        VSMENU = "--vsmenu" in sys.argv                     # 1.4 final: VERSUS CPU main-menu row (tools/mtap/mtmenu.h, common/mtap)
-        assert not VSMENU or (EXOPT and "--mtap" not in sys.argv and "--vscpu" not in sys.argv), "--vsmenu needs --ex, replaces --mtap / --vscpu"
+        TEAMVS = "--teamvs" in sys.argv                     # 1.5: TEAM VERSUS row (common/mtap/mtteam.c; docs/TEAM_VERSUS.md): replaces --vsmenu
+        assert not (TEAMVS and "--vsmenu" in sys.argv), "--teamvs replaces --vsmenu"
+        VSMENU = "--vsmenu" in sys.argv or TEAMVS           # 1.4 final: VERSUS CPU main-menu row (tools/mtap/mtmenu.h, common/mtap)
+        RANDOM = "--random" in sys.argv                     # 1.5: RANDOM stage + hold-START roulette (tools/rndsel.py; docs/RANDOM_SELECT.md)
+        assert not RANDOM or VSMENU, "--random needs --vsmenu / --teamvs (its code is in the SELECT.BIN copy)"
+        SATPAL = "--satpal" in sys.argv                     # Saturn extra colours (tools/satpal.py; docs/SATPAL.md)
+        assert not SATPAL or VSMENU, "--satpal needs --vsmenu / --teamvs (its select code is in the SELECT.BIN copy)"
+        assert not VSMENU or (EXOPT and "--mtap" not in sys.argv and "--vscpu" not in sys.argv), "--vsmenu / --teamvs need --ex, replace --mtap / --vscpu"
         if EXOPT:
             assert "--noahead" in sys.argv and "--noskip" not in sys.argv and "--noarcbal" not in sys.argv and not R12() and region.REGION == "us",                 "--ex needs --noahead and the START skip / ARCADE BALANCE module"
             import expatch, skippatch
             expatch.NOFS = "--nofskip" in sys.argv          # 1.4 final: FRAME SKIP row removed, forced OFF (xvex.c EX_NOFS)
             expatch.NOSM = "--nosmeter" in sys.argv         # 1.4 final: SPEED METER row removed (dev/test builds keep it)
             expatch.TRSYNC = "--trsync" in sys.argv or expatch.TRSYNC     # 1.4: attract -> title transition waits for the GPU (stock bug)
-            expatch.RDFIX = "--rdfix" in sys.argv or expatch.RDFIX           # 1.4: #15 Raging Demon NOW LOADING hang (stock bug)
+            expatch.RDFIX = ("--rdfix" in sys.argv or expatch.RDFIX) and "--voxoff" not in sys.argv   # 1.4: #15 Raging Demon NOW LOADING hang (stock bug); --voxoff: done in snddir.c
             expatch.CARD = "--excard" in sys.argv           # (2026-11-24) EX OPTIONS rows in the game's option save (card image +9)
             if expatch.CARD and expatch.TLTITLE is None and os.environ.get("XV_EXCARD8"):   # (set by tools/mkap8disc.py: 8 MB disc)
                 expatch.TLTITLE = symbols()["tl_dbg"] + 13
@@ -683,7 +837,10 @@ def main():
             assert "--excard" not in sys.argv or (EXOPT and bal), "--excard needs --ex and ARCADE BALANCE"
         if VSMENU:                                          # VERSUS CPU row: vs CPU core (no multitap) in the EXE string block
             sys.path.insert(0, os.path.join(HERE, "mtap")); import xvmtap
-            mtc = xvmtap.apply_m(exe_read, exe_write, ex_sym, symbols()["flushcache"])
+            if TEAMVS:                                      # (the same row, string block + select module + interrupt-stack copy)
+                mtc = xvmtap.apply_t(exe_read, exe_write, ex_sym, symbols()["flushcache"])
+            else:
+                mtc = xvmtap.apply_m(exe_read, exe_write, ex_sym, symbols()["flushcache"])
         if "--mtap" in sys.argv:                            # 1.4: multitap 2-4 players (tools/mtap/xvmtap.py, common/mtap; EXE
             sys.path.insert(0, os.path.join(HERE, "mtap"))  # debug-string block only, checks every word it replaces is stock)
             import xvmtap
@@ -700,8 +857,49 @@ def main():
                 assert size_s == xvmtap.SEL_SIZE, "vscpu: SELECT.BIN size %d" % size_s
                 sel = b"".join((f.seek((lba_s + i) * 2352 + 24), f.read(2048))[1] for i in range((size_s + 2047) // 2048))[:size_s]
                 cp = xvmtap.select_copy_m(sel, mtc) if VSMENU else xvmtap.select_copy(sel, mtc)
+                if RANDOM:                                  # 1.5: RANDOM stage + hold-START roulette (tools/rndsel.py): code in the copy's tail
+                    import rndsel
+                    n0 = len(cp)
+                    cp, rnd_l = rndsel.extend_select(cp, sel)
+                    for a, d in rndsel.exe_patches(exe_read, rnd_l):
+                        exe_write(a, d)
+                    lba_d, size_d = lmap[rndsel.DEB]
+                    deb = b"".join((f.seek((lba_d + i) * 2352 + 24), f.read(2048))[1] for i in range((size_d + 2047) // 2048))[:size_d]
+                    dp = rndsel.deb_patches(deb)
+                    for off, d in dp:
+                        for i in range(len(d)):
+                            wr_data(lba_d + (off + i) // 2048, (off + i) % 2048, d[i:i + 1])
+                    print(f"random: {len(cp) - n0} B at {xvmtap.SEL_BASE + n0:08x} (SELECT.BIN copy tail), rres {rnd_l['rres']:08x}, "
+                          f"rroul {rnd_l['rroul']:08x}, EXE {len(rndsel.EXE_WORDS) + 2} patches, DEB.SCR {len(dp)} patches"
+                          f"{' RNDTRAP (name slot poison)' if os.environ.get('RNDTRAP') == '1' else ''}")
+                if SATPAL:                                  # Saturn extra colours (tools/satpal.py): select code + colours in the
+                    import satpal                           # copy's tail, the upload hook in EXE 0x8002de80 + RAM 0x80021bc0..
+                    n0 = len(cp)
+                    cp, sp_l = satpal.extend_select(cp, sel, symbols()["flushcache"])
+                    satpal.check_ram(mtc.get("kcram", []))
+                    for a, d in satpal.exe_patches(exe_read):
+                        exe_write(a, d)
+                    print(f"satpal: {len(cp) - n0} B at {xvmtap.SEL_BASE + n0:08x} (SELECT.BIN copy tail), satc {sp_l['satc']:08x}, "
+                          f"resident {satpal.RES:08x}-{satpal.RES_END:08x}, EXE {satpal.UPLOAD:08x}")
+                jg_n = 0
+                if "--vspre" in sys.argv:                   # 2 MB VS-screen prefetch: the jingle copy is a DMY.DAT item (patches())
+                    assert "--vscut" not in sys.argv and "--vsbg" not in sys.argv and VSPRE_INFO
+                    sys.path.insert(0, os.path.join(HERE, "jingle")); import xvjg, sndpatch
+                    cp, _jg = xvjg.extend_select(cp, VSPRE_INFO["jg_lba"], lmap, xvmtap.SEL_BASE,
+                                                 pre=dict(table=VSPRE_INFO["table"], dir=sndpatch.DIRBUF, dirhi=sndpatch.DIRBUF + sndpatch.DIRSIZE))
+                elif "--vscut" in sys.argv or "--vsbg" in sys.argv:   # VS jingle from SPU RAM (tools/jingle/xvjg.py, docs/JINGLE.md):
+                    sys.path.insert(0, os.path.join(HERE, "jingle")); import xvjg       # --vscut: the loader at the jingle start;
+                    jg_d = xvjg.data(f, lmap); jg_n = (len(jg_d) + 2047) // 2048          # --vsbg (8 MB recipe): stock VS sequence, the
+                    jg_lba = dmy_lba + dmy_size // 2048 - jg_n                          # 8 MB module reads the battle's files meanwhile
+                    cp, _jg = xvjg.extend_select(cp, jg_lba, lmap, xvmtap.SEL_BASE,     # (a 2 MB machine: the stock XA jingle).
+                                                 bg=symbols()["tl_dbg"] if "--vsbg" in sys.argv else None)
+                    jg_pad = jg_d + bytes(jg_n * 2048 - len(jg_d))
+                    for i in range(jg_n):
+                        f.seek((jg_lba + i) * 2352); raw = f.read(2352)
+                        assert raw[15] == 2 and not raw[18] & 0x20 and not any(raw[24:2072]), "vscut: DMY.DAT sector not empty"
+                        wr_data(jg_lba + i, 0, jg_pad[i * 2048:(i + 1) * 2048])
                 nsec = (len(cp) + 2047) // 2048
-                lba_c = dmy_lba + dmy_size // 2048 - nsec  # the tail of DMY.DAT (the hack's items fill it from the front)
+                lba_c = dmy_lba + dmy_size // 2048 - nsec - jg_n  # the tail of DMY.DAT (the hack's items fill it from the front)
                 assert info and info[-1][0] + (len(info[-1][1]) + 2047) // 2048 <= lba_c, "vscpu: DMY.DAT tail not free"
                 pad = cp + bytes(nsec * 2048 - len(cp))
                 for i in range(nsec):
@@ -713,6 +911,13 @@ def main():
         if "--meter" in sys.argv:                           # TEST BUILDS ONLY: on-screen speed meter (tools/meterpatch.py)
             import meterpatch
             meterpatch.apply(exe_read, exe_write)
+        if "--dq" in sys.argv:                              # 1.5 speed engine stage 1 (tools/speed15/s15.py): last, on the finished EXE
+            assert EXOPT, "--dq needs --ex (it chains EX OPTIONS' idle callback EBV+12)"
+            sys.path.insert(0, os.path.join(HERE, "speed15")); import s15
+            dq_out, dq_sym = s15.patches(exe_read, ["--pops-force"] if os.environ.get("POPS_FORCE") else [])
+            for a, d in dq_out:
+                exe_write(a, d)
+            print(f"dq: {len(dq_out)} patches, draw range used {dq_sym['used']} bytes, dq_idle {dq_sym['dq_idle']:08x}, DQDATA {s15.DQDATA:08x}{' POPS_FORCE' if os.environ.get('POPS_FORCE') else ''}")
         for sec in sorted(touched):
             f.seek(sec * 2352); raw = bytearray(f.read(2352))
             fix_sector(raw)

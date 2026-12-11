@@ -12,7 +12,8 @@ transparent nibbles back in: phase 0 = (x + y) even kept -> even rows keep the l
     python chkform.py CHAR [TIER_FILE]  -> self-check (model decode of every form tile == stock pixels)
 """
 import os, sys, struct
-sys.path.insert(0, r"C:\playground\xvsf\common\dsp")
+_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+sys.path.insert(0, os.path.join(_ROOT, "common", "dsp"))
 import dsp as D
 import numpy as np
 

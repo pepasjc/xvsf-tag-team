@@ -84,11 +84,20 @@ def identify(path, sha1=None, size=None):
 SKIP_DIRS = ("__pycache__",)
 
 
+def pylib_src():
+    """(1.1 beta) record mode: the directory that holds the installed pepa package (the project's uv environment); the
+    tools import pepa.engines.capcom_dsp: the tool root carries those files under pylib/"""
+    import importlib.util
+    spec = importlib.util.find_spec("pepa")
+    if spec is None or not spec.submodule_search_locations: return None
+    return os.path.dirname(list(spec.submodule_search_locations)[0])
+
+
 def root_files(record=False):
     """[(relative path, path on disk)]: the frozen tool files (data/mvc/tools; record mode: the repository)"""
     lst = _j("rootfiles.json", [])
     base = REPO if record or not os.path.isdir(SNAP) else SNAP
-    return [(r, rp(base, r)) for r in lst]
+    return [(r, rp(pylib_src(), r[len("pylib/"):]) if base == REPO and r.startswith("pylib/") else rp(base, r)) for r in lst]
 
 
 def make_root(root, record=False):
@@ -265,7 +274,25 @@ def stage_sound(root, cfg, jobs=1, progress=None, log=print):
     try:
         m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     finally: sys.argv = old
-    names = m.bank_names(); todo = [(root, n, env) for n in names]; done = 0
+    names = m.bank_names(); todo = [(root, n, env) for n in names]
+    if os.environ.get("MSHB_SHARED_CACHE"):             # (builder/record) one shared copy per key: sndbank.py keys each file by
+        import hashlib                                  # its content; the folder by the stock files, the derived sound
+        from mshb.pipeline import _shared               # inputs, the encoder's sources and the options
+        key = hashlib.sha1(json.dumps(env, sort_keys=True).encode())
+        for d in (p, os.path.join(root, "tools", "snd"), gdir(root, "work", "disc_files"), gdir(root, "work", "snd")):
+            if not os.path.isdir(d): continue
+            for dp, sub, fs in os.walk(d):
+                sub.sort()
+                for f in sorted(fs):
+                    if "__pycache__" in dp or f.endswith(".pyc"): continue
+                    key.update(os.path.relpath(os.path.join(dp, f), d).encode() + open(os.path.join(dp, f), "rb").read())
+        return _shared(os.path.join("..", "mvc", "sound"), key.hexdigest(), gdir(root, "build", "snd"),
+                       lambda: _stage_sound(todo, jobs, progress, log), log)
+    _stage_sound(todo, jobs, progress, log)
+
+
+def _stage_sound(todo, jobs, progress, log):
+    done = 0
     if jobs > 1:
         from concurrent.futures import ProcessPoolExecutor
         with ProcessPoolExecutor(min(jobs, len(todo))) as ex:
@@ -279,6 +306,25 @@ def stage_sound(root, cfg, jobs=1, progress=None, log=print):
 
 
 # ---------------------------------------------------------------- the tools
+_REAL_OPEN = builtins.open                           # (not the Harness hook: these reads are no tool input)
+
+
+def logo_path(rect):
+    return os.path.join(DATA, "logo_pixels_%d_%d_%d_%d.bin" % tuple(rect))
+
+
+def logo_pixels(orig, rect, record):
+    """tools/logopatch.logo_pixels (the pepasoft logo, rendered with PIL from pepa.gfx.splash; nothing of the game): record
+    mode renders it and stores it in builder/data/mvc; the builder reads it back (the page has no PIL)"""
+    p = logo_path(rect)
+    if record or not os.path.exists(p):
+        b = orig(rect)
+        if record:
+            with _REAL_OPEN(p, "wb") as f: f.write(b)
+        return b
+    with _REAL_OPEN(p, "rb") as f: return f.read()
+
+
 class Harness:
     """runs a tool's main() in the tool root: the user's image as the source, an Overlay as the output, EDC/ECC deferred,
     the toolchain prebaked (toolbake)"""
@@ -355,18 +401,32 @@ class Harness:
             try: kk = H._k(os.fsdecode(p))
             except TypeError: return o_isfile(p)
             return kk in H.overlays or kk == H.src_key or o_isfile(p)
+
+        def _stat(p, *a, **k):                           # (1.1 8 MB: tools/ap8/xamus.py keys its select-music cache by the
+            try: kk = H._k(os.fsdecode(p))               #  source image's stat; the music ships as patch data)
+            except TypeError: return o_stat(p, *a, **k)
+            if kk != H.src_key: return o_stat(p, *a, **k)
+            st = o_stat(H.image)
+            sp = os.path.join(DATA, "src_stat.json")     # the stat the recorded music cache name was made with
+            if not os.path.exists(sp): return st
+            r = json.load(open(sp))
+            return os.stat_result((st.st_mode, 0, 0, 1, 0, 0, r["size"], r["mtime"], r["mtime"], r["mtime"]))
+        o_stat = os.stat
         builtins.open = _open; _io.open = _open; shutil.copyfile = _copy; os.path.getsize = _size
-        os.path.exists = _exists; os.path.isfile = _isfile
+        os.path.exists = _exists; os.path.isfile = _isfile; os.stat = _stat
         sys.path.insert(0, os.path.join(self.root, "tools"))
         import mkdisc                                     # (tools/mkdisc.py of the root: fix_sector deferred for every importer)
         o_fix = mkdisc.fix_sector; mkdisc.fix_sector = cdrom.mark_for_seal
+        import logopatch                                  # (boot card 1: the pepasoft logo, drawn with PIL: recorded as data,
+        o_logo = logopatch.logo_pixels                    #  the page has no PIL)
+        logopatch.logo_pixels = lambda rect=logopatch.LOGO_RECT: logo_pixels(o_logo, rect, H.record)
         try:
             self.shim.install()
             yield
         finally:
-            self.shim.uninstall(); mkdisc.fix_sector = o_fix
+            self.shim.uninstall(); mkdisc.fix_sector = o_fix; logopatch.logo_pixels = o_logo
             builtins.open = o_open; _io.open = o_io; shutil.copyfile = o_copy; os.path.getsize = o_size
-            os.path.exists = o_exists; os.path.isfile = o_isfile
+            os.path.exists = o_exists; os.path.isfile = o_isfile; os.stat = o_stat
 
     def finish(self, name):
         ov = self.overlays[self._k(gdir(self.root, "build", name + ".bin"))]
@@ -386,6 +446,7 @@ def _purge(root):
         f = getattr(m, "__file__", None) or ""
         if n.split(".")[0] in ("xvb", "mshb", "mvcb") or n in PURGE_KEEP: continue
         if n == "__main__" or not f: continue
+        if n.split(".")[0] == "pepa" and not os.path.normcase(os.path.abspath(f)).startswith(r + os.sep): del sys.modules[n]; continue   # (1.1 beta) root/pylib
         fn = os.path.normcase(os.path.abspath(f))
         if (fn.startswith(os.path.normcase(REPO) + os.sep) and not fn.startswith(os.path.normcase(BUILDER) + os.sep)) or fn.startswith(r + os.sep):
             del sys.modules[n]
@@ -451,6 +512,7 @@ def stage_disc(H, cfg, root, arcade=()):
     tl = gdir(root, "tools", "tagload")
     argv = [cfg["script"]] + [a.replace("<R>", root.replace("\\", "/")) for a in cfg["argv"]]
     if arcade: argv += ["--arcade"] + list(arcade)
+    argv += cfg.get("post", [])                         # (1.1) flags after --arcade (games/mvc/mk11tv8.sh: --frames8 + the 8 MB-only D8X)
     os.environ.update(env)
     old_env.setdefault("XVSF_MIPS_PREFIX", os.environ.get("XVSF_MIPS_PREFIX"))
     if not H.record: os.environ["XVSF_MIPS_PREFIX"] = os.path.join(root, "notools", "mipsel-none-elf-")   # (record: toolenv finds it)
@@ -458,7 +520,7 @@ def stage_disc(H, cfg, root, arcade=()):
     _purge(root)
     try:
         os.chdir(tl)
-        sys.path[:0] = [tl, os.path.join(root, "tools"), os.path.join(root, "common", "dsp")]
+        sys.path[:0] = [tl, os.path.join(root, "tools"), os.path.join(root, "common", "dsp"), os.path.join(root, "pylib")]   # (1.1 beta: pylib = pepa)
         import importlib.util
         script = os.path.join(tl, cfg["script"]) if cfg["tool"] == "mktag" else gdir(root, "tools", "ap8", "mkap8.py")
         if cfg["tool"] == "mkap8": sys.path.insert(0, os.path.dirname(script))
@@ -501,11 +563,11 @@ def check_arcade(paths):
 STAGES = [("verify", "Checking the disc image"), ("extract", "Reading the game files"),
           ("derive", "Rebuilding the sprite tiers and data from your disc"), ("sound", "Rebuilding the sound banks"),
           ("disc", "Assembling the patched disc")]
-RELEASE = "1.0"
+RELEASE = "1.1"
 
 
 def output_name(variant):
-    return "%s [Tag Hack %s%s]" % (TITLE, RELEASE, " 8MB" if variant == "8mb" else "")
+    return "%s [Tag Hack %s%s]%s" % (TITLE, RELEASE, " 8MB" if variant == "8mb" else "", " (PS2-PS3)" if variant == "2mb_pops" else "")
 
 
 def expected(variant, setname=None):

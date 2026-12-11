@@ -32,8 +32,45 @@ struct r8dir r8d __attribute__((section(".dir8m"))) = { 0x52443852u };        /*
 struct r8e { u32 c, msf, size, base, sum, used; };
 struct r8h { u32 magic, tick, hits, reads, fails, patched, nrec; struct r8e e[NR8]; };
 
+#ifdef AP8RC                                     /* --rcache: range 1 is the file cache's (rc.c); range 0 holds a battle */
+#ifdef AP8RC
+extern void rc_evict(u32 lo, u32 hi);
+extern u32 rc_resv(int c, u32 sz);
+extern int rc_fetch(int c, u8 *a);
+extern void rc_touch(const int *list, int n);
+extern int rc_hot(u32 a, u32 n);
+extern u32 rc_end(int k);
+#endif
+static const u32 r8lo[2] = { 0x80220000u, 0x80220000u }, r8hi[2] = { 0x80600000u, 0x80600000u };
+#ifdef AP8DEFER
+extern int dj_over(u32 a, u32 n);
+extern const u32 *rc_head(int c, u32 *pn);
+#endif
+#else
 static const u32 r8lo[2] = { 0x80220000u, 0x80740000u }, r8hi[2] = { 0x80600000u, 0x807d0000u };
+#endif
 static u32 r8busy, r8chk;                        /* records of this battle / sum-checked (module .bss: fresh every battle) */
+#ifdef AP8DEFER
+/* --defer8 (docs/LOADTIME.md 15): a partner's record whose rest sel8 reads in the fight intro.  sel8.h struct sel8dj at
+ * 0x807f8400 (words: magic 0, n 1, state 2; j[2] from word 27, 16 words each: c, k, a, rs, zlba, zn, zsize, raw, sent,
+ * rsum, st, got, t_q, ...).  The module queues; sel8 reads, decodes, sets the arena entry's sum; its gate completes
+ * whatever is left before the fight phase, the battle music, any RD, or leaving the battle. */
+#define DJW      ((volatile u32 *)0x807f8400u)
+#define DJMAGIC  0x4a443853u
+#define DJ(i)    (DJW + 27 + 16 * (i))
+struct c8e { u32 msf, nsect, zmsf, zsize, raw, resv, sent, rsum; };   /* rc.c c8d */
+struct c8dir { u32 magic, on; struct c8e c[0x17]; };
+struct l4e { u32 lba, n, size, resv, sent; };    /* rc.c l4d: the LZ4 copy of each R8 */
+struct l4dir { u32 magic, on; struct l4e c[0x16]; };
+extern struct c8dir c8d;
+extern struct l4dir l4d;
+static int r8defc;                               /* the partner deferred this battle (0: none) */
+static const struct l4e *r8l4(int c)             /* c's LZ4 stream, 0: none */
+{
+    return c >= 1 && c <= 0x16 && l4d.on && l4d.c[c - 1].n && c8d.on && c8d.c[c].msf ? &l4d.c[c - 1] : 0;
+}
+static int r8partner(int c) { return c && c == r8defc; }
+#endif
 
 static const struct r8f *r8f_of(int c)            /* directory entry of record key c, 0: none */
 {
@@ -72,16 +109,52 @@ static int r8fits(struct r8h *H, u32 a, u32 size, int self)
         const struct r8e *o = &H->e[j];
         if (j != self && o->c && a < o->base + r8r2k(o->size) && a + size > o->base) return 0;
     }
+#ifdef AP8DEFER
+    if (dj_over(a, size)) return 0;
+#endif
     return 1;
+}
+
+/* end of record j's space: its file, or with r8rsv (--defer8) the whole reserve of a queued partner record.  The reserve
+ * is larger than the file, and dj_over rejects anything inside it, so the file's end is never a place while the job is
+ * queued; without the reserve's end as a candidate, the last record of a full battle found no place (VERSUS hang on the
+ * VS screen, 2026-12-07: tests/test_scenario_mvc8_selhang.py).  r8fill tries the reserve's ends only where it would
+ * otherwise fail, so every place found before stays the same (and with it the file cache's layout and load times) */
+static int r8rsv;
+static u32 r8end(struct r8h *H, int j)
+{
+    u32 e = H->e[j].base + r8r2k(H->e[j].size);
+#ifdef AP8DEFER
+    int q;
+    if (r8rsv && DJW[0] == DJMAGIC)
+        for (q = 0; q < (int)DJW[1] && q < 2; q++)
+            if (DJ(q)[10] >= 1 && DJ(q)[10] <= 3 && DJ(q)[1] == (u32)j && DJ(q)[2] == H->e[j].base &&
+                DJ(q)[2] + DJ(q)[3] > e)
+                e = DJ(q)[2] + DJ(q)[3];
+#endif
+    return e;
 }
 
 static u32 r8gap(struct r8h *H, u32 size, int self)
 {
     int j, r;
+#ifdef AP8RC
+    {                                            /* first: a place clear of the file cache's entries of this load */
+        u32 a;
+        if (r8fits(H, r8lo[0], size, self) && !rc_hot(r8lo[0], size)) return r8lo[0];
+        for (j = 0; j < NR8; j++) {
+            const struct r8e *o = &H->e[j];
+            a = r8end(H, j);
+            if (j != self && o->c && r8fits(H, a, size, self) && !rc_hot(a, size)) return a;
+        }
+        for (j = 0; (a = rc_end(j)) != 1; j++)
+            if (a && r8fits(H, a, size, self) && !rc_hot(a, size)) return a;
+    }
+#endif
     for (r = 0; r < 2; r++) if (r8fits(H, r8lo[r], size, self)) return r8lo[r];
     for (j = 0; j < NR8; j++) {
         const struct r8e *o = &H->e[j];
-        if (j != self && o->c && r8fits(H, o->base + r8r2k(o->size), size, self)) return o->base + r8r2k(o->size);
+        if (j != self && o->c && r8fits(H, r8end(H, j), size, self)) return r8end(H, j);
     }
     return 0;
 }
@@ -92,9 +165,26 @@ static int r8fill(struct r8h *H, int c)
     const struct r8f *f;
     struct r8e *e;
     int k, best = -1;
-    u32 a, sz;
+    u32 a, sz, rs;
+#ifdef AP8DEFER
+    const u32 *hd;
+    u32 hn;
+#endif
     if (!(f = r8f_of(c))) return -1;
     sz = r8r2k(f->size);
+#ifdef AP8RC
+    rs = rc_resv(c, sz);                         /* the in-place decode needs more room while it runs (rc.c) */
+#ifdef AP8DEFER
+    hd = 0; hn = 0;
+    if (r8partner(c) && DJW[0] == DJMAGIC && DJW[1] < 2) {
+        rs = r8l4(c)->resv > sz ? r8l4(c)->resv : sz;
+        hd = rc_head(c, &hn);                    /* the head (its block read if needed) before the record's place is
+                                                    taken: the place may then cover the block (moved below) */
+    }
+#endif
+#else
+    rs = sz;
+#endif
     for (k = 0; k < NR8; k++) {
         e = &H->e[k];
         if (e->c == (u32)c + 1 && e->msf == f->msf && e->size == f->size) {
@@ -116,15 +206,53 @@ static int r8fill(struct r8h *H, int c)
     if (best < 0) return -1;
     e = &H->e[best];
     e->c = 0;
-    while (!(a = r8gap(H, sz, best))) {          /* evict the least recently used record not in this battle */
+    while (!(a = r8gap(H, rs, best))) {          /* evict the least recently used record not in this battle */
         int j, v = -1;
         for (j = 0; j < NR8; j++)
             if (j != best && H->e[j].c && !(r8busy >> j & 1) && (v < 0 || H->e[j].used < H->e[v].used)) v = j;
-        if (v < 0) return -1;
+        if (v < 0) {                             /* nothing left to evict: the end of a queued reserve (r8end) */
+            r8rsv = 1; a = r8gap(H, rs, best); r8rsv = 0;
+            if (a) break;
+            return -1;
+        }
         H->e[v].c = 0;
     }
     e->base = a; e->msf = f->msf; e->size = f->size;
-    r8read(f->msf, f->size, (void *)a); H->reads++;
+#ifdef AP8DEFER
+    {                                            /* a partner: its head now, the rest in the fight intro (sel8) */
+        const struct c8e *b = &c8d.c[c];
+        const struct l4e *l = r8l4(c);
+        u32 i;
+        int q;
+        if (r8partner(c)) DJW[20] = (DJW[20] << 4) | (!l ? 1 : DJW[1] >= 2 ? 2 : rs < l->resv ? 3 : 4);   /* (dbg[1]) */
+        if (r8partner(c) && l && DJW[0] == DJMAGIC && DJW[1] < 2 && rs >= l->resv) {
+            q = (int)DJW[1];
+            DJ(q)[0] = c; DJ(q)[1] = best; DJ(q)[2] = a; DJ(q)[3] = rs;
+            DJ(q)[10] = 1;                           /* (taken: a block read below stays out of the reserve) */
+            rc_evict(a, a + rs);                     /* (the head's bytes stay where they are until the copy below) */
+            if (!hd || hn > sz) { DJ(q)[10] = 0; DJW[20] = DJW[20] << 4 | 5; }
+            else {
+                u32 *d = (u32 *)a;
+                if ((u32)d <= (u32)hd) for (i = 0; i < hn / 4; i++) d[i] = hd[i];   /* (in place: forward / backward) */
+                else for (i = hn / 4; i-- > 0; ) d[i] = hd[i];
+                DJ(q)[4] = l->lba; DJ(q)[5] = l->n; DJ(q)[6] = l->size; DJ(q)[7] = b->raw; DJ(q)[8] = l->sent;
+                DJ(q)[9] = b->rsum;
+                DJ(q)[11] = 0; DJ(q)[12] = *(volatile u32 *)0x8001e214u;
+                DJW[1] = q + 1;
+                e->sum = 0;                          /* (set by sel8 when the record is complete) */
+                e->c = c + 1; e->used = H->tick;
+                r8busy |= 1u << best; r8chk |= 1u << best;
+                return best;
+            }
+        }
+    }
+#endif
+#ifdef AP8RC
+    rc_evict(a, a + rs);                         /* file-cache entries in the record's space (rc.c) */
+    if (!rc_fetch(c, (u8 *)a))                   /* the character's block + its deflated R8 (rc.c), else the file */
+#endif
+    r8read(f->msf, f->size, (void *)a);
+    H->reads++;
     e->sum = r8sum((u32 *)a, f->size);
     e->c = c + 1; e->used = H->tick;
     r8busy |= 1u << best; r8chk |= 1u << best;
@@ -146,12 +274,64 @@ static int r8find(int c)
     return r8fill(H, c);
 }
 
+#ifdef AP8RC
+/* (docs/LOADTIME.md 14) no room for a record of this battle: its resident records are moved down to the bottom of range
+ * 0 in address order (a word copy, each one lower than it was) and the others dropped, instead of re-reading them all */
+static void r8compact(struct r8h *H)
+{
+    u32 dst = r8lo[0], done = 0, i, n;
+    int k, b;
+    for (;;) {
+        for (b = -1, k = 0; k < NR8; k++)
+            if ((r8busy >> k & 1) && H->e[k].c && !(done >> k & 1) && (b < 0 || H->e[k].base < H->e[b].base)) b = k;
+        if (b < 0) break;
+        done |= 1u << b;
+        n = r8r2k(H->e[b].size);
+#ifdef AP8DEFER
+        {                                        /* a queued partner record: its whole reserve (only the head is in) */
+            int q;
+            for (q = 0; q < (int)DJW[1] && q < 2; q++)
+                if (DJ(q)[10] == 1 && DJ(q)[1] == (u32)b) {
+                    n = DJ(q)[3];
+                    if (H->e[b].base != dst) DJ(q)[2] = dst;
+                }
+        }
+#endif
+        if (H->e[b].base != dst) {
+            u32 *d = (u32 *)dst;
+            const u32 *sp = (const u32 *)H->e[b].base;
+            rc_evict(dst, dst + n);
+            for (i = 0; i < n / 4; i++) d[i] = sp[i];
+            H->e[b].base = dst;
+        }
+        dst += n;
+    }
+    for (k = 0; k < NR8; k++) if (H->e[k].c && !(r8busy >> k & 1)) H->e[k].c = 0;
+    H->fails += 0x10000;                         /* (counted: compactions in the high half) */
+}
+#endif
+
 static void r8_prefetch(signed char *list0)
 {
-    struct r8h *H = r8hdr();
+    struct r8h *H;
     int s, k, list[6];
+#ifdef AP8RC
+    {                                            /* --sel8 (docs/LOADTIME.md 14): the select's engine decodes what it
+                                                    read completely first (its records are then resident here) */
+        const volatile u32 *s8 = (const volatile u32 *)0x807f8000u;     /* sel8.h SEL8_ST: magic, installed, finish */
+        if (s8[0] == 0x31384c53u && s8[2] >= 0x807f0000u && s8[2] < 0x807f8000u) ((void (*)(void))s8[2])();
+    }
+#endif
+    H = r8hdr();
+#ifdef AP8DEFER
+    r8defc = 0;
+    if (DJW[0] == DJMAGIC) { DJW[1] = 0; DJW[2] = 0; DJ(0)[10] = DJ(1)[10] = 0; }
+#endif
     for (s = 0; s < 4; s++) list[s] = list0[s];
     for (s = 0; s < 2; s++) list[4 + s] = (AS_BITS >> s & 1) && AS_ID(s) >= 0 && AS_ID(s) < 0x16 ? R8AS + AS_ID(s) : -1;
+#ifdef AP8RC
+    rc_touch(list, 4);                           /* their cached block items stay (rc.c) */
+#endif
     H->tick++;
     H->hits = H->reads = H->fails = H->patched = 0;
     for (s = 0; s < 6; s++) {                       /* pass 1: records already resident are this battle's (no eviction) */
@@ -159,19 +339,64 @@ static void r8_prefetch(signed char *list0)
         const struct r8f *f = r8f_of(c);
         if (!f) continue;
         for (k = 0; k < NR8; k++)
-            if (H->e[k].c == (u32)c + 1 && H->e[k].msf == f->msf && H->e[k].size == f->size) r8busy |= 1u << k;
+            if (H->e[k].c == (u32)c + 1 && H->e[k].msf == f->msf && H->e[k].size == f->size) {
+                r8busy |= 1u << k;
+                H->e[k].used = H->tick;              /* this battle's (rc.c leaves them alone) */
+            }
     }
+#ifdef AP8DEFER
+    if (DJW[0] == DJMAGIC && list[0] != 0x11 && list[1] != 0x11) {   /* one partner whose record is missing goes to the
+                                                       fight intro: the largest one the intro's drive time holds (AP8DEFER
+                                                       sectors); not with Onslaught (its intro leaves too little idle CPU:
+                                                       the decode crossed vblanks) */
+        u32 bn = 0;
+        for (s = 2; s < 4; s++) {
+            int c = list[s], res = 0;
+            const struct l4e *l = r8l4(c);
+            if (c < 1 || c == list[0] || c == list[1] || !l || l->n > AP8DEFER || l->n <= bn) continue;
+            for (k = 0; k < NR8; k++) if ((r8busy >> k & 1) && H->e[k].c == (u32)c + 1) res = 1;
+            if (!res) { r8defc = c; bn = l->n; }
+        }
+        DJW[19] = (u32)r8defc | bn << 8 | (u32)(list[2] & 0xff) << 16 | (u32)(list[3] & 0xff) << 24;   /* (dbg[0]) */
+        DJW[20] = 0;
+    }
+#endif
     for (s = 0; s < 6; s++) {                       /* pass 2: fill (resident: sum check / hit) */
         if (!r8f_of(list[s])) continue;
         if (r8fill(H, list[s]) < 0) {               /* no room: empty the arena, fill in slot order */
+#ifdef AP8RC
+            r8compact(H);                           /* (first: the resident ones packed at the bottom) */
+            if (r8fill(H, list[s]) >= 0) continue;
+#endif
             for (k = 0; k < NR8; k++) H->e[k].c = 0;
             r8busy = r8chk = 0;
+#ifdef AP8DEFER
+            if (DJW[0] == DJMAGIC) { DJW[1] = 0; DJ(0)[10] = DJ(1)[10] = 0; }
+#endif
             for (s = 0; s < 6; s++) if (r8f_of(list[s])) r8fill(H, list[s]);
             break;
         }
     }
     for (k = 0, H->nrec = 0; k < NR8; k++) H->nrec += !!H->e[k].c;
 }
+
+#ifdef AP8DEFER
+/* the end of the load (tl_main done): the queued records go to sel8 (state 1); a record whose arena slot was reused
+ * meanwhile (cannot happen: busy) is dropped from the queue */
+static void r8_defer_go(int ok)
+{
+    struct r8h *H = r8hdr();
+    int q;
+    if (DJW[0] != DJMAGIC || !DJW[1]) return;
+    for (q = 0; q < (int)DJW[1]; q++) {
+        u32 k = DJ(q)[1];
+        if (DJ(q)[10] != 1) continue;
+        if (k >= NR8 || H->e[k].c != DJ(q)[0] + 1 || H->e[k].base != DJ(q)[2]) DJ(q)[10] = 0;
+        else if (!ok) { H->e[k].c = 0; DJ(q)[10] = 0; }   /* the loader declined (stock load): not this battle's */
+    }
+    DJW[2] = ok;
+}
+#endif
 
 static const u32 *r8_apply(int c, u8 *F, int tabchk);
 static void r8_patch(int c, u8 *F) { r8_apply(c, F, 1); }

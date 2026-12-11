@@ -37,7 +37,7 @@ def build(msyms=None):
     return out, syms, plan
 
 
-VSMENU = "--vsmenu" in sys.argv   # (1.1 final) VERSUS CPU main-menu row below VERSUS (tools/mtap/mtmenu.h; needs --exopt)
+VSMENU = "--vsmenu" in sys.argv or "--teamvs" in sys.argv   # (1.1 final) VERSUS CPU main-menu row below VERSUS (tools/mtap/mtmenu.h; needs --exopt); 1.2 TEAM VERSUS
 EXOPT = "--exopt" in sys.argv     # 1.1 EX OPTIONS (exopt.py): no extra OPTION lines (the stock OPTION screen stays stock;
                                   # their ranges hold exopt's code), a 7th main-menu item EX OPTIONS (state 7)
 

@@ -67,10 +67,14 @@ def code(prev_pc0, ds, ovl_sum):
     A0 = achbuild.SPAN_BASE
     hooks = [(0x800285e0, jal(A0)), (ds, jal(A0 + 0x10))]
     hooks.append((EX["ex_achmenu"], sym["ach_menuin"]) if EX else (0x80028638, jal(sym["ach_menuin"])))   # EX: its menu wrapper calls ours
+    if INFMETER:                    # the EX module's extra row (+ --excard's meter byte pointer) -> ours, written by the stub
+        hooks.append((EX["ex_xrow"], sym["ach_imrow"]))     # like the other hooks: only when the runtime is installed (2026-12-01;
+        if "ex_imptr" in EX:        # in the image they pointed into the empty spans on PS2 / PS3 / PS2 POPS: EX OPTIONS page broken)
+            hooks.append((EX["ex_imptr"], sym["ach_im"]))
     copy = achbuild.copy_stub_spans(COPY_AT, segs, hooks, prev_pc0, gd=sym.get("ach_gd"))      # (ACH_GDIAG builds only)
     inf = {k: v for k, v in info.items() if k not in ("sym", "size")}
-    if INFMETER: return dict(copy=copy, hooks=hooks, segs=segs, info=inf, imrow=sym["ach_imrow"], im=sym["ach_im"])
-    return dict(copy=copy, hooks=hooks, segs=segs, info=inf)
+    if INFMETER: return dict(copy=copy, hooks=hooks, segs=segs, info=inf, sym=sym, imrow=sym["ach_imrow"], im=sym["ach_im"])
+    return dict(copy=copy, hooks=hooks, segs=segs, info=inf, sym=sym)
 
 
 def apply(f, lmap, exe_read, exe_write, orig, touched):
@@ -99,14 +103,13 @@ def apply(f, lmap, exe_read, exe_write, orig, touched):
     exe_write(COPY_AT, copy)
     exe_write(EXE_BASE - EXE_HDR + 0x10, struct.pack("<I", COPY_AT))
     if INFMETER:                    # the EX module's extra row (BSS, zero in the image; the 8 MB module would own it) -> ours
-        assert u32(EX["ex_xrow"]) == 0, "EX ex_xrow not zero"
-        exe_write(EX["ex_xrow"], struct.pack("<I", c["imrow"]))
+        assert u32(EX["ex_xrow"]) == 0, "EX ex_xrow not zero"     # (the boot copy writes it: hooks)
         if "ex_imptr" in EX:        # --excard: the EX module saves / loads INFINITE SUPER METER through this pointer
             assert u32(EX["ex_imptr"]) == 0, "EX ex_imptr not zero"
-            exe_write(EX["ex_imptr"], struct.pack("<I", c["im"]))
         print("infinite meter: row %08x, byte %08x (ex_xrow %08x)" % (c["imrow"], c["im"], EX["ex_xrow"]))
     print("achievements: %d (%d pts), runtime %d bytes in %d spans %s (free %d), copy %08x (%d bytes), idle hook %08x" % (
         info["achievements"], info["points"], info["image"], len(c["segs"]), info["segments"], info["free"], COPY_AT, len(copy), ds[0]))
+    print("achievements sym: ach_bits %08x ach_dbg %08x ach_v %08x" % (c["sym"]["ach_bits"], c["sym"]["ach_dbg"], c["sym"]["ach_v"]))
     return c
 
 

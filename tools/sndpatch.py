@@ -27,6 +27,9 @@ import region
 
 RES, RES_END = 0x80055c34, 0x80055ebc               # tools/speed/quad.py FREED (no reference in the EXE or any disc file)
 DIRBUF, DIRSIZE, CODEOFF, ENTOFF = 0x801e0000, 6144, 0x7e0, 0x54
+RDZ = lambda: "--rdz" in sys.argv                  # 2 MB load time: the decoder of the compressed copies in the directory (tools/rdzpatch.py)
+if RDZ(): DIRSIZE = 8192                            #  (one sector more: its code and table)
+DSYM = {}                                           # symbols of the directory's code (code())
 MAGIC = 0x31535658
 NB, XSB, NLEV, NOVR = 19, 18, 6, 24
 LEVELS = [None, 20000, 17000, 14800]                # 2 MB caps (Hz); levels 4, 5 = 8 MB (tools/mkap8disc.py: level8())
@@ -67,6 +70,18 @@ _jal = lambda t: struct.pack("<I", 0x0C000000 | (t >> 2 & 0x03FFFFFF))
 _j = lambda t: struct.pack("<I", 0x08000000 | (t >> 2 & 0x03FFFFFF))
 
 
+VOFF = lambda: "--voxoff" in sys.argv               # 1.5 load time: voices released fast before the bank loader's silence wait (snddir.c VOFF)
+
+
+def JG(flushcache):
+    """--vscut: voices_off leaves the VS jingle's voices alone (their start address in its SPU range): the bank loader's
+    silence wait then waits for its end before any upload (tools/jingle/xvjg.py, docs/JINGLE.md)"""
+    if "--vscut" not in sys.argv and "--vsbg" not in sys.argv and "--vspre" not in sys.argv: return []
+    sys.path.insert(0, os.path.join(HERE, "jingle")); import xvjg
+    return ["-DJGLO=0x%xu" % xvjg.SPU, "-DJGHI=0x%xu" % (xvjg.SPU + 2 * xvjg.STRIDE), "-DJGV0=%d" % xvjg.V0,
+            "-DFLUSHCACHE=((void (*)(void))0x%08xu)" % flushcache]
+
+
 def enabled():
     return "--nosound" not in sys.argv and "--nospeed" not in sys.argv and region.REGION == "us"
 
@@ -82,8 +97,11 @@ def code(flushcache):
     assert (sym["sndent"] - 0x8003d91c) % 8 == 0
     pub = {k: sym[k] for k in ("snd_list", "vh_w", "vb_w", "stash_up", "stashbase", "snd_on", "snd_xl", "snd_cl", "ap8fn", "sndent")}
     dcode, dsym = ulib.cc(os.path.join(HERE, "snd", "snddir.c"), DIRBUF + CODEOFF,
-                          {k: pub[k] for k in ("stashbase", "snd_on", "snd_xl", "snd_cl", "ap8fn")}, extra=["-I" + os.path.join(HERE, "snd")])
+                          {k: pub[k] for k in ("stashbase", "snd_on", "snd_xl", "snd_cl", "ap8fn")}, extra=["-I" + os.path.join(HERE, "snd")] + (["-DVOFF"] if VOFF() else []) + JG(flushcache)
+                          + (["-DRDZ", "-DDIRSIZE=%du" % DIRSIZE] if RDZ() else [])
+                          + (["-DVSPRE", "-DVSPADDR=0x801fd800u", "-I" + os.path.join(HERE, "ap8")] if "--vspre" in sys.argv else []))
     assert dsym["snd_policy"] == DIRBUF + CODEOFF
+    DSYM.clear(); DSYM.update(dsym)
     return res, pub, dcode
 
 

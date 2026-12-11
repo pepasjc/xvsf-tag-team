@@ -21,7 +21,8 @@ def tool_flags(a, arcade):
     return pipeline.tool_flags(bool(arcade), logo, version, a.buttons, a.menu_version or None, a.tool_flag or [], not a.no_achievements)
 
 
-def expected(variant, setname, flags):
+def expected(variant, setname, flags, pops=False):
+    flags = list(flags) + ([pipeline.POPS_MARK] if pops else [])
     for e in pipeline.known().get("expected", []):
         if e["variant"] == variant and e.get("arcade_set") == setname and e["flags"] == sorted(flags): return e
     return None
@@ -53,11 +54,13 @@ def other_game(argv):
 def main(argv=None):
     og = other_game(argv)
     if og: return og()
+    from xvb import kernels                                 # the hot loops: C when a compiler is there (xvb/ckernels), else numba
+    if kernels.backend == "python" and not getattr(kernels, "_chosen", False): kernels.auto_backend(); kernels._chosen = True
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--disc", required=True, help="your original disc image (.bin, or the .cue that names it)")
     ap.add_argument("--arcade", nargs="+", default=[], help="your arcade ROM set (zip; a clone zip followed by its parent zip): adds the restored animation frames")
     ap.add_argument("--out", required=True, help="output directory")
-    ap.add_argument("--name", help='base name of the output files (default "X-Men vs. Street Fighter (USA) [Tag Hack 1.4]", with "+ Restored Frames" for an arcade build)')
+    ap.add_argument("--name", help='base name of the output files (default "X-Men vs. Street Fighter (USA) [Tag Hack 1.5]", with "+ Restored Frames" for an arcade build)')
     ap.add_argument("--work", help="work directory to keep (re-used on the next run: encoded sprites are cached); default: a temporary one")
     ap.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 1), help="processes for the sprite encoders (default %(default)s)")
     ap.add_argument("--buttons", choices=["modern", "stock"], default="modern", help="default button layout: modern = HP R1, HK R2, 3P L1, 3K L2 (default); stock = the game's own")
@@ -69,6 +72,8 @@ def main(argv=None):
     ap.add_argument("--no-achievements", action="store_true", help="leave out the built-in achievements (popup, ACHIEVEMENTS page, memory card file; docs/ACHIEVEMENTS.md), "
                     "which are part of the release image (they switch themselves off on the PS2 / PS3)")
     ap.add_argument("--achievements", action="store_true", help=argparse.SUPPRESS)      # (older scripts: achievements are always on now; no effect)
+    ap.add_argument("--pops", action="store_true", help="the PS2 / PS3 version (2 MB image whose code always takes the PS2 POPS path; "
+                    "for PlayStation 2 / PlayStation 3 PS1 emulation)")
     ap.add_argument("--chd", action="store_true", help="also write a .chd (needs chdman: XVSF_CHDMAN, PATH, or --chdman)")
     ap.add_argument("--chdman", help="path of chdman")
     ap.add_argument("--mips-prefix", help='developers, with --record-blobs: MIPS cross toolchain prefix, e.g. "/opt/gcc/bin/mipsel-none-elf-"')
@@ -96,7 +101,7 @@ def main(argv=None):
     try:
         flags = tool_flags(a, bool(a.arcade))
         info = pipeline.run(a.disc, work, a.arcade, flags, a.name, a.jobs, progress, log, mips_prefix=a.mips_prefix,
-                            record=a.record_blobs)
+                            record=a.record_blobs, pops=a.pops)
         ov = info["overlay"]; name = info["name"]
         print("* Writing the image ...", flush=True)
         t0 = time.time()
@@ -120,7 +125,7 @@ def main(argv=None):
         logf.flush()
         if not a.work: shutil.rmtree(work, ignore_errors=True)
     size = os.path.getsize(binpath)
-    exp = expected(info["variant"], info.get("arcade_set"), flags)
+    exp = expected(info["variant"], info.get("arcade_set"), flags, a.pops)
     print("\n%s  (%d bytes, %d sectors; %d rewritten or added)" % (binpath, size, size // 2352, len(ov.dirty)))
     print("SHA-1     %s" % sha)
     if exp: print("expected  %s  %s%s" % (exp["sha1"], "OK - identical to the reference build" if exp["sha1"] == sha else "*** DIFFERENT ***",
@@ -140,8 +145,10 @@ def main(argv=None):
     if a.record_expected:
         kn = pipeline.known()
         what = ("2 MB tag hack" if info["variant"] == "2mb" else "tag hack + restored frames, " + info["arcade_set"]) + (" [" + " ".join(flags) + "]" if flags else "")
-        kn["expected"] = [e for e in kn.get("expected", []) if not (e["variant"] == info["variant"] and e.get("arcade_set") == info.get("arcade_set") and e["flags"] == sorted(flags))]
-        ent = dict(variant=info["variant"], arcade_set=info.get("arcade_set"), flags=sorted(flags), sha1=sha, size=size, what=what)
+        kflags = sorted(list(flags) + ([pipeline.POPS_MARK] if a.pops else []))
+        if a.pops: what = what.replace("2 MB tag hack", "2 MB tag hack, PS2 / PS3 version")
+        kn["expected"] = [e for e in kn.get("expected", []) if not (e["variant"] == info["variant"] and e.get("arcade_set") == info.get("arcade_set") and e["flags"] == kflags)]
+        ent = dict(variant=info["variant"], arcade_set=info.get("arcade_set"), flags=kflags, sha1=sha, size=size, what=what)
         if os.environ.get("XVSF_RECORD_RELEASE"): ent["release"] = os.environ["XVSF_RECORD_RELEASE"]          # work/release11/record.py
         if os.environ.get("XVSF_RECORD_PROVISIONAL"): ent["provisional"] = True
         kn["expected"].append(ent)

@@ -18,13 +18,38 @@
 #include "meta.h"
 #include "port.h"
 
+/* ACH_SPLIT (MSHvSF 1.2, games/mshvsf/tools/ach/mshach.py): the runtime in two parts.  1 = the resident core (the
+   evaluation, unlocks, popup, the queued card write; the kernel spans), 2 = the menu module (the ACHIEVEMENTS page, the
+   card's directory / read / create at the main menu, the descriptions; linked at MOD_AT against the core's symbols and
+   loaded with the main menu, module.c).  The core calls the module only while its header sum is right (mod_ok).
+   Without ACH_SPLIT nothing below changes (XvSF, MvC, MSHvSF 1.0 / 1.1). */
+#ifndef ACH_SPLIT
+#define ACH_SPLIT 0
+#endif
+#if ACH_SPLIT
+#define SHR                       /* shared by the two parts: global */
+extern const uint8_t ra_desc[];   /* (setc.py split: descriptions with their own dictionary, in the module) */
+extern const char ra_ddict[];
+#else
+#define SHR static
+#endif
+
+#if ACH_SPLIT == 2
+void* memset(void* d, int c, unsigned n);
+void* memcpy(void* d, const void* s, unsigned n);
+#else
 void* memset(void* d, int c, unsigned n) { uint8_t* p = d; while (n--) *p++ = (uint8_t)c; return d; }
 void* memcpy(void* d, const void* s, unsigned n) { uint8_t* p = d; const uint8_t* q = s; while (n--) *p++ = *q++; return d; }
+#endif
 
 /* debug block (start.S +0x18): frames, eval cost (root counter 1 = hblanks), card state */
 struct ach_dbg { uint32_t frames; uint16_t cost, cost_max; int16_t card_port, card_res; uint8_t loaded, pending, tries, last, force, pad[3]; uint16_t pcost, pcost_max; };
+#if ACH_SPLIT == 2
+extern struct ach_dbg ach_dbg;
+#else
 struct ach_dbg ach_dbg = { .card_port = -1 };      /* -1 not located yet, -2 no card / no room */
 uint32_t ach_dbg_frames(void) { return ach_dbg.frames; }
+#endif
 
 #ifndef ACH_NOWD
 /* watchdog: our read-only code and data (achbuild build_spans: one range per span, ach_wd_tab) are summed WD_STEP
@@ -55,18 +80,26 @@ static void wd_step(void) {
 
 #define NACH_MAX 128
 #define NBYTES   (NACH_MAX / 8)
+#if ACH_SPLIT == 2
+extern uint8_t ach_bits[NBYTES];
+#define bits ach_bits
+int bit(uint32_t i);
+char* fmt_num(char* p, uint32_t v);
+char* cat(char* d, const char* s);
+#else
 uint8_t ach_bits[NBYTES];
 #define bits ach_bits
-static int bit(uint32_t i) { return bits[i >> 3] >> (i & 7) & 1; }
+SHR int bit(uint32_t i) { return bits[i >> 3] >> (i & 7) & 1; }
 
-static char* fmt_num(char* p, uint32_t v) {
+SHR char* fmt_num(char* p, uint32_t v) {
 	char t[10]; int n = 0;
 	do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
 	while (n) *p++ = t[--n];
 	*p = 0;
 	return p;
 }
-static char* cat(char* d, const char* s) { while (*s) *d++ = *s++; *d = 0; return d; }
+SHR char* cat(char* d, const char* s) { while (*s) *d++ = *s++; *d = 0; return d; }
+#endif
 #ifdef ACH_GDIAG
 /* guard diagnostic build: the boot copy (achbuild.copy_stub_spans gd) records per segment the first non-zero
    address, the last, the count of non-zero words and of words neither 0 nor FFFFFFFF (X0 = a plain FF fill), then
@@ -89,6 +122,24 @@ static void gdiag_draw(void) {         /* two failed spans per page (the text ro
 	}
 }
 #endif
+#if ACH_SPLIT                     /* titles (ra_text, ra_dict: core) and descriptions (ra_desc, ra_ddict: module) apart */
+#if ACH_SPLIT == 2
+const uint8_t* nth(const uint8_t* p, uint32_t n);
+char* unpackd(char* d, const uint8_t* s, const char* dict);
+#else
+SHR const uint8_t* nth(const uint8_t* p, uint32_t n) { while (n--) while (*p++) ; return p; }
+SHR char* unpackd(char* d, const uint8_t* s, const char* dict) {
+	for (; *s; s++)
+		d = *s >= 0x80 ? cat(d, (const char*)nth((const uint8_t*)dict, *s - 0x80)) : (*d++ = (char)*s, d);
+	*d = 0;
+	return d;
+}
+#endif
+#define unpack(d, s, nl)      unpackd((d), (s), ra_dict)
+#define unpack_desc(d, s, nl) unpackd((d), (s), ra_ddict)
+#define RA_TITLE(i) nth(ra_text, (i))
+#define RA_DESC(i)  nth(ra_desc, (i))
+#else
 static const uint8_t* nth(const uint8_t* p, uint32_t n) { while (n--) while (*p++) ; return p; }
 static char* unpack(char* d, const uint8_t* s, int stop_nl) {
 	for (; *s && !(stop_nl && *s == '\n'); s++)
@@ -96,21 +147,27 @@ static char* unpack(char* d, const uint8_t* s, int stop_nl) {
 	*d = 0;
 	return d;
 }
+#define unpack_desc unpack
 #define RA_TITLE(i) nth(ra_text, 2 * (i))
 #define RA_DESC(i)  nth(ra_text, 2 * (i) + 1)
+#endif
+#if ACH_SPLIT != 1
 static uint32_t unlocked(uint32_t* pts) {
 	uint32_t i, n = 0, p = 0;
 	for (i = 0; i < ra_nach; i++) if (bit(i)) { n++; p += ra_points[i]; }
 	*pts = p;
 	return n;
 }
+#endif
 
 /* ------------------------------------------------------------------------ */
 /* memory card */
 #define BLK_MAGIC 0x56484341u     /* "ACHV" */
 #define BLK_OFF   0x200           /* our block: the file's 5th sector */
 struct ra_block { uint32_t magic; uint16_t n, version; uint8_t bits[NBYTES]; uint32_t sum; };
+#if ACH_SPLIT != 1
 static const char* const path[2] = { "bu00:" PORT_FILE, "bu10:" PORT_FILE };
+#endif
 extern const uint8_t ach_icon[];  /* palette (32 bytes) + 16x16 4-bit icon (128) */
 extern const uint8_t ach_file_title[];
 
@@ -123,24 +180,37 @@ int bios_close(int fd);
 void* bios_firstfile(const char* name, struct ps_dirent* d);
 int bios_card_write(int port, int sector, const void* buf);
 
-static uint8_t sec[0x80] __attribute__((aligned(4)));
-static int rt_sector, rt_wait;
+#if ACH_SPLIT == 2
+extern uint8_t sec[0x80];
+extern int rt_sector, rt_wait;
+uint32_t block_sum(const struct ra_block* b);
+void make_block(void* buf);
+#else
+SHR uint8_t sec[0x80] __attribute__((aligned(4)));
+SHR int rt_sector, rt_wait;
 
-static uint32_t block_sum(const struct ra_block* b) {
+SHR uint32_t block_sum(const struct ra_block* b) {
 	const uint8_t* p = (const uint8_t*)b;
 	uint32_t s = 0x1234567u, i;
 	for (i = 0; i < sizeof(*b) - 4; i++) s = (s << 5 | s >> 27) + p[i];
 	return s;
 }
-static void make_block(void* buf) {
+SHR void make_block(void* buf) {
 	struct ra_block* b = buf;
 	memset(buf, 0, 0x80);
 	b->magic = BLK_MAGIC; b->n = ra_nach; b->version = 1;
 	memcpy(b->bits, bits, NBYTES);
 	b->sum = block_sum(b);
 }
+#endif
+#if ACH_SPLIT != 1
 static int block_ok(const struct ra_block* b) {
+#ifdef ACH_GROW                   /* (MSHvSF 1.2 --achhero) a set that appends achievements: a block of an older build (fewer,
+                                     the same bit positions) is read too; the next write stores the new count */
+	return b->magic == BLK_MAGIC && b->n && b->n <= ra_nach && b->version == 1 && b->sum == block_sum(b);
+#else
 	return b->magic == BLK_MAGIC && b->n == ra_nach && b->version == 1 && b->sum == block_sum(b);
+#endif
 }
 
 /* the sector of our block, from the directory (the name is checked: firstfile's return value
@@ -174,12 +244,20 @@ static void create(void) {
 	fd = bios_open(path[k - 1], 2);
 	if (fd >= 0) { bios_write(fd, buf, sizeof(buf)); bios_close(fd); }
 }
+#endif
 
 /* what the player is told about saving: 1 saved (card_port 0 / 0x10), 2 no usable card (none, or not formatted),
    3 a card is there but our file could not be made (full).  On every main-menu visit; the first time it is not 1, a
    notice is queued (once per session).  Unsaved unlocks stay pending, so a card inserted later gets them. */
-static uint8_t card_state, card_told;
-static void queue_card(void);
+#if ACH_SPLIT == 2
+extern uint8_t card_state, card_told;
+void queue_card(void);
+extern const char* const card_word[];
+#else
+SHR uint8_t card_state, card_told;
+SHR void queue_card(void);
+#endif
+#if ACH_SPLIT != 1
 static void card_status(void) {
 	uint32_t i;
 	if (ach_dbg.card_port >= 0) { card_state = 1; return; }
@@ -195,11 +273,15 @@ static void card_status(void) {
 	if (!card_told) { card_told = 1; queue_card(); }
 }
 static char card_saved[] = "SAVED ON MEMORY CARD 1";
-#ifdef CARD_SIMPLE                     /* (MSHvSF: no room to tell "full" from "none") */
-static const char* const card_word[] = { "NO MEMORY CARD / CARD FULL" };
-#else
-static const char* const card_word[] = { "NO MEMORY CARD", "MEMORY CARD FULL" };
 #endif
+#if ACH_SPLIT != 2
+#ifdef CARD_SIMPLE                     /* (MSHvSF: no room to tell "full" from "none") */
+SHR const char* const card_word[] = { "NO MEMORY CARD / CARD FULL" };
+#else
+SHR const char* const card_word[] = { "NO MEMORY CARD", "MEMORY CARD FULL" };
+#endif
+#endif
+#if ACH_SPLIT != 1
 static const char* card_text(void) {
 	if (card_state == 1) { card_saved[21] = ach_dbg.card_port ? '2' : '1'; return card_saved; }
 	return card_state >= 2 ? card_word[card_state - 2] : "";
@@ -226,25 +308,52 @@ static void card_load(void) {
 	{ uint32_t i; for (i = 0; i < ra_nach; i++) if (bit(i)) ra_st[i] = ST_OFF; }
 	ach_dbg.loaded = 1;
 }
+#endif
 
 /* once per frame: card work.  The blocking BIOS calls (directory, open, read, create) run only where the port
    says the game is idle (main menu): there the file is read once, and located again on every visit (a card may have
    been swapped).  An unlock elsewhere is written with the BIOS's queued sector write (returns at once) to the sector
    located at the last visit, unless the game itself may be using the card. */
-static int idle_seen;
-static uint16_t recheck;
+#define CARD_IDLE() do {                                                                                                 \
+		if (!idle_seen) {                                                                                                \
+			idle_seen = 1;                                                                                               \
+			if (!ach_dbg.loaded) card_load();                                                                            \
+			else { locate(); if (ach_dbg.card_port < 0 && ach_dbg.pending) { create(); locate(); }  card_status(); }    \
+			ach_dbg.tries = 0;                                                                                           \
+		} else if (ach_dbg.loaded && ++recheck >= 240) {     /* every 4 s at the main menu: a card inserted / pulled */ \
+			recheck = 0;                                                                                                 \
+			locate(); if (ach_dbg.card_port < 0 && ach_dbg.pending) { create(); locate(); }                              \
+			card_status(); ach_dbg.tries = 0;                                                                            \
+		}                                                                                                                \
+	} while (0)
+#if ACH_SPLIT == 2
+extern int idle_seen;
+extern uint16_t recheck;
+void mod_idle(void) { CARD_IDLE(); }      /* module +0x18: the core calls it at the main menu (PORT_CARD_IDLE) */
+#else
+SHR int idle_seen;
+SHR uint16_t recheck;
+#if ACH_SPLIT == 1
+/* the menu module (module.c, MOD_AT): +0 'ACHM', +4 words summed (from +0x10), +8 their sum, +0x10 page, +0x18 card idle.
+   It is loaded with the main menu and overwritten by fights (and while the menu archive streams in it is incomplete):
+   called only while the sum is right */
+#define MOD_MAGIC 0x4d484341u
+SHR int mod_ok(void) {
+	const uint32_t* m = (const uint32_t*)MOD_AT;
+	uint32_t s = 0, i;
+	const uint32_t n = m[1];
+	if (m[0] != MOD_MAGIC || n < 8 || n > MOD_WORDS) return 0;
+	for (i = 4; i < n; i++) s += m[i];
+	return s == m[2];
+}
+#endif
 static void card_tick(void) {
 	if (PORT_CARD_IDLE()) {
-		if (!idle_seen) {
-			idle_seen = 1;
-			if (!ach_dbg.loaded) card_load();
-			else { locate(); if (ach_dbg.card_port < 0 && ach_dbg.pending) { create(); locate(); }  card_status(); }
-			ach_dbg.tries = 0;
-		} else if (ach_dbg.loaded && ++recheck >= 240) {     /* every 4 s at the main menu: a card inserted / pulled */
-			recheck = 0;
-			locate(); if (ach_dbg.card_port < 0 && ach_dbg.pending) { create(); locate(); }
-			card_status(); ach_dbg.tries = 0;
-		}
+#if ACH_SPLIT
+		if (mod_ok()) ((void (*)(void))(MOD_AT + 0x18))();
+#else
+		CARD_IDLE();
+#endif
 	} else idle_seen = 0;
 	if (rt_wait) { rt_wait--; return; }
 	if (!ach_dbg.pending || ach_dbg.card_port < 0 || rt_sector < 64 || ach_dbg.tries >= 3 || !PORT_CARD_SAFE()) return;
@@ -253,16 +362,25 @@ static void card_tick(void) {
 	if (ach_dbg.card_res == 1) { ach_dbg.pending = 0; rt_wait = 120; }
 	else { rt_wait = 60; ach_dbg.tries++; }
 }
+#endif
 
 /* ------------------------------------------------------------------------ */
 /* unlock popup */
 #define POP_FRAMES 210
+#if ACH_SPLIT == 2
+extern int page_open;
+#else
 static uint8_t queue[8], nqueue;
+#if ACH_SPLIT
+static int pop_frames;
+SHR int page_open;
+#else
 static int pop_frames, page_open;
+#endif
 static char pop_line[48];
 
 static const char* pop_head;
-static void queue_card(void) { if (nqueue < sizeof(queue)) queue[nqueue++] = 0xfe; }
+SHR void queue_card(void) { if (nqueue < sizeof(queue)) queue[nqueue++] = 0xfe; }
 static void popup_tick(void) {
 	if (pop_frames) {
 		if (page_open) { pop_frames = 0; return; }
@@ -374,9 +492,23 @@ void ach_frame(ACH_FRAME_ARGS) {
 	if (t > ach_dbg.pcost_max) ach_dbg.pcost_max = t;
 #endif
 }
+#endif
 
 /* ------------------------------------------------------------------------ */
 /* the page: header, PAGE_ROWS titles, the selected one's state, points and description */
+#if ACH_SPLIT == 1
+/* (core) the module's page (+0x10) while the module is whole; else the page closes (the port goes back to its menu) */
+int ach_page(void) {
+	if (!mod_ok()) { page_open = 0; return 0; }
+	return ((int (*)(void))(MOD_AT + 0x10))();
+}
+/* what only the module uses from the core (kept through the core's --gc-sections; mshach.py links the module to them) */
+const void* const ach_modimp[] __attribute__((section(".keep.modimp"))) = {
+	bit, &card_told, card_word, port_text, queue_card, &ra_total_points, &recheck };
+#else
+#if ACH_SPLIT == 2
+#define ach_page mod_page                   /* (module +0x10; the core's ach_page calls it) */
+#endif
 #ifdef PAGE_CACHE
 /* cached variant (XvSF: its page is drawn in the text routine's direct mode, so a frame costs more than a
    vblank): the lines are composed only when the selection, the scroll position or the count change; the pad is
@@ -421,7 +553,7 @@ static void page_compose(uint32_t n, uint32_t pts) {
 	unpack(pc.title, RA_TITLE(sel), 0);
 	p = cat(pc.stat, bit(sel) ? "UNLOCKED  " : "LOCKED  ");
 	p = fmt_num(p, ra_points[sel]); cat(p, ra_points[sel] == 1 ? " PT" : " PTS");
-	unpack(desc, RA_DESC(sel), 0);
+	unpack_desc(desc, RA_DESC(sel), 0);
 	d = desc;
 	for (i = 0; i < PAGE_DESC; i++) {
 		char* q = pc.desc[i];
@@ -543,7 +675,7 @@ int ach_page(void) {
 		p = fmt_num(p, ra_points[sel]); cat(p, ra_points[sel] == 1 ? " PT" : " PTS");
 		PORT_TEXT(line, PAGE_X, PAGE_Y + PAGE_LINE * INFO_K, bit(sel) ? PORT_COL_ON : PORT_COL_OFF);
 	}
-	unpack(desc, RA_DESC(sel), 0);
+	unpack_desc(desc, RA_DESC(sel), 0);
 	d = desc;
 	for (i = 0; i < PAGE_DESC && *d; i++) {
 		char* q = line;
@@ -556,5 +688,8 @@ int ach_page(void) {
 }
 
 #endif
+#endif
 
+#if ACH_SPLIT != 2
 int ach_is_open(void) { return page_open; }
+#endif

@@ -1,0 +1,30 @@
+{
+ "about": "The release images the builder must reproduce (2 MB and 8 MB per game; no PS2 image: the 2 MB image takes the PS2 POPS path by itself, the POPS_FORCE twins are test images) (docs/RELEASE_CHECKLIST.md). One row per image: the builder command line that makes it (builder/record/record.py adds --disc/--out/--work), the reference build's name in the game's build folder and its SHA-1. The flags themselves are the builders' release defaults (xvb/mshb pipeline.tool_flags, mvcb configs.json); tests/test_builder.py checks them against tools/build.py.",
+ "release": {"xvsf": "1.5", "mshvsf": "1.2", "mvc": "1.1"},
+ "arcade_sets": {
+  "xmvsfu": ["xmvsfu.zip", "xmvsf.zip"],
+  "xmvsf": ["xmvsf.zip"],
+  "xmvsfu1d": ["xmvsfu1d.zip", "xmvsf.zip"],
+  "mshvsf": ["mshvsf.zip"],
+  "mshvsfu": ["mshvsfu.zip", "mshvsf.zip"],
+  "mvsc": ["mvsc.zip"]
+ },
+ "images": [
+  {"game": "xvsf", "image": "2mb", "args": [], "arcade": null, "ref": "x15_final2", "sha1": "8ef304de1cac2ca85a0a708cf7f68c2fd4a80433"},
+  {"game": "xvsf", "image": "8mb", "args": [], "arcade": "xmvsfu", "ref": "x15_8final3", "sha1": "a83e8939799dce8cf0b73142783bad8f2fb68a55"},
+  {"game": "mshvsf", "image": "2mb", "args": [], "arcade": null, "ref": "m12_dsm2", "sha1": "e50ade3665e4930302160f7ca6c16030648dac3a"},
+  {"game": "mshvsf", "image": "8mb", "args": [], "arcade": "mshvsf", "ref": "mshvsf_ap8_final5", "sha1": "04751ce66e1108a048aa3f27482dc9808739d6d4"},
+  {"game": "mvc", "image": "2mb", "args": [], "arcade": null, "ref": "mvc_11_final2", "sha1": "9f239eedcb83f8ee13a9a28524a9ada37579bc87"},
+  {"game": "mvc", "image": "8mb", "args": [], "arcade": "mvsc", "ref": "mvc_11_8final4", "sha1": "87d31b1a399d5395b21cdb6f9108f02ee2eaadb1", "d8_ref": "mvc_8_11_8final4_d8", "d8_sha1": "a1a13f9b2aa2061ba5e7b424043b073f90a1ee96"}
+ ],
+ "fallbacks": [
+  {"game": "mshvsf", "image": "8mb_noarc", "args": ["--ram8"], "arcade": null, "what": "8 MB without an arcade set: the 8 MB loader, voices from the disc (--sn8stock), no restored frames; SHA-1 recorded in builder/data/mshvsf/known.json"}
+ ],
+ "prebaked": ["xvsf/2mb", "mshvsf/2mb", "mvc/2mb", "xvsf/8mb", "mshvsf/8mb", "mvc/8mb"],
+ "prebaked_about": "the page assembles these from builder/data/prebaked (builder/record/prebake.py): no encoders on the player's machine; the 8 MB images' literal bytes are XORed with a key made from the player's own arcade ROM (the ROM content stays tied to the ROM; another dump: the full build)",
+ "page": [
+  {"game": "xvsf", "image": "2mb", "harness": "patcher/tests/node_build.cjs"},
+  {"game": "mshvsf", "image": "2mb", "harness": "patcher/tests/node_msh_build.cjs"},
+  {"game": "mvc", "image": "2mb", "harness": "patcher/tests/node_mvc_build.cjs"}
+ ]
+}

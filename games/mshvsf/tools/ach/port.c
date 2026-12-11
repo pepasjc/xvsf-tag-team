@@ -186,11 +186,13 @@ void ach_menu(void) {
 }
 __asm__(".set push\n.set noreorder\n.globl ach_state\nach_state:\n jal ach_menu\n nop\n j 0x80099e98\n nop\n.set pop\n");
 
-/* memory card file: title (Shift-JIS "MSHvSF ACHIEVEMENTS") */
+/* memory card file: title (Shift-JIS "MSHvSF ACHIEVEMENTS"; with ACH_SPLIT in the menu module, module.c) */
+#ifndef ACH_SPLIT
 const uint8_t ach_file_title[64] = {
 	0x82,0x6c, 0x82,0x72, 0x82,0x67, 0x82,0x96, 0x82,0x72, 0x82,0x65, 0x81,0x40,
 	0x82,0x60, 0x82,0x62, 0x82,0x67, 0x82,0x68, 0x82,0x64, 0x82,0x75, 0x82,0x64, 0x82,0x6c, 0x82,0x64, 0x82,0x6d,
 	0x82,0x73, 0x82,0x72, 0 };
+#endif
 
 /* the main menu's text table (OPDEMO 0x80099404 draws 7 entries from here at stride 13; mshach.py) */
 #if defined(PORT_EXOPT) && defined(PORT_VSMENU)   /* + VERSUS CPU row: 9 lines, table in the EXE (tools/mtap/mtmenu.h) */

@@ -80,7 +80,11 @@ typedef unsigned char u8;
 #define CDREADSYNC  ((int (*)(int, u8 *))0x800157a4)           /* (1, result): sectors still to come, 0 done, -1 error/timeout */
 #define XASTOP      ((void (*)(void))0x8004f1c8)
 #define MKLOC       ((void (*)(u8 *, int))0x8002dcec)          /* file-table entry -> CdlLOC + size */
+#ifdef MCACHE
+#define ST_MAGIC    0x39504158u         /* "XAP9": the state has the per-match file cache (MCACHE) */
+#else
 #define ST_MAGIC    0x38504158u         /* "XAP8" */
+#endif
 #define R(n)        (((n) + 2047) & ~2047u)
 
 struct xent { u32 msf; u32 size; };
@@ -143,9 +147,15 @@ struct state {
     u32 pdsalv, pdwait, pdt0;           /* copies salvaged from the last load, tiles decoded while the drive streamed */
     u32 inload;                         /* mod_hook is loading: rawundo does nothing (its own plain-file reads) */
     u32 idx, idxn, idxsum;              /* index of the copies (pdend) for the next load's salvage */
+#ifdef MCACHE
+    struct mc { u32 msf, size, addr, sum, used; } m[20];   /* per-match file cache (mod_loadfile, mclass): size 0 = empty */
+    u32 mhits, mmiss, mstored, mdrops, mtick;               /* debug: hits, misses, copies kept, copies dropped; LRU clock */
+    u32 mhide;                                              /* mod_hook placing: the copies count as free (findgap2, frees) */
+#endif
 };
 typedef char state_fits[(sizeof(struct state) <= 0x400) ? 1 : -1];
 #define AUXN 7
+#define NM 20                         /* a fight load reads 17 such files: LRU over fewer slots would miss every time */
 
 /* from the EXE part of the loader (tools/tagload, addresses passed by the linker) */
 extern struct { u8 dropped; u8 loaded; u8 strong; u8 fat; u32 start, end; u8 ap8; u8 title; u8 effp; } tl_dbg;
@@ -259,6 +269,10 @@ static struct state *state(void)
         st->auxhits = st->auxmiss = st->auxstored = 0;
         st->corehits = st->coreloads = st->selres = st->sellow = 0;
         st->rsn = st->rawoff = 0;
+#ifdef MCACHE
+        for (i = 0; i < NM; i++) st->m[i].size = 0;
+        st->mhits = st->mmiss = st->mstored = st->mdrops = st->mtick = st->mhide = 0;
+#endif
     }
     return st;
 }
@@ -491,6 +505,10 @@ static int frees(struct state *st, struct fr *f, int max, u32 top)
             if (st->b[i].c >= 0 && st->b[i].addr >= a && st->b[i].addr < hi) hi = st->b[i].addr;
         for (i = 0; i < AUXN; i++)
             if (st->aux[i].size && st->aux[i].addr >= a && st->aux[i].addr < hi) hi = st->aux[i].addr;
+#ifdef MCACHE
+        for (i = 0; i < NM && !st->mhide; i++)
+            if (st->m[i].size && st->m[i].addr >= a && st->m[i].addr < hi) hi = st->m[i].addr;
+#endif
         f[k].lo = a; f[k].hi = hi; k++;
         a = hi;
     }
@@ -830,6 +848,12 @@ static u32 findgap2(struct state *st, u32 a, u32 n)
             struct aux *x = &st->aux[k];
             if (x->size && a < x->addr + R(x->size) && x->addr < a + n) { a = x->addr + R(x->size); moved = 1; }
         }
+#ifdef MCACHE
+        for (k = 0; k < NM && !st->mhide; k++) {
+            struct mc *x = &st->m[k];
+            if (x->size && a < x->addr + R(x->size) && x->addr < a + n) { a = x->addr + R(x->size); moved = 1; }
+        }
+#endif
     } while (moved);
     return a;
 }
@@ -918,6 +942,247 @@ static int core(struct state *st, int idx, u32 msf, u32 size, u8 *dst)
     return 0;
 }
 
+#ifdef MCACHE
+/* ---- per-match file cache (8 MB, 1.5 load time, docs/LOADTIME.md): the files every fight load reads again besides the
+ * characters - the sound directory and the chosen sound bank files (fake indices into the directory, tools/snd), the
+ * stage, its VS screen, AKE.PAC, SP_EFF2, SP_EFF0, the stage's SP_SOxx.  Stored on a miss, at the TOP of the free arena
+ * (character blocks are placed from the bottom), up to NM files, least recently used dropped first.  Character blocks
+ * always win: mod_hook drops these copies before it changes anything of its own placement (they count as free there),
+ * so blocks land where they would without the cache.  Every copy is checked (word sum) before use; anything wrong =
+ * the disc. */
+static int mclass(int idx)
+{
+    u32 a = FTABLE + 8 * idx;
+    if (a >= SNDDIRBUF + 0x54 && a < SNDDIRBUF + 0x54 + 6 * 19 * 2 * 8) return 1;   /* sound level files e[6][19][2] */
+    if (a == SNDENT) return 1;                                                      /* the sound directory */
+    return (idx >= 0x4f && idx < 0x5a) || (idx >= 0x93 && idx < 0x9e)               /* STAGEn.BIN, VSn.SCR */
+        || (idx >= 0x85 && idx < 0x92) || idx == 0xb8;                              /* SP_EFF0, SP_SO00..0A, SP_EFF2, AKE.PAC */
+}
+
+static int mdrop(struct state *st)      /* the least recently used copy that neither this load nor the last one used goes
+                                           -> 1.  A rematch reads the files in the same order as the last load: a file
+                                           that does not fit must not push out the ones still to come, so when they do
+                                           not all fit the same ones stay and hit every time */
+{
+    int k, v = -1;
+    for (k = 0; k < NM; k++)
+        if (st->m[k].size && (st->m[k].used >> 16) + 1 < st->battles && (v < 0 || st->m[k].used < st->m[v].used)) v = k;
+    if (v < 0) return 0;
+    st->m[v].size = 0; st->mdrops++;
+    return 1;
+}
+
+static void mclear(struct state *st, u32 a, u32 e)     /* a character block takes [a, e): the copies there go */
+{
+    int k;
+    for (k = 0; k < NM; k++) {
+        struct mc *x = &st->m[k];
+        if (x->size && x->addr < e && a < x->addr + R(x->size)) { x->size = 0; st->mdrops++; }
+    }
+}
+
+/* highest 2048-aligned address below ARENA_END where n bytes are free, or 0 */
+static u32 findtop(struct state *st, u32 n)
+{
+    struct fr f[48];                    /* every free range: each copy splits one (NF would stop before the top) */
+    int k = frees(st, f, 48, ARENA_END), i;
+    for (i = k - 1; i >= 0; i--) {
+        u32 hi = f[i].hi & ~2047u;
+        if (hi >= f[i].lo + n && ((hi - n) & ~2047u) >= f[i].lo) return (hi - n) & ~2047u;
+    }
+    return 0;
+}
+
+#ifdef VSBG
+/* ---- VS-screen prefetch (--vsbg, the 8 MB default path, docs/JINGLE.md) ----
+ * The select's VS sequence plays its jingle from SPU RAM (tools/jingle/xvjg.c, JG_BG): the drive is free for the ~3 s
+ * of the VS animation.  The SELECT.BIN copy calls vs_start (MOD+0x20) at the first VS timer tick (it also stops the XA
+ * jingle, without waiting) and runs the reader (tools/ap8/vsbg.h) once a frame from both VS timers; the animation and
+ * its timers stay stock.
+ *  - plan (vs_start): the files the battle will read through mload - the last battle's list when the team and stage are
+ *    the same (rec[], written by mload), else the stage's STAGEn / VSn and AKE / SP_EFF2 / SP_EFF0 - minus what the
+ *    cache holds, each given a place in memory nobody uses during the VS screen: SP_SEL2's place below 2 MB (the select
+ *    screen's second sprite set, not drawn by the VS screen; its copy aux[6] puts it back), free arena ranges, the top
+ *    of RAM above the select sprites (the inflate tables' place).  First the jingle's SPU copy (to the top of RAM).
+ *  - read (vsbg.h vs_tick + vs_cb, in the SELECT.BIN copy): one file per command (CdControlF, never a blocking libcd
+ *    call), every sector taken by the CPU in libcd's data-ready callback (no CD DMA at all) and summed; a file is only
+ *    started when it can end within the VS timers + the fade, else the reader stops: the drive is idle again long
+ *    before the battle loader's first command.
+ *  - battle (vs_battle, first file request of the battle load): every complete file is moved to the scratch area
+ *    (free in the battle load until mod_hook) and checked against its sum; SP_SEL2's place is restored from aux[6]
+ *    (main RAM ends as without the prefetch).  mload then copies a file from there instead of reading it, and goes on
+ *    exactly as after a read (the same cache stores). */
+#define SEL_STAGE   (*(volatile u8 *)0x80042781)
+#include "vsbg.h"
+typedef char vsp_fits[(STATEA + 0x15a0 + sizeof(struct vsp) <= STATEA + 0x1800 && STATEA + 0x1400 + sizeof(struct scan) <= STATEA + 0x15a0) ? 1 : -1];
+
+static u32 vkey(void)
+{
+    s16 *i = IDS;
+    return (i[0] & 0x7f) | (i[1] & 0x7f) << 7 | (i[2] & 0x7f) << 14 | (i[3] & 0x7f) << 21 | (u32)(SEL_STAGE & 15) << 28;
+}
+
+static int vs_cached(struct state *st, struct vsp *v, u32 msf, u32 size)
+{
+    int k;
+    for (k = 0; k < NM; k++) if (st->m[k].size == size && st->m[k].msf == msf) return 1;
+    for (k = 0; k < (int)v->np; k++) if (v->p[k].size == size && v->p[k].msf == msf) return 1;
+    return 0;
+}
+
+static void vs_add(struct state *st, struct vsp *v, struct fr *z, int nz, u32 msf, u32 size, u32 *tot)
+{
+    u32 n = R(size);
+    int i;
+    if (!size || v->np >= NPF || vs_cached(st, v, msf, size) || *tot + n > LT_ADDR - SCRATCH) return;
+    for (i = 0; i < nz; i++)
+        if (z[i].lo + n <= z[i].hi) {
+            struct pf *q = &v->p[v->np++];
+            u32 m = msf & 0xff, s = msf >> 8 & 0xff, f = msf >> 16 & 0xff;
+            q->lba = (m - (m >> 4) * 6) * 4500 + (s - (s >> 4) * 6) * 75 + f - (f >> 4) * 6;
+            q->msf = msf; q->size = size; q->addr = z[i].lo; z[i].lo += n; *tot += n;
+            return;
+        }
+}
+
+/* the jingle call (xvjg.c): -> where its SPU copy goes, 0 = no prefetch (the stock XA jingle plays) */
+u32 vs_start(u32 jlba, u32 jn, u32 t0)
+{
+    struct state *st = state();
+    struct vsp *v = VSP;
+    struct fr z[NF + 2];
+    u32 top, tot = 0, k = vkey();
+    int nz = 0, i;
+    if (v->magic != VS_MAGIC) { v->magic = VS_MAGIC; v->nrec = 0; v->recb = ~0u; v->hits = 0; }
+    v->st = VS_IDLE; v->np = v->rel = v->low = 0; v->cur = -1;
+    v->plast = 0x7fffffff;
+    top = R(T.sel0.size) > R(FT_SIZE(129)) ? R(T.sel0.size) : R(FT_SIZE(129));
+    top = SELAREA + top + R(T.selap.size);
+    if (top + jn * 2048 > TOPRAM || PHASE == 8) return 0;
+    if (st->selhow == 4 && st->sellow && st->aux[6].size == T.sel2.size) {     /* SP_SEL2's place (aux[6] restores it) */
+        z[0].lo = R(st->sellow + 0x4000); z[0].hi = (st->sellow + T.sel2.size) & ~2047u;
+        if (z[0].lo < z[0].hi) { v->low = z[0].lo; v->lowhi = z[0].hi; nz = 1; }
+    }
+    nz += frees(st, z + nz, NF, ARENA_END);
+    z[nz].lo = top; z[nz].hi = TOPRAM; nz++;      /* (a file there over jbuf waits for the jingle's uploads: vs_tick) */
+    if (v->key == k && v->nrec <= NREC)
+        for (i = 0; i < (int)v->nrec; i++) vs_add(st, v, z, nz, v->rec[i].msf, v->rec[i].size, &tot);
+    else {
+        static const u8 pred[5] = { 0x4f, 0x93, 0xb8, 0x91, 0x85 };     /* STAGEn, VSn, AKE.PAC, SP_EFF2, SP_EFF0 */
+        u32 sg = SEL_STAGE;
+        for (i = 0; i < 5; i++) {
+            u32 idx = pred[i] + (i < 2 ? sg : 0);
+            const u8 *e = (const u8 *)(FTABLE + 8 * idx);
+            if (i < 2 && sg > 10) continue;
+            vs_add(st, v, z, nz, e[0] | e[1] << 8 | e[2] << 16, *(const u32 *)(e + 4), &tot);
+        }
+    }
+    {                                   /* the XA jingle stops: XASTOP 0x8004f1c8 without its waits (CD mix off, pause, idle) */
+        volatile u8 *a = (volatile u8 *)0x80050868u;
+        a[0] = a[1] = a[2] = a[3] = 0;
+        ((int (*)(volatile u8 *))0x80012c98)(a);
+        CDCONTROLF(9, 0, 0);
+        *(volatile s16 *)0x80053dc2u = 0; *(volatile u32 *)0x80053ee0u = 0; *(volatile u32 *)0x80053edcu = 0;
+    }
+    v->t0 = t0; v->jlba = jlba;
+    v->jn = jn; v->jbuf = TOPRAM - jn * 2048;
+    v->st = VS_MODE;
+    return v->jbuf;
+}
+
+/* the battle load's first file request: the reader is done (or stopped); move the complete files up */
+static void vs_battle(struct state *st)
+{
+    struct vsp *v = VSP;
+    u32 d = SCRATCH, k, n, ok6 = 0;
+    struct aux *x = &st->aux[6];
+    if (v->magic != VS_MAGIC || v->st == VS_IDLE) return;
+    if (v->st == VS_READ || v->st == VS_QUIET) { v->st = VS_END; CDREADYCB(v->cbold); CDCONTROLB(9, 0, 0); }
+    v->st = VS_IDLE;
+    if ((u32)(VSYNC(-1) - v->t0) > 600 || v->cur < 0 || v->cur > (int)v->np || v->np > NPF) v->cur = 0;    /* not this VS screen's battle */
+    if (v->low && x->size == T.sel2.size && sum(x->addr, R(x->size)) == x->sum) ok6 = 1;
+    for (k = 0; k < (u32)v->cur; k++) {
+        struct pf *q = &v->p[k];
+        n = R(q->size);
+        wcopy((u32 *)d, (const u32 *)q->addr, n);
+        if (v->low && q->addr >= v->low && q->addr < v->lowhi) {
+            if (ok6) wcopy((u32 *)q->addr, (const u32 *)(x->addr + (q->addr - st->sellow)), n);
+        }
+        if (sum(d, n) != q->sum) { q->size = 0; continue; }
+        q->addr = d; d += n;
+    }
+    v->np = v->cur;
+    v->rel = 1;
+}
+
+/* mload, a file not in the cache: -> its size when the VS screen fetched it (copied to dst) */
+static u32 vs_hit(u32 msf, u32 size, u8 *dst)
+{
+    struct vsp *v = VSP;
+    u32 k;
+    if (v->magic != VS_MAGIC || !v->rel) return 0;
+    for (k = 0; k < v->np; k++) {
+        struct pf *q = &v->p[k];
+        if (q->size == size && q->msf == msf) {
+            AUDSTOP(0);
+            XASTOP();
+            wcopy((u32 *)dst, (const u32 *)q->addr, R(size));
+            q->size = 0; v->hits++;
+            return size;
+        }
+    }
+    return 0;
+}
+
+static void vs_rec(struct state *st, u32 msf, u32 size)
+{
+    struct vsp *v = VSP;
+    if (v->magic != VS_MAGIC) { v->magic = VS_MAGIC; v->hits = 0; v->st = VS_IDLE; v->rel = 0; v->recb = ~0u; }
+    if (v->recb != st->battles) { v->recb = st->battles; v->nrec = 0; v->key = vkey(); }
+    if (v->nrec < NREC) { v->rec[v->nrec].msf = msf; v->rec[v->nrec].size = size; v->nrec++; }
+}
+#endif
+
+static u32 mload(struct state *st, int idx, u32 msf, u32 size, u8 *dst)
+{
+    u32 n = R(size), a, got;
+    int k, v = -1;
+    struct mc *x;
+#ifdef VSBG
+    if (PHASE == 8) vs_rec(st, msf, size);
+#endif
+    st->mtick = (st->battles << 16) | ((st->mtick + 1) & 0xffff);     /* used: load number (mod_hook counts after these
+                                           files), then the order inside the load */
+    for (k = 0; k < NM; k++) {
+        x = &st->m[k];
+        if (x->size == size && x->msf == msf) {
+            if (sum(x->addr, n) == x->sum) {
+                AUDSTOP(0);
+                XASTOP();
+                wcopy((u32 *)dst, (const u32 *)x->addr, n);
+                x->used = st->mtick; st->mhits++;
+                return size;
+            }
+            x->size = 0;
+        }
+    }
+    st->mmiss++;
+#ifdef VSBG
+    if (!(got = vs_hit(msf, size, dst)))
+#endif
+    got = orig_loadfile(idx, dst);
+    if (got != size || n > (ARENA_END - ARENA) / 4) return got;
+    for (k = 0; k < NM; k++) if (!st->m[k].size) { v = k; break; }
+    if (v < 0) { if (!mdrop(st)) return got; for (k = 0; k < NM; k++) if (!st->m[k].size) { v = k; break; } }
+    while (!(a = findtop(st, n))) if (!mdrop(st)) return got;     /* no room: this file is not kept */
+    x = &st->m[v];
+    wcopy((u32 *)a, (const u32 *)dst, n);
+    x->msf = msf; x->addr = a; x->sum = sum(a, n); x->size = size; x->used = st->mtick;
+    st->mstored++;
+    return got;
+}
+#endif
+
 u32 mod_loadfile(int idx, u8 *dst)
 {
     struct state *st = state();
@@ -926,9 +1191,15 @@ u32 mod_loadfile(int idx, u8 *dst)
     int p;
     struct aux *x;
     rawundo(st);
+#ifdef VSBG
+    if (PHASE == 8) vs_battle(st);
+#endif
     if (!size || ((u32)dst & 3)) return orig_loadfile(idx, dst);
     if (core(st, idx, msf, size, dst)) return size;
     p = auxpri(idx);
+#ifdef MCACHE
+    if (p < 0 && mclass(idx)) return mload(st, idx, msf, size, dst);
+#endif
     if (p < 0) return orig_loadfile(idx, dst);
     x = &st->aux[p];
     if (x->size == size && x->msf == msf && sum(x->addr, n) == x->sum) {
@@ -973,6 +1244,9 @@ void mod_hook(int stage, s16 *list, int unused, u8 *heap)
     int i, j, k;
     u32 gap = 0;
     rawundo(st);
+#ifdef VSBG
+    VSP->rel = 0; VSP->np = 0;          /* the scratch area is the packed stream's from here */
+#endif
     st->battles++;
     tl_dbg.end = 0;                     /* set again when the last character is in place */
     st->sumtime = 0;
@@ -999,6 +1273,10 @@ void mod_hook(int stage, s16 *list, int unused, u8 *heap)
     {
         struct fr f[NF];
         u32 fr = 0, nd = 0, nn = 0;
+#ifdef MCACHE
+        st->mhide = 1;                  /* the per-match copies count as free while placing: the placement (gaps included)
+                                           is the one without them; a block then drops only the copies it lands on */
+#endif
         k = frees(st, f, NF, TOPRAM);
         for (i = 0; i < k; i++) fr += f[i].hi - f[i].lo;
         for (j = 0; j < 4; j++) {
@@ -1042,6 +1320,11 @@ again:
     }
     for (j = 0; j < 4; j++)
         if (use[j] && !use[j]->id) use[j]->size = need(use[j]->c);
+#ifdef MCACHE
+    st->mhide = 0;
+    for (j = 0; j < 4; j++)
+        if (use[j]) mclear(st, use[j]->addr, use[j]->addr + use[j]->size);
+#endif
     st->inload = 1;
     pdbegin(st, use);                   /* tile cache: salvage, the sets in place (phase A runs in packload's waits) */
     POOLSIZE = POOL;

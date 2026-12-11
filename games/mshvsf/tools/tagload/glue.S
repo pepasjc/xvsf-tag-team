@@ -12,7 +12,7 @@
         .set noreorder
         .set noat
         .section .glue, "ax"
-        .globl glue, flushcache, tl_dbg, blobent
+        .globl glue, flushcache, tl_dbg, blobent, blobld
 
 #define FTAB_SPARE  (0x800247dc + 8 * 0x10f)
 #define ARENA       0x80087e10
@@ -21,61 +21,26 @@
 glue:
         addiu   $sp, $sp, -0x20
         sw      $ra, 0x18($sp)
-        sw      $s0, 0x14($sp)
         sw      $a0, 0x10($sp)
-        la      $t1, tl_dbg
-        sb      $zero, 0($t1)
+        lui     $t1, %hi(tl_dbg)
+        sb      $zero, %lo(tl_dbg)($t1)
 #ifdef L2G
         lui     $t0, %hi(G2AT)          /* (mshvsf 1.1, mshspeed) --l2g: every battle load invalidates the L2 image; */
         sw      $zero, %lo(G2AT)($t0)   /* only tl_main's success path writes its magic again (last)             */
 #endif
-        li      $s0, 3                  /* tries */
-1:      la      $t0, blobent
-        lw      $t1, 0($t0)
-        lw      $t2, 4($t0)
-        la      $t3, FTAB_SPARE
-        sw      $t1, 0($t3)
-        sw      $t2, 4($t3)
-        beqz    $t2, 8f                 /* no blob on this disc: stock */
-        li      $t0, 0xfa
-        li      $a1, ARENA
-        jal     RD
-        li      $a0, 0x10f
-        la      $t0, blobent
-        lw      $t2, 4($t0)             /* bytes, multiple of 4 */
-        li      $t0, ARENA
-        addu    $t2, $t2, $t0
-        move    $t1, $zero
-2:      lw      $t3, 0($t0)
-        addiu   $t0, $t0, 4
-        bne     $t0, $t2, 2b
-        addu    $t1, $t1, $t3
-        beqz    $t1, 3f
-        addiu   $s0, $s0, -1
-        bnez    $s0, 1b
-        nop
-        b       8f
-        li      $t0, 0xfb
-3:      jal     flushcache
-        nop
-        li      $t0, ARENA
+        jal     blobld                  /* (1.2 load time) the blob may already be there: read at the battle's */
+        nop                             /* first compressed file (rdz below), untouched since (word sum)       */
+        lui     $t1, %hi(tl_dbg)
+        bnez    $v0, 8f
+        lui     $t0, %hi(ARENA)
+        addiu   $t0, $t0, %lo(ARENA)
         jalr    $t0
         lw      $a0, 0x10($sp)
-        bnez    $v0, 9f
+        b       9f
         nop
-#ifndef L2G
-        b       8f                      /* (falls through to 8 anyway; --l2g uses the 2 words above) */
-        nop
-#endif
-8:      la      $t1, tl_dbg             /* t0 = reason when the blob did not run */
-        lbu     $t2, 0($t1)
-        nop
-        bnez    $t2, 7f                 /* blob ran and declined: keep its reason */
-        nop
-        sb      $t0, 0($t1)
-7:      move    $v0, $zero
+8:      sb      $v0, %lo(tl_dbg)($t1)   /* no blob / bad blob (it never ran: tl_dbg[0] is still 0) */
+        move    $v0, $zero
 9:      lw      $ra, 0x18($sp)
-        lw      $s0, 0x14($sp)
         beqz    $v0, 10f
         addiu   $sp, $sp, 0x20
         jr      $ra
@@ -86,6 +51,49 @@ glue:
         lui     $s1, 0x8007
         jr      $ra
         addiu   $s1, $s1, 0x538
+
+/* blobld: the loader blob valid in the arena -> v0 0; else read it (stock RD, up to 3 tries; I-cache flushed after
+ * each read) -> v0 0, or 0xfa (no blob on this disc) / 0xfb (bad word sum).  A blob that ran has changed its own data
+ * (word sum) and is read again: a blob that is valid is the disc's bytes. */
+blobld:
+        addiu   $sp, $sp, -0x18
+        sw      $ra, 0x10($sp)
+        sw      $s0, 0x14($sp)
+        li      $s0, 4
+1:      lui     $t0, %hi(blobent)
+        lw      $t2, %lo(blobent+4)($t0)
+        lui     $t1, %hi(ARENA)
+        beqz    $t2, 9f
+        li      $v0, 0xfa
+        addiu   $t1, $t1, %lo(ARENA)
+        addu    $t2, $t2, $t1
+        move    $t3, $zero
+2:      lw      $t4, 0($t1)
+        addiu   $t1, $t1, 4
+        bne     $t1, $t2, 2b
+        addu    $t3, $t3, $t4
+        beqz    $t3, 9f
+        move    $v0, $zero
+        addiu   $s0, $s0, -1
+        beqz    $s0, 9f
+        li      $v0, 0xfb
+        lw      $t1, %lo(blobent)($t0)
+        lw      $t2, %lo(blobent+4)($t0)
+        lui     $t3, %hi(FTAB_SPARE)
+        sw      $t1, %lo(FTAB_SPARE)($t3)
+        sw      $t2, %lo(FTAB_SPARE+4)($t3)
+        lui     $a1, %hi(ARENA)
+        addiu   $a1, $a1, %lo(ARENA)
+        jal     RD
+        li      $a0, 0x10f
+        jal     flushcache
+        nop
+        b       1b
+        nop
+9:      lw      $ra, 0x10($sp)
+        lw      $s0, 0x14($sp)
+        jr      $ra
+        addiu   $sp, $sp, 0x18
 
 /* BIOS FlushCache inside a critical section (an interrupt in the isolated-cache window hangs: XvSF tag14) */
 flushcache:
@@ -103,7 +111,7 @@ flushcache:
         jr      $ra
         addiu   $sp, $sp, 0x18
 
-        .balign 4
+        .org    0x148                   /* fixed addresses (tests, dualm.py): blobent 0x800136c8, tl_dbg 0x800136d0 */
 blobent: .word 0, 0                     /* MSF + size of the blob (disc builder) */
 tl_dbg:  .space 16                      /* [0] 1 loaded / 0xfe no fit / 0xfc char 0 / 0xfd bad dir / 0xfb bad blob / 0xfa no blob / 0xf9 mode
                                            [1] tier of P1 main | P1 partner << 4  [2] same for P2
@@ -129,5 +137,78 @@ heapcap:
         move    $a1, $s0
 
         .section .entry, "ax"
-        j       tl_main
+        j       tl_main                 /* ARENA + 0: the battle loader (glue) */
         nop
+        j       rdz                     /* ARENA + 8: a compressed file (RD below, rdz.c) */
+        nop
+
+/* (1.2 load time, docs/LOADTIME12.md) stock RD 0x80024554 (DrawSync(0), then the read loop 0x80024444, which only RD
+ * calls) rewritten in place, same libcd calls in the same order: a file whose game file-table entry has a non-zero
+ * byte 3 (stock: 0 everywhere; mktag.py sets it) has a compressed copy on the disc -> the loader blob's rdz(idx, dst)
+ * (blob entry + 8: reads it and decodes it in place, the destination ends up as after the stock read). */
+        .section .rdloop, "ax"
+rdloop:                                 /* 0x80024444: s1 idx, 0x28(sp) dst, s0 result buffer */
+        jal     0x8007c0e0
+        nop
+1:      addiu   $a0, $sp, 0x10
+        jal     0x80024404              /* CdlLOC + size of entry idx -> 0x10(sp) */
+        move    $a1, $s1
+        li      $a0, 2
+        addiu   $a1, $sp, 0x10
+        jal     0x80014b34              /* CdControl(CdlSetloc) */
+        move    $a2, $s0
+        beqz    $v0, 1b
+        move    $a0, $zero
+        jal     0x80014acc              /* CdSync(0) */
+        move    $a1, $s0
+        li      $v1, 5
+        beq     $v0, $v1, 1b
+        lw      $v0, 0x14($sp)
+        lw      $a1, 0x28($sp)
+        addiu   $a0, $v0, 0x7ff
+        srl     $a0, $a0, 11
+        jal     0x80016f78              /* CdRead(sectors, dst, 0x80) */
+        li      $a2, 0x80
+        beqz    $v0, 1b
+        move    $a0, $zero
+        jal     0x80017114              /* CdReadSync(0) */
+        move    $a1, $s0
+        li      $v1, -1
+        beq     $v0, $v1, 1b
+        lw      $v0, 0x14($sp)          /* -> the file size (stock) */
+rdret:  lw      $ra, 0x2c($sp)
+        lw      $s1, 0x24($sp)
+        lw      $s0, 0x20($sp)
+        jr      $ra
+        addiu   $sp, $sp, 0x30
+rdz0:   jal     blobld
+        nop
+        move    $a0, $s1
+        bnez    $v0, rdloop             /* no blob: the raw file, stock */
+        addiu   $s0, $sp, 0x18
+        lw      $a1, 0x28($sp)
+        lui     $t0, %hi(ARENA + 8)
+        addiu   $t0, $t0, %lo(ARENA + 8)
+        jalr    $t0
+        nop
+        b       rdret
+        nop
+
+        .section .rdent, "ax"
+rdent:                                  /* 0x80024554 RD(idx, dst) */
+        addiu   $sp, $sp, -0x30
+        sw      $ra, 0x2c($sp)
+        sw      $s1, 0x24($sp)
+        sw      $s0, 0x20($sp)
+        lui     $t0, 0x8002
+        sll     $t1, $a0, 3
+        addu    $t0, $t0, $t1
+        lbu     $s0, 0x47df($t0)        /* byte 3 of FTAB[idx] (0x800247dc) */
+        move    $s1, $a0
+        sw      $a1, 0x28($sp)
+        jal     0x80010be4              /* DrawSync(0) */
+        move    $a0, $zero
+        bnez    $s0, rdz0
+        nop
+        j       rdloop
+        addiu   $s0, $sp, 0x18

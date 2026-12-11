@@ -3,8 +3,9 @@
   "tool": "mktag",
   "script": "mktag.py",
   "name": "mvc_tag",
-  "ref": "mvc_1_0zn",
+  "ref": "mvc_11_final2",
   "arcade": null,
+  "variant": "2mb",
   "argv": [
    "mvc_tag",
    "--fx",
@@ -54,7 +55,6 @@
    "--strongx",
    "--assistsel",
    "--logo",
-   "--title",
    "--ascut",
    "--asrle",
    "--asside",
@@ -80,6 +80,7 @@
    "--infmeter",
    "--nofskip",
    "--nosmrow",
+   "--title=TAG HACK 1.1",
    "--modreload",
    "--modreload2",
    "--excard",
@@ -89,7 +90,22 @@
    "--spsrddly",
    "--galexit",
    "--asps3",
-   "--duonocutstatic"
+   "--duonocutstatic",
+   "--cardfix",
+   "--trainas",
+   "--vcmusic",
+   "--winmusic",
+   "--scart",
+   "--asrepick",
+   "--ps23",
+   "--formkeep",
+   "--asdown",
+   "--trpick",
+   "--onslcpu",
+   "--onsldeath",
+   "--teamvs",
+   "--random",
+   "--mergeld"
   ],
   "env": {
    "L2": "1",
@@ -101,18 +117,18 @@
    "FS05": "1",
    "STAGEANIM": "1",
    "INTRO": "--introopt --nointro",
+   "SPS_SPIN": "2048",
    "MVC_FXW": "<R>/games/mvc/work/codec2/fxtree11/games/mvc/work/dsp",
-   "CUT_SHADOW": "<R>/games/mvc/work/codec2/fxtree11",
-   "SPS_SPIN": "2048"
-  },
-  "variant": "2mb"
+   "CUT_SHADOW": "<R>/games/mvc/work/codec2/fxtree11"
+  }
  },
  "8mb": {
   "tool": "mkap8",
   "script": "mkap8.py",
   "name": "mvc_8_tag",
-  "ref": "mvc_8_fr18zn",
+  "ref": "mvc_8_11_8final4_d8",
   "arcade": "mvsc",
+  "variant": "8mb",
   "argv": [
    "mvc_8_tag",
    "--fx",
@@ -162,7 +178,6 @@
    "--strongx",
    "--assistsel",
    "--logo",
-   "--title",
    "--ascut",
    "--asrle",
    "--asside",
@@ -188,15 +203,38 @@
    "--infmeter",
    "--nofskip",
    "--nosmrow",
+   "--title=TAG HACK 1.1",
    "--modreload",
    "--modreload2",
-   "--frames8",
    "--excard",
    "--onslfix",
    "--cputag",
    "--spspost",
+   "--spsrddly",
    "--galexit",
-   "--duonocutstatic"
+   "--asps3",
+   "--duonocutstatic",
+   "--cardfix",
+   "--trainas",
+   "--vcmusic",
+   "--winmusic",
+   "--scart",
+   "--asrepick",
+   "--ps23",
+   "--formkeep",
+   "--asdown",
+   "--trpick",
+   "--onslcpu",
+   "--onsldeath",
+   "--teamvs",
+   "--random",
+   "--mergeld"
+  ],
+  "post": [
+   "--frames8",
+   "--rcache",
+   "--sel8",
+   "--defer8"
   ],
   "env": {
    "L2": "1",
@@ -208,12 +246,12 @@
    "FS05": "1",
    "STAGEANIM": "1",
    "INTRO": "--introopt --nointro",
+   "SPS_SPIN": "2048",
    "MVC_FXW": "<R>/games/mvc/work/codec2/fxtree11/games/mvc/work/dsp",
    "CUT_SHADOW": "<R>/games/mvc/work/codec2/fxtree11",
-   "FR8_DBG": "lazy",
-   "SPS_SPIN": "2048"
+   "MKTAG_LOCK": "<R>/games/mvc/work/mktag8.lock",
+   "FR8_DBG": "lazy"
   },
-  "variant": "8mb",
-  "dual": "mvc_8_1_13"
+  "dual": "mvc_11_8final4"
  }
 }

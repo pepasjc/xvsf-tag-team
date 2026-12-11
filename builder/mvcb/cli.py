@@ -17,6 +17,7 @@ def main(argv=None):
     ap.add_argument("--arcade", nargs="+", default=[], help="your arcade ROM set (mvsc zip, or a clone zip followed by the mvsc parent zip): "
                     "builds the 8 MB image with the arcade voices")
     ap.add_argument("--out", required=True, help="output directory")
+    ap.add_argument("--pops", action="store_true", help="the PS2 / PS3 version (2 MB image whose code always takes the PS2 POPS path)")
     ap.add_argument("--name", help='base name of the output files (default "%s")' % pipeline.output_name("2mb"))
     ap.add_argument("--work", help="work directory to keep (re-used on the next run); default: a temporary one")
     ap.add_argument("--chd", action="store_true", help="also write a .chd (needs chdman: XVSF_CHDMAN, PATH, or --chdman)")
@@ -29,7 +30,8 @@ def main(argv=None):
     work = a.work or tempfile.mkdtemp(prefix="mvc_build_")
     logf = open(os.path.join(a.out, "build.log"), "w", encoding="utf-8", errors="replace")
     state = dict(stage=None); titles = dict(pipeline.STAGES)
-    variant = "8mb" if a.arcade else "2mb"
+    if a.pops and a.arcade: print("ERROR: the PS2 / PS3 version is a 2 MB image: build it without an arcade set."); return 2
+    variant = "8mb" if a.arcade else "2mb_pops" if a.pops else "2mb"
 
     def log(line):
         logf.write(str(line) + "\n")

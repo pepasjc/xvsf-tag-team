@@ -66,7 +66,8 @@ class ToolBake:
     def save(self):
         if not self.record: return
         os.makedirs(self.dir, exist_ok=True)
-        json.dump(self.man, builtins.open(os.path.join(self.dir, "manifest.json"), "w"), indent=0, sort_keys=True)
+        out = os.environ.get("MVCB_TC_OUT") or os.path.join(self.dir, "manifest.json")    # (builder/record: parallel record
+        json.dump(self.man, builtins.open(out, "w"), indent=0, sort_keys=True)              #  builds, merged afterwards)
 
     def _put(self, data):
         from xvb import gameref

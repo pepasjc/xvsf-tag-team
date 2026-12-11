@@ -42,16 +42,15 @@ static uint8_t oalive_op, owins_op, owin2[2];
 static uint32_t alive2(uint32_t o) { return (G16(o + LIFE) != 0) + (G16(o + PARTNER + LIFE) != 0); }
 
 #ifdef ACH_INFMETER
-/* --infmeter: EX OPTIONS row INFINITE SUPER METER (the EX module's extra-row hook ex_xrow, tools/expatch.py) and, while ON,
-   every fighter's meter held full in battle: level +0x228 = 3, gauge +0x226 = 0 (the game's own maximum: a gain at
-   level 3 clamps there) on both teams' main and partner objects (the partner copies the main), CPU sides too */
+/* --infmeter: EX OPTIONS row INFINITE SUPER METER (the EX module's extra-row hook ex_xrow, tools/expatch.py).  ON = the
+   stock hidden EX OPTION "HYPER COMBO GAUGE FULL" (byte 0x800421c4, 0 NORMAL / 1 FULL; read only by the fighter routine
+   0x8007693c: lb + beqz, skipped in TRAINING (mode 3) and while the fighter is in a super (+0xad == 0x2a), else meter add
+   0x80075144): while the scene is battle, bit 1 of that byte is set, so the game's own FULL rule runs (supers spend the
+   meter as usual, it refills every logic frame while the fighter is not in a super: both teams, human and CPU).  Bit 1
+   is ours (the stock values 0 / 1 stay in bit 0): cleared on any other frame or with the row OFF (work/x15/NOTES.md) */
 uint8_t ach_im;          /* 0 OFF (power-on) / 1 ON, session only */
 #define SCENE 0x2774           /* u16: 8 battle */
-static void im_fill(void) {
-	static const uint16_t o[4] = { OBJ_P1, OBJ_P2, 0x3178, 0x34b8 };   /* partners measured (work/infm/xprobe.py) */
-	uint32_t k;
-	for (k = 0; k < 4; k++) { *(volatile uint8_t*)(0x80040000u + o[k] + 0x228) = 3; *(volatile uint16_t*)(0x80040000u + o[k] + 0x226) = 0; }
-}
+#define GAUGE 0x21c4           /* stock HYPER COMBO GAUGE (EX OPTION, SELECT + START on OPTION) */
 __attribute__((section(".keeptext.imrow"))) void ach_imrow(int y, int sel, uint32_t nw) {
 	if (nw & (PORT_B_LEFT | PORT_B_RIGHT | 0x40)) { ach_im ^= 1; ((f_1)SFX_FN)(0x84); }
 	((f_text)TEXT_FN)("INFINITE SUPER METER", IM_LX, y, 8, sel ? 0x30 : 0x33, 1);
@@ -63,7 +62,8 @@ __attribute__((section(".keeptext.imrow"))) void ach_imrow(int y, int sel, uint3
 void port_derive(void) {
 	struct vars* v = &ach_v;
 #ifdef ACH_INFMETER
-	if (ach_im && G16(SCENE) == 8) im_fill();
+	{ volatile uint8_t* gb = (volatile uint8_t*)(0x80040000u + GAUGE);
+	  *gb = (uint8_t)((*gb & 0xfd) | (ach_im && G16(SCENE) == 8 ? 2 : 0)); }
 #endif
 	const uint32_t hum = G8(HUMANS), phase = G8(PHASE);
 #if defined(ACH_VSMENU) && defined(ACH_INFMETER)   /* --infmeter: INFINITE SUPER METER ON = a cheat: nothing counts */
@@ -144,7 +144,14 @@ extern const char ach_menutab[6][16];
 #define MENU_LOADED (*(const uint32_t*)0x80098748u == (0x3c110000u | (((uint32_t)ach_menutab + 0x8000u) >> 16)))
 #endif
 int port_card_safe(void) { return !(MENU[0] == 5 && MENU_LOADED); }
-int port_card_idle(void) { return MENU[0] == 0 && MENU_LOADED; }
+/* x15_tv7 (#24 / #25): MENU[0] == 0 with the overlay loaded is also the title screen, the legal screen and the attract
+   intro (menu struct 0, same overlay): the blocking card reads (file read, then a directory read every 240 frames)
+   stalled the intro while it streams XS04.XAP.  Card work only on the real main menu: the menu routine ran through
+   ach_menuin within the last 3 frames (as PORT_NOTICE_OK; 0 = never yet: the frame counter is still 0-2 at boot).
+   tests/test_scenario_introcard.py */
+int port_card_idle(void) {
+	return MENU[0] == 0 && MENU_LOADED && port_menu_frame && ach_dbg_frames() - port_menu_frame < 3u;
+}
 
 /* the menu overlay (OPDEMO, at 0x80098000) is patched in RAM, by us, once it is loaded (the disc keeps the stock
    file: without our runtime - boot guard - the game runs stock).  Recognised by the sum of the stock words at the

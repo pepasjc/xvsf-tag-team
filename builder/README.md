@@ -1,18 +1,39 @@
 # builder: one command from the disc image to the patched image
 
-    python builder/build.py --disc "path/to/original.bin" --out OUTDIR
-    python builder/build.py --disc original.bin --arcade xmvsfu.zip xmvsf.zip --out OUTDIR
+    python builder/build.py --disc "path/to/original.bin" --out OUTDIR                 # XvSF 1.5, 2 MB
+    python builder/build.py --disc original.bin --arcade xmvsfu.zip xmvsf.zip --out OUTDIR   # XvSF 1.5, 8 MB
+    python builder/mshb/cli.py --disc mshvsf.bin [--ram8 | --arcade mshvsf.zip] --out OUTDIR   # MSHvSF 1.2
+    python builder/mvcb/cli.py --disc mvc.bin [--arcade mvsc.zip] --out OUTDIR                 # MvC 1.1
 
-`build.py` recognises the game from the files on the disc (`builder/games.py`) and hands it to its package:
-X-Men vs. Street Fighter `xvb` (this page), Marvel Super Heroes vs. Street Fighter `mshb`, Marvel vs. Capcom `mvcb`
-(sections below). The first form builds the 2 MB tag hack. With `--arcade` (an arcade ROM set; a clone zip
-followed by its parent zip) the image also carries the 8 MB parts. Output for X-Men vs. Street Fighter:
-`OUTDIR/X-Men vs. Street Fighter (USA) [Tag Hack 1.4].bin` + `.cue` (`… [Tag Hack 1.4 + Restored Frames]` with an
-arcade set; `--name` changes it), `build.log`, and a `.chd` with `--chd` when `chdman` is found (`XVSF_CHDMAN`,
-PATH, `--chdman PATH`).
+Release images (docs/RELEASE_FINAL2.md; `data/*/known.json` holds their SHA-1s, the builder checks its output against them):
+
+| game | 2 MB | 8 MB |
+|---|---|---|
+| X-Men vs. Street Fighter, Tag Hack 1.5 | disc only | disc + arcade set (`xmvsfu`/`xmvsf`) |
+| Marvel Super Heroes vs. Street Fighter, Tag Hack 1.2 | disc only | disc + arcade set (`mshvsf` or a clone) |
+| Marvel vs. Capcom, Tag Hack 1.1 | disc only | disc + arcade set (`mvsc` or a clone) |
+
+No PS2 / PS3 image: the 2 MB image detects the PS2's POPS at run time (COP0 PRid 0x200) and takes that path itself.
+(`--pops` / POPS_FORCE=1 still exists for XvSF and MSHvSF as a developer option: the "p" twins are test images.)
+
+**What comes from where.** Your disc gives everything the game itself has (code words the patches keep, sprites,
+sound banks, the select screen the Saturn colours are composed onto). The arcade ROM set is optional and is used only
+by the 8 MB images: the restored animation frames, and the arcade voices (XvSF: Wolverine's third tag voice, `snd8`;
+MSHvSF: `--sn8arc`; MvC: the arcade voices of `--frames8`). Built into the patch, no set needed: the Saturn extra
+colours (`tools/satpal_cols.py`, a colour table) and MSHvSF's English Norimaro balloon / hyper text frames
+(`data/mshvsf/nori_en.json`, baked from the arcade set by `mshb.pipeline.nori_save`; the 2 MB images carry them).
+
+**Without an arcade set** the 2 MB images are byte for byte the release images. The 8 MB fallbacks are
+the earlier builder's: MSHvSF `--ram8` = the 8 MB loader with the voices from your disc (`--sn8stock`; no restored
+frames; its own SHA-1 in `data/mshvsf/known.json`); XvSF and MvC have no 8 MB image without the set (their 8 MB
+content is the arcade data), so the 8 MB choice needs it.
+
+Output (XvSF): `OUTDIR/X-Men vs. Street Fighter (USA) [Tag Hack 1.5].bin` + `.cue` (`… + Restored Frames` with an
+arcade set; `--name` changes it), `build.log`, and a `.chd` with `--chd` when `chdman`
+is found (`XVSF_CHDMAN`, PATH, `--chdman PATH`).
 
 The default is the **release configuration**: boot card + version line on the main menu + the built-in achievements
-(docs/xvsf/achievements.md; they switch themselves off on the PS2 / PS3).
+(docs/ACHIEVEMENTS.md; they switch themselves off on the PS2 / PS3).
 
 | options | 2 MB | with `--arcade` |
 |---|---|---|
@@ -105,18 +126,16 @@ sources carry the game words they check before patching (stock code) as SHA-1 va
 
 ## After the tools or the arcade content builder change
 
-On the development machine (MIPS compiler, `zopfli`, the arcade sets in `work/arcade/`):
+One command for all three games (docs/RELEASE_CHECKLIST.md):
 
-    python work/release12/record.py --arcade-dir DIR    # bake data/blobs, check against the tools, record known.json, make the patcher
-    python work/release12/record.py --check             # are the blobs current?
+    uv run python builder/record/record.py                 # record what changed, build all 9 images, compare, known.json, scan
+    uv run pepa check                                      # unit: drift checks; build: the 9 images + the page path
 
-`record.py` empties `data/blobs` (the old copy is kept in `work/release12/blobs_prev_<time>`) and re-bakes it with
-record-mode builds (`build.py --record-blobs`: the tools' code generation runs, with the compiler; game words in
-the results become references), checks those images against `tools/mktagdisc.py` / `tools/mkap8disc.py` run
-directly, rebuilds every shipped configuration with no compiler reachable and records the hashes
-(`--record-expected`; the 1.0.1 and 1.1 configurations must reproduce their release hashes), runs the Option A
-scan, and regenerates `patcher/`. The 8 MB module does not depend on the content (the memory map
-goes into the module table), so one baked `mkap8disc.build` serves every arcade set.
+`builder/record/` (tracked; replaces work/release12-14, work/mvcb and work/mshvsf_release): `record.py` (entry),
+`recipes.json` (the release table: images, reference names, SHA-1s), `rec_xvsf.py` / `rec_mshvsf.py` / `rec_mvc.py`
+(record steps, each skipped when its sources did not change), `verify.py` (every image through the builder's command
+line with no compiler reachable, and through the page's path), `known.py`, `optA_scan.py`. Logs and step times:
+`work/record/<time>/record.log`, `timings.json`.
 
 ## Checks
 
@@ -137,7 +156,7 @@ The same command takes the MSHvSF disc (USA, SLUS-00793); `build.py` recognises 
     python builder/build.py --disc original.bin --arcade mshvsf.zip --out OUTDIR                 # 8 MB loader + restored frames
     python builder/build.py --disc original.bin --arcade mshvsfu.zip mshvsf.zip --out OUTDIR     # a clone + its parent
 
-Output: `Marvel Super Heroes vs. Street Fighter (USA) [Tag Hack 1.1].bin` + `.cue` (`… + Restored Frames]` with an
+Output: `Marvel Super Heroes vs. Street Fighter (USA) [Tag Hack 1.2].bin` + `.cue` (`… + Restored Frames]` with an
 arcade set, `… 8 MB]` with `--ram8`), `build.log`, `.chd` with `--chd`.  `--ram8`: the 8 MB loader without an
 arcade set (`tools/ap8/mkap8.py` without content: all four characters full from upper RAM on 8 MB machines, the 2 MB
 tag hack otherwise).  Options: `--no-logo` (no boot cards), `--no-achievements`, `--work DIR` (keeps the sprite
@@ -153,7 +172,8 @@ tools/snd/sn8build.py).  No compiler.
 |---|---|---|
 | verify | SHA-1 against `data/mshvsf/known.json` | other releases, patched images, altered dumps refused with the reason |
 | extract | files of the disc into the tool root (below) | |
-| sprites | 10 tiers per character (DSH1 with cut tiles, DSH1 strong, DSH1 + hot tiles, DSM1, DSM1 + hot tiles) from the stock `SP_PLxx.DSP`; the cut tier = `tools/tagload/cuttier.py` with the recorded tile list (`data/mshvsf/dsh_cut.json`) | `mshb/sprites.py`, `dsm1.py`, `dsh1.py`: ports of `common/dsp/dsm.py` / `dsh.py` onto batched kernels (`mshb/kernels.py`; JavaScript twins `patcher/src/kernels_msh.js`); the per-file (tables, classes) the development encoder found by search are in `data/mshvsf/dsh_params.json`, the play volumes of the hot tiers in `data/mshvsf/hot/` |
+| sprites | 10 tiers per character (DSH1 with cut tiles, DSH1 strong, DSH1 + hot tiles, DSM1, DSM1 + hot tiles) from the stock `SP_PLxx.DSP`; the cut tier = `tools/tagload/cuttier.py` with the recorded tile list (`data/mshvsf/dsh_cut.json`) | `mshb/sprites.py`, `dsm1.py`, `dsh1.py`: ports of `common/dsp/dsm.py` / `dsh.py` onto batched kernels (`mshb/kernels.py`; JavaScript twins `patcher/src/kernels_msh.js`); the per-file (tables, classes) the development encoder found by search are in `data/mshvsf/dsh_params.json`, the play volumes of the hot tiers in `data/mshvsf/hot/` 
+| sprites, 2 MB (1.2, `--dsm2 --dshfast` = `m12_dsm2`) | the 6 DSH1 tiers, then DSM2 (DSM2-q) in the place of DSM1 (`dsm2`, `dsm2_hot16/32/64`), and the DSH1 files re-laid out in the H8 model layout (`dsh2*`, for `dsh7dec.S`); the 8 MB image keeps DSH1 + DSM1 | `mshb/dsm2.py` (port of `common/dsp/dsm2tier.py` / `tools/codec13/k97_dsm.py`: parse / emit on the XVM1 / DSM1 kernels, table fitting in the kernels `d2_*`, C in `builder/xvb/ckernels/msk.c`, no JavaScript twin; the merge's log2 is plain double arithmetic, so native C, WebAssembly and Python give the same bits), `mshb/dsh2.py` (copy of `speed/dshfast/dsh2.py conv`); the (K, penalty) of every character the development search picked are in `data/mshvsf/dsm2_params.json`; `tests/test_builder_dsm2.py` checks all 89 DSM2 + 134 H8 files and SP_END1 against the game side's SHA-1s |
 | sound | every level of every bank, the 23 characters + COMMON.SE (`games/mshvsf/tools/snd/sndbank.py`: resampled + ADPCM re-encoded from the disc) | parallel processes |
 | arcade | `games/mshvsf/tools/ap/build8.py` from the user's arcade set (only with `--arcade`) | |
 | disc | `games/mshvsf/tools/tagload/mktag.py` (2 MB) or `games/mshvsf/tools/ap8/mkap8.py --content` (8 MB), run unmodified | |
@@ -182,7 +202,7 @@ Re-baking (development machine, MIPS compiler; holds `games/mshvsf/work/mktag.lo
     python work/release14/record_msh.py             # 1.1: bake data/mshvsf/blobs, record == replay (no compiler) == the finals (known.json "reference"), known.json
 
 The 1.1 configurations reproduce games/mshvsf/build/m11_gf1.bin (sha1 `0c782cd7…`) and, with mshvsf or mshvsfu,
-mshvsf_ap8_i23e.bin (`586bf8b5…`, 8 MB with the GitHub #23 fix `--work2`); `--ram8` `e944cd90…` (11 configurations, re-baked 2026-11-27).  Every 8 MB
+mshvsf_ap8_i23e.bin (`586bf8b5…`, 8 MB with the GitHub #23 fix `--work2`); `--ram8` `e944cd90…` (work/regress/msh8/rec_msh23.log: 11 configurations, re-baked 2026-11-27).  Every 8 MB
 image is a dual image (builder/mshb/dual.py): the 2 MB build with the same options + the 8 MB build appended, switched over
 only by a boot-time 8 MB test, so on a 2 MB console it runs exactly the 2 MB disc.
 The 1.0 release configurations reproduced `games/mshvsf/build/mshvsf_rc1.bin` (`mktag.py --meter`: `fed1e957…`) and
@@ -199,7 +219,7 @@ The same command takes the MvC disc (USA, SLUS-01059); `build.py` recognises it 
     python builder/build.py --disc "Marvel vs. Capcom - Clash of Super Heroes (USA).bin" --out OUTDIR             # 2 MB
     python builder/build.py --disc original.bin --arcade mvsc.zip --out OUTDIR                                   # 8 MB + arcade voices
 
-Output `Marvel vs. Capcom (USA) [Tag Hack 1.0].bin` + `.cue` (`… [Tag Hack 1.0 8MB]` with an arcade set), `build.log`,
+Output `Marvel vs. Capcom (USA) [Tag Hack 1.1].bin` + `.cue` (`… [Tag Hack 1.1 8MB]` with an arcade set), `build.log`,
 `.chd` with `--chd`.  No other options: the images are the finals (data/mvc/configs.json: the tools' argument list and
 environment of each final, recorded by the bake).  Requirements: Python 3.11, numpy, numba (much slower without),
 scipy (8 MB arcade voices).  No compiler.

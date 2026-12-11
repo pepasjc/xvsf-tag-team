@@ -48,6 +48,7 @@ INTRO_FX = {}                    # {char: {animation groups}}: effect animations
                                  # frame's slot and must fit its rectangle
 INTRO_FX_SET = {8: {(19, 13), (19, 14), (19, 67)}}   # Blackheart's pool: the three bubbling halves (4 frames each)
 SLICE_GROUPS = {0}               # animation groups whose slice records are restored (0 = movement: walk; cache arena budget)
+NORIJP = False                   # (1.2, --norijp) SP_PL11 starts with norijp.Ext (the English balloon / hyper text frames)
 KEEP_STOCK = {}                  # {char: [(group, index)]} animations kept stock for speed (filled after measuring)
 GFXROMS = ["13m", "14m", "15m", "16m", "17m", "18m", "19m", "20m"]
 
@@ -271,7 +272,13 @@ def build(ctx, ps1, ch, chtab):
     A0 = ps1.get("PL%02X_10.A0" % ch)
     T = ctx.be32(chtab + 4 * ch); first = ctx.D[T + 1:T + 2] + ctx.D[T:T + 1]
     pb = Blob(A0, first)
-    n = dsp.DSP(ps1.get("SP_PL%02X.DSP" % ch)); n.decode_all()
+    sp = ps1.get("SP_PL%02X.DSP" % ch)
+    if ch == 0x11 and NORIJP:                    # (1.2 --norijp) Norimaro's English balloon / hyper text first (tools/gameplay/norijp.py):
+        import norijp                            # their groups sit at the same sec1 offsets as in the 2 MB files
+        ext = norijp.english(None, sp, ctx=ctx)
+        if ext is None: raise Fail("--norijp: the English balloon frames could not be built from this set")
+        sp = ext.apply(sp)
+    n = dsp.DSP(sp); n.decode_all()
     gr = {off: (hdr, g) for off, hdr, g in n.groups()}
     ag = ctx.arc_groups(T); pg = pb.groups()
     keep = set(KEEP_STOCK.get(ch, ()))
@@ -477,7 +484,11 @@ def main(argv):
     ap.add_argument("--chars", default="")
     ap.add_argument("--sheet", action="store_true")
     ap.add_argument("--introfx", action="store_true")     # INTRO_FX: Blackheart's intro effect animations (group 19)
+    ap.add_argument("--norijp", action="store_true")
     a = ap.parse_args(argv[1:])
+    global NORIJP
+    NORIJP = a.norijp
+    if NORIJP: sys.path.insert(0, os.path.join(GAME, "tools", "gameplay"))
     if a.introfx: INTRO_FX.update(INTRO_FX_SET)
     prg, roms, desc = read_arcade(a.arcade)
     gcache = os.path.join(GAME, "work", "ap", "gfx_%s.npy" % desc["13m"][:12])

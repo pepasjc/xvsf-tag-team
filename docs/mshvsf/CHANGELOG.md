@@ -1,5 +1,52 @@
 # Marvel Super Heroes vs. Street Fighter Tag Team Hack: changelog
 
+## 1.2 (2026)
+
+TEAM VERSUS with up to four players, EX super cancels back, HERO BATTLE as tag battles, Norimaro's hyper and three
+Japanese endings restored, faster loading, and fixes for the bugs reported on 1.1.
+
+- Main menu: **TEAM VERSUS** replaces VERSUS CPU (same row, right below VERSUS). Entered and played with one pad, it is
+  the old VERSUS CPU: the player who confirms it picks both teams, the CPU plays the other side at the OPTION
+  difficulty.
+  - **L2** on the character select opens **TEAM SETUP**: four seats (1ST and 2ND of each team), each taken by a
+    controller or left to the CPU. Every pad has its own cursor and takes or leaves a seat with CROSS; L2 closes the
+    panel. A multitap in port 1 is found by itself (up to four players); without one, two pads work.
+  - In the fight the controller follows the character on point (tag, KO hand-over, variable counter). The waiting
+    player tags in with R1 + R2; a 1P-4P marker shows who controls the character on screen.
+  - When the last human leaves their seat, all four seats are CPU: pick the four characters and watch an AI-vs-AI
+    match. START on any pad pauses.
+  - START on the SHORT CUT notice after a TEAM VERSUS match starts a rematch with the same teams (#26).
+  - On Apocalypse's stage the music switches to the incoming character's theme after a KO, as on every other stage.
+  - Achievements do not count in TEAM VERSUS. ARCADE and VERSUS are unchanged.
+- **EX super cancels** (#26): with ARCADE BALANCE OFF (the default) tag battles chain a super into a different super
+  as the PlayStation game's own VERSUS did (two levels, the green background). ARCADE BALANCE ON follows the arcade, as
+  before.
+- **HERO BATTLE** fights are tag battles: one round, tag with HP + HK, team supers, KO hand-over, the CPU tags. The
+  mode's own flow (team selection, elimination, the bosses) is unchanged. Its third line, **NORIMARO**, is on the US
+  disc but could never be selected; now it can.
+- **Achievements**: seven new ones for HERO BATTLE (53 in all). Unlocks already on your memory card are kept.
+- **Norimaro**: his Ultra Variety Private Memories hyper (QCF + KK) as in the Japanese game (21 hits, the bath tub,
+  the "I WARNED YOU!" balloon) and his taunt's "AUTOGRAPH PLEASE!" balloon, in English.
+- **Endings**: Mech-Zangief, Shadow and Dark Sakura play their Japanese ending scenes, with English text of our own.
+- **RANDOM stage**: on the VERSUS stage select, one step past the last stage (a "?" picture). It picks a new stage for
+  every fight and stays selected. **Random character**: hold START on the character select; the cursor cycles through
+  the characters while you hold it, release to stop, then confirm as usual.
+- **INFINITE SUPER METER** works like the game's own option: the meter drains as you use it, then refills to full.
+- **ARCADE BALANCE ON**: Cyber-Akuma no longer takes the PlayStation's extra 1.5x damage (the arcade has none).
+- TRAINING: the HUD shows the dummy's partner too (#26).
+- **Faster loading** (2 MB): a VERSUS fight loads in about 14.4 s instead of 17.0 s, a rematch in 13.5 s instead of
+  16.1 s: stages and the face graphics are read compressed, each character in one read. (SwanStation, real CD timing.)
+- PS2 (OPL / POPStarter): fixed the freeze at the fight intro. Achievements switch themselves off there, as on the
+  PS2 / PS3 BIOS, and EX OPTIONS hides INFINITE SUPER METER and ACHIEVEMENT POPUP.
+- Boot card: the new pepasoft logo; START or X skips it.
+- One or two players in ARCADE and VERSUS, as in the original game; up to four in TEAM VERSUS with a multitap.
+- Version line TAG HACK 1.2.
+- **8 MB** (with an arcade set, or `--ram8`): every 1.2 feature above (TEAM VERSUS, RANDOM, the HERO BATTLE tag rules
+  and achievements, EX super cancels, the restored Norimaro hyper and taunt, the three endings), plus
+  - **hyper-finish name calls**: after a KO by a hyper combo the announcer calls the hyper's name again (silent since
+    1.0; streamed from the extra memory; the 2 MB image has no sound memory left for them);
+  - faster loading: a first fight in about 19.6 s instead of 24.5 s, a rematch in 5.8 s instead of 8.3 s.
+
 ## 1.1 (2026)
 
 A VERSUS CPU mode, an EX OPTIONS menu, Norimaro, the arcade's balance as an option, and fixes for the bugs reported

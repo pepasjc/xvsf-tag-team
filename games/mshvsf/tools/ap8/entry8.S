@@ -3,3 +3,5 @@
         .section .entry8, "ax"
         j       ap8_main
         nop
+        j       rdz8                    /* ARENA + 8: a compressed file (tools/tagload/glue.S RD, rdz.c) */
+        nop

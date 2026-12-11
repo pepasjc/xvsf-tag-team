@@ -7,11 +7,14 @@
               dispatcher's epilogue 0x80099e98
      mt_vsmode 0 none, 1 VERSUS CPU from P1's pad, 2 from P2's (menu +0x6d = the pad that pressed START)
    (vm_tab9 / vm_tab8: kept by name in CFG_M keep.)  States stay the stock ones (state = cursor + 1 in the layout without our row): the row gives the VERSUS state 2. */
+#ifndef VM_ROW3
+#define VM_ROW3 "VERSUS CPU"          /* (TEAM VERSUS: mtteam.h) */
+#endif
 #define VM_MENU ((volatile uint8_t*)0x80025040u)        /* +0 state, +0x0c cursor, +0x6d confirming pad */
 __attribute__((used)) static const char vm_tab9[9][13] __attribute__((section(".rodata.vmtab9"))) = {
-	"BATTLE", "VERSUS", "VERSUS CPU", "TRAINING", "HERO BATTLE", "ACHIEVEMENTS", "OPTION", "GALLERY", "EX OPTIONS" };
+	"BATTLE", "VERSUS", VM_ROW3, "TRAINING", "HERO BATTLE", "ACHIEVEMENTS", "OPTION", "GALLERY", "EX OPTIONS" };
 __attribute__((used)) static const char vm_tab8[8][13] __attribute__((section(".rodata.vmtab8"))) = {
-	"BATTLE", "VERSUS", "VERSUS CPU", "TRAINING", "HERO BATTLE", "OPTION", "GALLERY", "EX OPTIONS" };
+	"BATTLE", "VERSUS", VM_ROW3, "TRAINING", "HERO BATTLE", "OPTION", "GALLERY", "EX OPTIONS" };
 void mt_mshsel(uint32_t c) {
 	c &= 0xff;
 	mt_vsmode = c == 2 ? (uint8_t)((VM_MENU[0x6d] & 1) + 1) : 0;

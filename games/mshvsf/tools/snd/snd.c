@@ -9,8 +9,10 @@
  * Here: the four character banks packed from 0x315d0 (64-byte steps: libspu's SpuWrite DMA writes whole 64-byte
  * blocks, so a shorter piece overwrites the start of the next one), the two main stashes right below 0x70800 (P1 on top), one
  * level for the whole battle (the best whose banks fit, sndbank.CAPS: lossless, then a sample-rate cap one semitone
- * lower per level).  A main uploads its whole bank, a partner the prefix without the win-quote voices (ids >= 0x600;
- * the stock helper banks never had them).  Bank tables 0x8007cd48 (SPU address) / 0x8007cd60 (size) are set per bank.
+ * lower per level).  Every bank is uploaded without its hyper-finish name calls (ids >= 0x600, sndbank.FINISH: the
+ * finish task 0x80063098 plays one 60 frames after a hyper KO; the stock helper banks never had them): no room in the
+ * SPU budget, and the XA music streams through the finish, so they cannot be read just in time either (docs/SOUND.md
+ * "Hyper-finish name calls"; the 8 MB build streams them).  Bank tables 0x8007cd48 (SPU address) / 0x8007cd60 (size) are set per bank.
  *
  * Entries: the stock entry table 0x8007d330 has 190 slots of 20 bytes (COMMON 75, banks 1-4 114 = 45/12/45/12,
  * bank 5 1) with base(b) = sum of 0x8007cd8c[0..b).  Four banks need up to ~151.  The 114 slots of banks 1-4 are
@@ -26,6 +28,7 @@ typedef unsigned short u16;
 typedef short s16;
 typedef unsigned char u8;
 
+#include "../../../../common/jingle/jgwait.h"
 #define NCH        0x17
 #ifndef SND_NL
 #define SND_NL     36                        /* sndbank.NL */
@@ -127,9 +130,9 @@ static void spuw(u32 a, void *src, u32 n)
         snd_dbg[6]++;
     }
 }
-#define SPUWV(a, s, n) spuw((a), (s), (n))
+#define SPUWV(a, s, n) (JG_WAIT((a), (n)), spuw((a), (s), (n)))
 #else
-#define SPUWV(a, s, n) SPUW((a), (s), (n))
+#define SPUWV(a, s, n) (JG_WAIT((a), (n)), SPUW((a), (s), (n)))     /* --vscut: not over the VS jingle (jgwait.h) */
 #endif
 
 /* entries of `bank` (an .SE image in RAM) into the table / OVF, then the samples to SPU (as 0x8007ae24 does) */
@@ -164,7 +167,7 @@ static void upload(int b, const u8 *bank, int n, int nall, u32 spu, u32 sz)
     snd_dbg[1] += ovf;
 }
 
-/* COMMON (bank 0) at level L: our file (no win quotes, reordered, effects capped at the level) replaces the stock bank
+/* COMMON (bank 0) at level L: our file (no hyper-finish calls, reordered, effects capped at the level) replaces the stock bank
  * loaded by the main menu.  Skipped when the table already holds it (entry 0's spare byte +0x13 = 0x80 | L); the main
  * menu's reload puts the stock bank (byte 0) back, the select screen does not touch bank 0. */
 static void common(int L, u8 *scratch)
@@ -188,7 +191,7 @@ void snd_plan(signed char *list)
     u32 top, a, scratch;
     if (snd_dir.magic != 0x31444e53) return;
     for (s = 0; s < 4; s++) {
-        full[s] = 0;              /* v10snd: every bank without the win quotes (never requested; see sndbank.QUOTE) */
+        full[s] = 0;              /* v10snd: every bank without the hyper-finish name calls (sndbank.FINISH) */
     }
     top = SPU_TOP;
     for (s = 0; s < 4; s += snd_pst ? 1 : 2)      /* mains; partners too when the loader stashes theirs (snd_pst) */
@@ -232,6 +235,15 @@ u32 snd_stash(int s, u32 dflt) { return lvl < 0 ? dflt : stash[s]; }
 
 /* upload the bank of slot s (char c).  sec3 = the character's section 3 in RAM (our reordered level-0 bank, used as
  * it is at level 0); scratch = where a level file is read (2 MB: sec3 itself, it is at least as big) */
+/* (1.2 load time) bytes snd_load reads for character c (its level file; 0: section 3 as is / not planned) */
+u32 snd_lvbytes(int c)
+{
+    const struct slev *v;
+    if (lvl < 0) return 0;
+    v = &snd_dir.c[fchar(c)].lv[lvl];
+    return v->msf ? (u32)(v->nall + 1) * 20 + ((u32)v->dall << 4) : 0;
+}
+
 int snd_load(int s, int c, u8 *sec3, u8 *scratch)
 {
     const struct slev *v;

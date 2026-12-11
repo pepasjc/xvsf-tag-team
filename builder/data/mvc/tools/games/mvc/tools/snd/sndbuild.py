@@ -39,6 +39,7 @@ def objects(GCC, CF, out):
                           + (["-DSPUSTORE", "-DSNDX"] if "--spustore" in sys.argv else [])
                           + (["-DSNDVFY"] if "--sndverify" in sys.argv else [])
                           + (["-DASSIST"] if "--assist" in sys.argv else [])
+                          + (["-DMERGELD"] if "--mergeld" in sys.argv else [])
                           + (["-DSPSVERIFY"] if "--spsrdv" in sys.argv else [])
                           + (["-DSPSDRAIN"] if "--spsdrain" in sys.argv else [])
                           + (["-DSPSSENT"] if "--spssent" in sys.argv else []) + (["-DSPSRDDLY", "-DSPSN=\"%s\"" % os.environ.get("SPS_SPIN", "256")] if "--spsrddly" in sys.argv else [])

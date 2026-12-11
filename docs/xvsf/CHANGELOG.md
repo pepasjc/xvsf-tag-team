@@ -1,5 +1,54 @@
 # X-Men vs. Street Fighter Tag Team Hack: changelog
 
+## 1.5 (2026)
+
+TEAM VERSUS with up to four players, faster loading, fewer slowdowns, the Sega Saturn's extra colours, and fixes for
+the bugs reported on 1.4.
+
+- Main menu: **TEAM VERSUS** replaces VERSUS CPU (same row, right below VERSUS MODE). Entered and played with one pad,
+  it is the old VERSUS CPU: the player who confirms it picks both teams, the CPU plays the other side at the OPTION MODE
+  difficulty.
+  - **L2** on the character select opens **TEAM SETUP**: four seats (1ST and 2ND of each team), each taken by a
+    controller or left to the CPU. Every pad has its own cursor and takes or leaves a seat with CROSS; L2 closes the
+    panel. A multitap in port 1 is found by itself (up to four players); without one, two pads work.
+  - In the fight the controller follows the character on point (tag, KO hand-over, variable counter). The waiting
+    player tags in with R1 + R2; a 1P-4P marker shows who controls the character on screen.
+  - When the last human leaves their seat, all four seats are CPU: pick the four characters and watch an AI-vs-AI
+    match. START on any pad pauses.
+  - Achievements do not count in TEAM VERSUS. ARCADE and VERSUS MODE are unchanged.
+- **RANDOM stage**: on the VERSUS stage select, one step past the last stage (a "?" picture). It picks a new stage for
+  every fight and stays selected. **Random character**: hold START on the character select; the cursor cycles through
+  the characters while you hold it, release to stop, then confirm as usual. Secret characters are in the pool,
+  bosses are not.
+- **Sega Saturn extra colours**: the Saturn version's two extra colours for every character. On the character select
+  hold SELECT and confirm with HP (R1) for the first, HK (R2) for the second. In TEAM VERSUS use SELECT + R2 for the
+  second (L2 opens TEAM SETUP there). Apocalypse and Chun-Li's alternate costume have none. When the other side already
+  plays the same character in that colour you get the next one, as on the Saturn.
+- **Faster loading.** 2 MB: a VERSUS fight loads in about 12.9 s instead of 17.9 s (1.4); the game reads compressed
+  copies of the stage, VS screen, effects and character code, and reads the battle's first files while the VS
+  animation plays (the animation is unchanged; the jingle plays from sound memory). 8 MB: the files every fight needs
+  stay in memory; a rematch takes about 8.0 s, then 5.4 s, instead of about 12.6 s. (SwanStation, real CD timing.)
+- **Fewer slowdowns**: sprite decoding that used to block a frame now runs in the idle time before the screen refresh
+  (first stage of the new speed engine).
+- **INFINITE SUPER METER** works like the game's own option: the meter drains as you use it, then refills to full.
+  Not in TRAINING, as in the original.
+- **ARCADE BALANCE ON**: the team super only with QCF + HP + HK and the Variable Counter only with HP + HK, as on the
+  arcade. OFF keeps the PlayStation inputs.
+- Fixed: the stage name lost letters when the stage was confirmed on the VERSUS stage select (#11).
+- Fixed: M. Bison's team super graphics glitch as the second character (#24).
+- Fixed: a life bar glow that stayed on screen (#10).
+- Fixed: a white loading screen after a fast SHORT CUT (#7).
+- Fixed: the main menu ran slowly and the intro (Ryu / Cyclops) stopped animating after a battle, TRAINING, an ARCADE
+  run or the attract demo (#24, #8; also in 1.4).
+- Fixed: the title screen and the intro stalled every few seconds while the achievements looked for a memory card;
+  the card is only read on the main menu now.
+- PS2 (OPL / POPStarter): achievements switch themselves off, as on the PS2 / PS3 BIOS; EX OPTIONS hides INFINITE
+  SUPER METER there.
+- Boot card: the new pepasoft logo; START or X skips it.
+- One or two players in ARCADE and VERSUS MODE, as in the original game; up to four in TEAM VERSUS with a multitap.
+- Version line TAG HACK 1.5.
+- 8 MB: every 1.5 feature, plus a per-match file cache and the battle's files read during the VS animation.
+
 ## 1.4 (2026)
 
 A VERSUS CPU mode, an EX OPTIONS menu, cut arcade content restored, and fixes.

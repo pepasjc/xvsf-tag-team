@@ -1,6 +1,7 @@
 """8 MB voice streaming files (.SN8) for the MSHvSF tag hack 8 MB build (tools/ap8/s8, tools/ap8/snd8.c).
 
-One file per character bank (PLxx_10.A0 section 3, the v10 level-0 bank without the win quotes) and one for COMMON:
+One file per character bank (PLxx_10.A0 section 3, the v10 level-0 bank with its hyper-finish name calls) and one for
+COMMON:
 
     +0  'SN81', nent, bank_off, bank_len, samp, vox_off, vox_len, npf, pf_off      (u32 each)
     bank: the .SE image the game's upload takes (u16 n, 18 bytes 0, n x 20-byte entries, resident samples); `samp`
@@ -109,7 +110,8 @@ def build(c, arc=None, ahash=""):
     match = json.load(open(MATCH))["voices"] if arc else {}
     bk = S.build(c, 0)
     ents, data = S.parse(bk.data)
-    ents = ents[:bk.npart]                                 # v10: no win quotes
+    # every entry, the hyper-finish name calls (ids >= sndbank.FINISH) too: they stream like any other voice (the 2 MB
+    # banks leave them out, docs/SOUND.md "Hyper-finish name calls")
     offs = []
     for e in ents:
         if e["off"] not in offs: offs.append(e["off"])
@@ -149,17 +151,68 @@ def build(c, arc=None, ahash=""):
         vdata += blk + bytes(r64(len(blk)) - len(blk))
     vox = struct.pack("<I", nv) + recs
     vox += bytes(hdr_len - len(vox)) + bytes(vdata)
-    pf = sorted(range(nv), key=lambda i: len(items[i][0]))
-    pfb = struct.pack("<%dH" % nv, *pf)
+    # prefetch list: not the hyper-finish name calls (10-15 KB each, needed only 56 frames after a KO by a hyper; they
+    # stream on request): prefetching them cost ~5 frames of every battle load and pool room
+    fin = {newoff[o] & 0x7fff for o in newoff if newoff[o] & 0x8000 and all(e["id"] >= S.FINISH for e in ents if e["off"] == o)}
+    pf = sorted((i for i in range(nv) if i not in fin), key=lambda i: len(items[i][0]))
+    pfb = struct.pack("<%dH" % len(pf), *pf)
     bank_off = 64
     vox_off = r64(bank_off + len(bank))
     pf_off = vox_off + len(vox)
-    out = struct.pack("<4s8I", b"SN81", len(out_ents), bank_off, len(bank), samp, vox_off, len(vox), nv, pf_off)
+    out = struct.pack("<4s8I", b"SN81", len(out_ents), bank_off, len(bank), samp, vox_off, len(vox), len(pf), pf_off)
     out += bytes(bank_off - len(out)) + bank
     out += bytes(vox_off - len(out)) + vox + pfb
     out += bytes(-len(out) % 4)
     open(p, "wb").write(out)
     return out
+
+
+FAR_FLAG = 0x80000000            # item offset placeholder: far part offset (far_patch makes it relative to the store)
+
+
+def far_split(b, cap, first_ids=()):
+    """(1.2) COMMON.SN8 -> (SN8 without some voice items' data, far bytes): the items used by an entry with an id in
+    first_ids first (the hyper-finish name calls), then the biggest others while the far part stays <= cap.  The moved
+    items' offsets become FAR_FLAG | offset in the far part until far_patch.  The game reads the far part to
+    s8.h S8_FAR (above the engine state) with COMMON.SN8, so the file and the cache arena it bounds shrink by as much."""
+    m, nent, bo, bl, samp, vo, vl, npf, pfo = struct.unpack_from("<4s8I", b)
+    ents = [dict(zip(S.FIELDS, struct.unpack_from(S.FMT, b, bo + 0x14 + 20 * i))) for i in range(nent)]
+    n, = struct.unpack_from("<I", b, vo)
+    recs = [list(struct.unpack_from("<2I2H", b, vo + 4 + 12 * i)) for i in range(n)]
+    data = lambda r: b[vo + r[0]:vo + r[0] + r[1]]
+    pri = [e["off"] & 0x7fff for e in ents if e["off"] & 0x8000 and e["id"] in first_ids]
+    order = list(dict.fromkeys(pri + sorted(range(n), key=lambda i: -recs[i][1])))
+    far, used = set(), 0
+    for i in order:
+        if used + recs[i][1] <= cap:
+            far.add(i); used += recs[i][1]
+        elif i in pri:
+            raise SystemExit("far_split: the finish calls alone exceed %d bytes" % cap)
+    hdr_len = r64(4 + 12 * n)
+    near = bytearray(); fb = bytearray()
+    for i, r in enumerate(recs):
+        d = data(r)
+        if i in far: r[0] = FAR_FLAG | len(fb); fb += d
+        else: r[0] = hdr_len + len(near); near += d
+    vox = struct.pack("<I", n) + b"".join(struct.pack("<2I2H", *r) for r in recs)
+    vox += bytes(hdr_len - len(vox)) + bytes(near)
+    pf = b[pfo:pfo + 2 * npf]
+    out = bytearray(b[:vo]) + vox
+    pf_off = len(out); out += pf; out += bytes(-len(out) % 4)
+    struct.pack_into("<4s8I", out, 0, m, nent, bo, bl, samp, vo, len(vox), npf, pf_off)
+    return bytes(out), bytes(fb)
+
+
+def far_patch(b, at, far_at):
+    """COMMON.SN8 b (far_split) read to RAM `at`: far item offsets -> relative to its voice store"""
+    b = bytearray(b)
+    vo, = struct.unpack_from("<I", b, 20)
+    n, = struct.unpack_from("<I", b, vo)
+    for i in range(n):
+        o, = struct.unpack_from("<I", b, vo + 4 + 12 * i)
+        if o & FAR_FLAG:
+            struct.pack_into("<I", b, vo + 4 + 12 * i, (far_at + (o & ~FAR_FLAG) - (at + vo)) & 0xffffffff)
+    return bytes(b)
 
 
 def all_files(zips=None, full=False):

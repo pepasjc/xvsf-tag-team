@@ -12,8 +12,12 @@ ROOT = os.path.abspath(os.path.join(GAME, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "common", "dsp"))
 import dsp as D
 RATE = {b"DSH1": 79.0, b"DSM1": 28.0, None: 7.3}
+RATE[b"DSM2"] = RATE[b"DSM1"]            # (1.3 test, mktag --dsm2) DSM2 files in tiers 6-9: the planner's rate stays the 1.2 one
 COST_UNIT = 65536
 TIERDIRS = ["dsh_cut", "dsh", "dsh_hot4", "dsh_hot8", "dsh_hot16", "dsh_hot32", "dsm", "dsm_hot16", "dsm_hot32", "dsm_hot64"]    # = mktag.TIERDIRS
+if "--dshfast" in sys.argv:   # (research, branch c13dec) H8 files + dsh7dec.S: 60.49 vs 83.29 play-weighted cycles/byte, all 23
+    if "--dsm2" not in sys.argv: RATE[b"DSH1"] = 79.0 * 60.49 / 83.29    # (with --dsm2 the planner keeps the 1.2 rate: the decoder never changes a plan)  # characters (speed/dshfast/costall.py, same cost model), scaled to the 79 above
+    TIERDIRS = [d.replace("dsh", "dsh2") if d.startswith("dsh") else d for d in TIERDIRS]
 
 
 def vol(c):

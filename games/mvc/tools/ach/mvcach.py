@@ -21,7 +21,7 @@ DRAWSYNC, FRAMEBEGIN = 0x80011864, 0x8002097c
 HOOK_IDLE, HOOK_FRAME = 0x80022a18, 0x80022fe8      # present 0x80022a0c: jal DrawSync / main frame 0x80022f3c: jal frame begin
 COPY_AT, COPY_END = 0x80140000, 0x80148000          # zero in the EXE image (character area at run time)
 OVL_FILE, OVL_BASE = "OPDEMO.ARC", 0x8009dfe4
-STATES, OPTION_H, NOOP_H = 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~
+STATES, OPTION_H, NOOP_H = 0x800b5bf8, 0x800a2de0, 0x800a2df8
 C_SECS = ("set.o(.rodata.ra_text)", "set.o(.rodata.ra_dict)", "icon.o(.rodata*)")
 jal = lambda t: 0x0C000000 | (t >> 2 & 0x03FFFFFF)
 
@@ -87,13 +87,13 @@ def menu_patch(read_ovl, tab, state5, ver=None):
              (0x800a2afc, [0x26730010]),                                        # rows 16 pixels apart (7 lines; 18 cut the 7th at the bottom)
              (0x800a2b04, [0x2a220007]),                                        # 7 lines
              (0x800a2b0c, [0x2652000d]),                                        # stride 13
-             (0x~~~~~~~~, [0x~~~~~~~~, 0x~~~~~~~~] if menus.EXOPT else [0x~~~~~~~~, 0x~~~~~~~~]),   # cursor 0..5 (--exopt 0..6)
+             (0x800a2c68, [0x28420007, 0x24020006] if menus.EXOPT else [0x28420006, 0x24020005]),   # cursor 0..5 (--exopt 0..6)
              (0x800a2d00, [0x24020005]),                                        # EX OPTION: OPTION is item 5
              (STATES, st)]
     if menus.VSMENU:                                  # (rc4.15) 8 lines: BATTLE VERSUS [VERSUS CPU] TRAINING GALLERY
         assert menus.EXOPT                            # ACHIEVEMENTS OPTION EX OPTIONS; the state table is unchanged:
         words += [(0x800a2a74, [0x24130070]),          # confirm = cursor + 1 below VERSUS CPU, = cursor from it on
-                  (0x~~~~~~~~, [0x~~~~~~~~, 0x~~~~~~~~]),   # (VERSUS CPU -> state 2 = VERSUS; the vs CPU core reads
+                  (0x800a2c68, [0x28420008, 0x24020007]),   # (VERSUS CPU -> state 2 = VERSUS; the vs CPU core reads
                   (0x800a2d00, [0x24020006]),          # the cursor = 2).  first line y 0x70, 15 px rows; cursor 0..7;
                   (0x800a1878, [0x24020004]),          # EX OPTION on OPTION (6); GALLERY exit -> 4
                   (0x800a2d50, vsconf_words())]        # confirm: state = mt_vsconf(cursor) (tools/mtap/mtmenu.h)
@@ -101,7 +101,8 @@ def menu_patch(read_ovl, tab, state5, ver=None):
         words = [(a, w) for a, w in words if not (a == 0x800a2c68 and w[0] == 0x28420007)]
         words = [(a, w) for a, w in words if not (a == 0x800a2d00 and w[0] == 0x24020005)]
     stock ={0x800a2a78: 0x3c02800b, 0x800a2a80: 0x24525bb4, 0x800a2afc: 0x26730014, 0x800a2b04: 0x2a220006, 0x800a2b0c: 0x2652000b}
-    for a, w in stock.items():
+    for a, w in stock.items():                        # (--ps23: menus.py's static 7-line words in place of stock)
+        w = struct.unpack("<I", mp[a])[0] if a in mp else w
         assert u32(read_ovl, a) == w, "OPDEMO.ARC %08x not stock" % a
     return [(a - OVL_BASE, struct.pack("<%dI" % len(w), *w)) for a, w in words]
 

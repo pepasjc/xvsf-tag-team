@@ -14,6 +14,9 @@ SECTOR = cdrom.SECTOR
 EXE_BASE, EXE_HDR = 0x80010000, 0x800
 BLOBENT, ENTRY = 0x8001b4d4, 0x800106e0
 BOOT8, DUAL, WIPE_AT, ZEND = 0x8014d800, 0x8014da00, 0x801ff800, 0x8014e000
+SEL8_SRC = 0x80143000                    # (dual8.py, 1.1 --sel8: the late loader below; l15's installer + image here, none since l16)
+LL_SRC, LL_AT = 0x8014dd80, 0x807fe000   # mkap8.py SEL8_LL_SRC / SEL8_LL: the select engine's late loader (8 MB only)
+RD_AT = 0x80024800
 
 
 class _Dov(cdrom.Disc):
@@ -48,24 +51,29 @@ def compose(ov2, ov8, log=print):
     for s in set(ov2.dirty) | set(ov8.dirty):
         if s < n2 and s not in exe_secs and s not in blob_secs:
             assert ov2.read_sector(s) == ov8.read_sector(s), "sector %d differs outside EXE / blob" % s
+    lo = SEL8_SRC if any(E8[off(SEL8_SRC):off(BOOT8)]) else BOOT8   # boot area: [lo, ZEND) (the sel8 payload when the 8 MB build has one)
     words = [(EXE_BASE + i - EXE_HDR, struct.unpack_from("<I", E8, i)[0]) for i in range(EXE_HDR, sz, 4)
-             if E2[i:i + 4] != E8[i:i + 4] and not (BOOT8 <= EXE_BASE + i - EXE_HDR < ZEND)]
+             if E2[i:i + 4] != E8[i:i + 4] and not (lo <= EXE_BASE + i - EXE_HDR < ZEND)]
     chain = [(a, v) for a, v in words if v == _j(BOOT8)]; assert len(chain) == 1, chain
     chain_at = chain[0][0]; assert w(E2, chain_at) == _j(ENTRY), hex(w(E2, chain_at))
     blobw = [(a, v) for a, v in words if a != chain_at and a not in (BLOBENT, BLOBENT + 4)]
+    extra = sorted(a for a, v in blobw if a not in (0x8001412c,))
+    assert not extra, ("EXE differs beyond the blob words: the 2 MB and 8 MB builds not made from the same flags?", [hex(x) for x in extra])
     new_lba = n8
     blobw += [(BLOBENT, msf_word(new_lba)), (BLOBENT + 4, bsz)]
     log("dual8: blob %d B at lba %d -> appended at %d; 8 MB-only EXE words %s" % (
         bsz, blba, new_lba, ", ".join("%08x=%08x" % (a, v) for a, v in blobw)))
-    assert E2[off(BOOT8):off(ZEND)] == bytes(ZEND - BOOT8), "2 MB boot area not zero"
-    boot8 = bytearray(E8[off(BOOT8):off(DUAL)])
-    assert E8[off(DUAL):off(ZEND)] == bytes(ZEND - DUAL), "8 MB build uses the DUAL area"
+    assert E2[off(lo):off(ZEND)] == bytes(ZEND - lo), "2 MB boot area not zero"
+    boot8 = bytearray(E8[off(lo):off(DUAL)])             # BOOT8 (+ the sel8 payload below it)
+    ll = bytes(E8[off(LL_SRC):off(ZEND)]).rstrip(b"\0")
+    ll += bytes(-len(ll) % 4)
+    assert E8[off(DUAL):off(LL_SRC)] == bytes(LL_SRC - DUAL), "8 MB build uses the DUAL area"
     ex = [i for i in range(0, len(boot8) - 8, 4)
           if struct.unpack_from("<3I", boot8, i) == (0x3C080000 | ENTRY >> 16, 0x35080000 | ENTRY & 0xFFFF, 0x01000008)]
     assert len(ex) == 1, ex
     struct.pack_into("<2I", boot8, ex[0], 0x3C080000 | WIPE_AT >> 16, 0x35080000 | WIPE_AT & 0xFFFF)
     wa = Asm(WIPE_AT)
-    wa.lui("$t0", BOOT8 >> 16); wa.ori("$t0", "$t0", BOOT8 & 0xFFFF)
+    wa.lui("$t0", lo >> 16); wa.ori("$t0", "$t0", lo & 0xFFFF)
     wa.lui("$t1", ZEND >> 16); wa.ori("$t1", "$t1", ZEND & 0xFFFF)
     wa.label("wl"); wa.sw("$zero", 0, "$t0"); wa.addiu("$t0", "$t0", 4); wa.bne("$t0", "$t1", "wl"); wa.nop()
     wa.word(_j(ENTRY)); wa.nop()
@@ -84,6 +92,11 @@ def compose(ov2, ov8, log=print):
     a.bne("$t5", "$t1", "no2"); a.nop()
     for adr, v in blobw:
         li("$t7", adr); li("$t8", v); a.sw("$t8", 0, "$t7")
+    if ll:                                               # 8 MB, --sel8: the late loader up, RD -> it
+        li("$t7", LL_SRC); li("$t8", LL_AT); li("$t9", LL_SRC + len(ll))
+        a.label("llc"); a.lw("$t3", 0, "$t7"); a.addiu("$t7", "$t7", 4); a.sw("$t3", 0, "$t8"); a.bne("$t7", "$t9", "llc")
+        a.addiu("$t8", "$t8", 4)
+        li("$t7", RD_AT); li("$t8", _j(LL_AT)); a.sw("$t8", 0, "$t7"); a.sw("$zero", 4, "$t7")
     a.label("no2")
     a.sw("$t1", 0xac, "$t0")
     li("$t0", DUAL + 0x300); li("$t1", WIPE_AT); a.addiu("$t2", "$zero", len(wipe) // 4)
@@ -91,11 +104,12 @@ def compose(ov2, ov8, log=print):
     a.bne("$t2", "$zero", "cp"); a.addiu("$t1", "$t1", 4)
     a.word(_j(BOOT8)); a.nop()
     dual = a.assemble()
-    assert len(dual) <= 0x300 and DUAL + 0x300 + len(wipe) <= ZEND
+    assert len(dual) <= 0x300 and DUAL + 0x300 + len(wipe) <= LL_SRC
     E = E2
-    E[off(BOOT8):off(BOOT8) + len(boot8)] = boot8
+    E[off(lo):off(lo) + len(boot8)] = boot8
     E[off(DUAL):off(DUAL) + len(dual)] = dual
     E[off(DUAL + 0x300):off(DUAL + 0x300) + len(wipe)] = wipe
+    E[off(LL_SRC):off(LL_SRC) + len(ll)] = ll
     struct.pack_into("<I", E, off(chain_at), _j(DUAL))
     # ---- output overlay ----
     out = cdrom.Overlay(ov2.src_path)

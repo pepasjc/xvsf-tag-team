@@ -560,6 +560,13 @@ def set_backend(b):
 
 
 def auto_backend():
+    """command line: the C kernels (builder/xvb/ckernels: also the sound cores and the LZ4 packer) when a C compiler
+    is there (XVK_BACKEND=numba / python: not), else numba, else Python"""
+    try:
+        from . import ckernels
+        if ckernels.install_cli(): return
+    except Exception as ex:                                       # no compiler / no ctypes: as before
+        print("C kernels not used: %s" % ex)
     try:
         import numba  # noqa: F401
     except Exception:

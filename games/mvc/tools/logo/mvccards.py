@@ -1,12 +1,12 @@
 """Boot cards of the MvC tag hack (mktag.py --logo): the "PEPA SOFT HOUSE" card and the fan-patch notice, the same
-stubs, title card and text style as XvSF (tools/logopatch.py + tools/logo/logo.S + card.bin, tools/card2patch.py +
+stubs, title card and text style as XvSF (tools/logopatch.py card1(): the pepasoft logo card, tools/card2patch.py +
 tools/logo/card2.S) and MSHvSF (games/mshvsf/tools/logo/mshcards.py); only addresses, art and the title differ.
 
 Both stubs run before any game code (bare metal: no BIOS call, no stack, only t0-t9), then zero themselves and their
 data again and jump on.  They live in a part of the executable image that is all zeros in the file (0x800f229e-
 0x8014e500: run-time character / heap area), below the --ach core's boot images (0x80140000-):
 
-    LOGO_AT 0x80100000  card 1 stub + 1-bit 320x240 bitmap (~10 KB), 2.6 s
+    LOGO_AT 0x80100000  card 1 stub + the pepasoft logo, 192 x 32 15-bit (~13 KB), 2.6 s, START / X skip after 0.5 s.
     IMG_AT  0x80110000  card 2 picture, 15-bit 320x240 (153,600 B)
     STUB_AT 0x80135800  card 2 stub; card 1's `la $t7, ENTRY` is pointed here.  4.5 s, START / X skip after 1 s.
     PS-EXE header pc0 (file offset 0x10) -> LOGO_AT; card 2 jumps to the PREVIOUS pc0 (the --ach boot stub
@@ -93,12 +93,9 @@ def _link(src, name, at, defs, section):
 
 
 def card1():
-    """card 1 = XvSF's stub and title card (tools/logo/card.bin), linked for MvC; its jump goes to card 2"""
-    os.makedirs(OBJ, exist_ok=True)
-    bits = logopatch.card_bits(logopatch.SUB)
-    open(os.path.join(OBJ, "card.bin"), "wb").write(bits)
-    blob = _link(os.path.join(ROOT, "tools", "logo", "logo.S"), "logo", LOGO_AT,
-                 dict(ENTRY=f"0x{ENTRY:08x}", DATA_LEN=len(bits), HBLANKS=logopatch.HBLANKS, ROUNDS=logopatch.ROUNDS), ".logo")
+    """card 1 = XvSF's card (tools/logopatch.py card1(): the pepasoft logo card, START / X skips it),
+    placed for MvC; its jump goes to card 2"""
+    blob = logopatch.card1(LOGO_AT, ENTRY)
     assert LOGO_AT + len(blob) <= IMG_AT
     k = blob.find(card2patch._la_t7(ENTRY))
     assert k >= 0 and k % 4 == 0 and blob.find(card2patch._la_t7(ENTRY), k + 4) < 0, "card 1: jump to the entry not found"
@@ -256,7 +253,7 @@ def preview(layout=1):
     rgb = np.dstack([(img & 31) << 3, (img >> 5 & 31) << 3, (img >> 10 & 31) << 3]).astype(np.uint8)
     Image.fromarray(rgb, "RGB").save(os.path.join(out, "card2_mvc.png"))
     Image.fromarray(rgb, "RGB").resize((W * 2, H * 2), Image.NEAREST).save(os.path.join(out, "card2_mvc_2x.png"))
-    Image.frombytes("1", (W, H), bytes(b ^ 0xFF for b in logopatch.card_bits(logopatch.SUB))).save(os.path.join(out, "card1_mvc.png"))
+    logopatch.preview_image().save(os.path.join(out, "card1_mvc.png"))
     print(os.path.join(out, "card2_mvc_2x.png"))
 
 

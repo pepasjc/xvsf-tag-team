@@ -5,6 +5,7 @@
  *        [--chrome PATH] [--headed] [--skip-errors] [--only-shots] [--tag NAME] [--set "CSS=0|1,..."] [--also-reject FILE,...]
  *        [--lang en|pt]   (page language for the run; the result is also shot in the other language)
  *        [--page-file PATH]  (test this page file, served from its own folder; the release gate uses it)
+ *        [--keep DIR]  (move the downloaded .bin / .zip into DIR instead of deleting them with the browser profile)
  *
  *   default: serves patcher/ on http://127.0.0.1:<port>/ (as a static host would); --file-url opens
  *   patcher/index.html straight from disk instead.
@@ -181,6 +182,11 @@ function memory(marker) {
     const m = memory(marker); peak = { total: Math.max(peak.total, m.total), largest: Math.max(peak.largest, m.largest) };
     console.log("PEAK MEMORY (working set, sampled every 3 s): all browser processes %s MB, largest single process %s MB", peak.total.toFixed(0), peak.largest.toFixed(0));
     if (errors.length) console.log("console errors:", errors.slice(0, 5));
+    if (arg("keep")) {                                   // the release process copies these (PSIO, MiSTer): never build twice
+      const keep = String(arg("keep")); fs.mkdirSync(keep, { recursive: true });
+      for (const f of [out, zip]) { const d = path.join(keep, path.basename(f)); try { fs.renameSync(f, d); } catch (e) { fs.copyFileSync(f, d); } }
+      console.log("kept in %s: %s.bin, %s.zip", keep, name, name);
+    }
   } finally {
     clearInterval(sampler);
     chrome.kill(); if (srv) srv.close();

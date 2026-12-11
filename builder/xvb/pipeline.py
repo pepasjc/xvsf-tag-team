@@ -242,15 +242,33 @@ PREBAKED = [                        # (module, function): everything in tools/ t
     ("expatch", "build"),           # 1.4: EX OPTIONS module (tools/exopt/xvex.c; --ex)
     ("mtpatch", "code"),            # 1.4: VERSUS CPU row (common/mtap core + tools/mtap/mtmenu.h; --vsmenu)
     ("frame", "symbols"), ("decode", "symbols"),     # 1.4: symbol tables of the 1.1 speed modules (their linked output is not shipped)
+    ("s15", "patches"),             # 1.5: speed engine stage 1 (tools/speed15, --dq)
+    ("xvjg", "extend_select"),      # 1.5: VS jingle from SPU RAM (tools/jingle/xvjg.c; 2 MB --vspre, 8 MB --vsbg)
 ]
+# module state a prebaked function sets besides its result (recorded in the manifest entry as "state", restored on replay):
+# 1.5 sndpatch.code fills sndpatch.DSYM, the symbols of the sound directory's code (mktagdisc --rdz reads rz_dir from it).
+# Addresses of our own code only.
+def _dsym_get(m): return {k: int(v) for k, v in sorted(m.DSYM.items())}
+def _dsym_set(m, st): m.DSYM.clear(); m.DSYM.update(st.get("DSYM", {}) if "DSYM" in st else st)
+# 1.5 xvjg.extend_select sets xvjg.BASE_LEN (the copy's length before its code; tools/mkap8disc.py reads it).
+def _xvjg_set(m, st): m.BASE_LEN = st.get("BASE_LEN")
+SIDE_STATE = {"sndpatch.code": (lambda m: dict(DSYM=_dsym_get(m)), _dsym_set),
+              "xvjg.extend_select": (lambda m: dict(BASE_LEN=m.BASE_LEN), _xvjg_set)}
+
 KEY_ARGS = {                        # call-key arguments that would carry a machine path: made relative to the tools directory
     "mtpatch.code": lambda T, args, kw: (({"cfg_sha1": hashlib.sha1(json.dumps(_enc(dict(args[0], dir=os.path.relpath(args[0]["dir"], T.tools).replace(os.sep, "/"))),
                                                                                 sort_keys=True).encode()).hexdigest()},) + tuple(args[1:]), kw),   # (the cfg holds stock words: only its SHA-1 goes into the manifest)
+    "s15.patches": lambda T, args, kw: (tuple(args[1:]), kw),
+    "xvjg.extend_select": lambda T, args, kw: (({"cp_sha1": hashlib.sha1(bytes(args[0])).hexdigest(), "cp_len": len(args[0])},) + tuple(args[1:]), kw),
+                                    # (cp = SELECT.BIN's copy, words of the game: only its SHA-1 goes into the manifest)       # (1.5: exe_read is a closure over the image being built: keyed by the options + context)
 }
-X14_FLAGS = ("--ex", "--vsmenu", "--achfix", "--noahead", "--st7ko", "--infmeter", "--apodlg", "--perfect", "--nofskip", "--nosmeter", "--excard", "--trsync", "--voldef", "--pitchfix", "--rdfix")      # 1.4 flags the prebaked functions read from argv (module state they set)
+X14_FLAGS = ("--ex", "--vsmenu", "--achfix", "--noahead", "--st7ko", "--infmeter", "--apodlg", "--perfect", "--nofskip", "--nosmeter", "--excard", "--trsync", "--voldef", "--pitchfix", "--rdfix",
+             "--teamvs", "--dq", "--random", "--txtcap", "--glowfix", "--bisonfx", "--skipblack", "--voxoff", "--rdz", "--vspre",
+             "--satpal", "--mcache", "--vsbg")      # (+ 1.5)  1.4 flags the prebaked functions read from argv (module state they set)
 TAGLOAD_SUBDIRS = ("", "r12/", "apo/", "apo8/")   # 1.4 final: apo = --apodlg loader (2 MB), apo8 = its 8 MB twin (-DAPO8)      # 1.3: tools/tagload/r12 = the 1.2 loader, used by --nospeed / --nosound (tools/mktagdisc.py configure)
 TAGLOAD_FILES = lambda names: sorted(f for f in names if f == "tagload.sym" or (f.startswith("tagload.") and f.endswith(".bin") and ".tab" not in f))
-CONTEXT_ENV = ("XV_EXCARD8", "XV_RDFIX",   # (--excard: tools/mkap8disc.py sets it -> the 8 MB EX module differs from the 2 MB one)
+CONTEXT_ENV = ("XV_EXCARD8", "XV_RDFIX", "POPS_FORCE",   # (1.5: POPS_FORCE=1 = the PS2 / PS3 twin)
+                  # (--excard: tools/mkap8disc.py sets it -> the 8 MB EX module differs from the 2 MB one)
                 "XV_SNDTRACE", "XV_SPEED", "UP_FC", "UP_VC", "UP_DRAW", "UP_VCRES", "UP_VC_DEFS", "UP_VC_AHEAD", "XV8_NOCACHE", "FRAME_DEBUG_SKIP", "FRAME_DEBUG_NOOVL")
 
 
@@ -281,6 +299,9 @@ def _blob(sha):
     return b
 
 
+NOT_BLOB_SOURCES = ("build.py", "release_gate.py", "release_gate.json")   # release scripts under tools/: no prebaked code comes from them
+
+
 def source_hashes(tools_dir=None):
     """SHA-1 of every file under tools/ the prebaked results are made from (newlines normalised) -> {path: sha1}"""
     tools_dir = tools_dir or os.path.join(REPO, "tools"); out = {}
@@ -289,7 +310,10 @@ def source_hashes(tools_dir=None):
         for f in sorted(files):
             if f.startswith("cold") or not f.endswith((".py", ".c", ".S", ".h", ".ld", ".bin", ".sym", ".json", ".txt")): continue
             p = os.path.join(d, f); rel = os.path.relpath(p, tools_dir).replace(os.sep, "/")
+            if rel in NOT_BLOB_SOURCES: continue
             out[rel] = hashlib.sha1(open(p, "rb").read().replace(bytes((13, 10)), bytes((10,)))).hexdigest()
+    me = os.path.abspath(__file__)                       # the builder's own record / replay logic (call keys, side state)
+    if os.path.isfile(me): out["../builder/xvb/pipeline.py"] = hashlib.sha1(open(me, "rb").read().replace(bytes((13, 10)), bytes((10,)))).hexdigest()
     return out
 
 
@@ -434,6 +458,7 @@ class Tools:
                 res = orig(*args, **kw)
                 sha, size, rsha = self.store_blob(res)
                 self.man["calls"][key] = dict(function=fn, args=_enc(tuple(ka)), kwargs=_enc(dict(kk)), context=ctx, blob=sha, size=size, resolved=rsha)
+                if fn in SIDE_STATE: self.man["calls"][key]["state"] = SIDE_STATE[fn][0](m)
                 self.cache_events.append((fn, "baked")); self.log("%s: baked %s" % (fn, sha[:12]))
                 return res
             e = self.man["calls"].get(key)
@@ -442,6 +467,7 @@ class Tools:
                                  "(the builder never compiles; the release script work/release11/record.py bakes it)."
                                  % (fn, ", ".join(repr(x)[:40] for x in ka)), code="toolchain")
             self.cache_events.append((fn, "prebaked")); self.log("%s: prebaked %s" % (fn, e["blob"][:12]))
+            if fn in SIDE_STATE: SIDE_STATE[fn][1](m, e.get("state") or {})
             return self.load_blob(e["blob"], e.get("resolved"), fn)
         wrapped._xvb_prebaked = self; wrapped._xvb_orig = orig
         setattr(m, fname, wrapped)
@@ -451,6 +477,8 @@ class Tools:
         self.mod("speedpatch")                            # puts tools/speed on sys.path (frame.py)
         if os.path.join(self.tools, "ach") not in sys.path: sys.path.insert(0, os.path.join(self.tools, "ach"))     # xvach
         if os.path.join(self.tools, "mtap") not in sys.path: sys.path.insert(0, os.path.join(self.tools, "mtap"))   # xvmtap (1.4 --vsmenu)
+        if os.path.join(self.tools, "speed15") not in sys.path: sys.path.insert(0, os.path.join(self.tools, "speed15"))   # s15 (1.5 --dq)
+        if os.path.join(self.tools, "jingle") not in sys.path: sys.path.insert(0, os.path.join(self.tools, "jingle"))     # xvjg (1.5 --vspre / --vsbg)
         self.mod("xvmtap")                                # puts common/mtap on sys.path (mtpatch)
         fix = os.environ.get("XVSF_ACHFIX") == "1"        # tools/ach/xvsf/set.py reads it at import (mktagdisc sets it before
         x = sys.modules.get("xvach")                      # its own import; here xvach is imported first): set by _achfix_env()
@@ -485,7 +513,8 @@ class Tools:
         self.man.update(format=1, sources=source_hashes(self.tools),
                         note="our own MIPS code, made by work/release11/record.py; blob name = SHA-1 of the blob; calls keyed by pipeline.call_key")
         os.makedirs(BLOBS, exist_ok=True)
-        json.dump(self.man, open(os.path.join(BLOBS, "manifest.json"), "w"), indent=1, sort_keys=True)
+        out = os.environ.get("BUILDER_MANIFEST_OUT") or os.path.join(BLOBS, "manifest.json")   # (builder/record: parallel record
+        json.dump(self.man, open(out, "w"), indent=1, sort_keys=True)                          #  builds, merged afterwards)
 
     def finish(self, name):
         """the Overlay of build/<name>.bin, sealed"""
@@ -526,8 +555,16 @@ class _Subprocess:
 @contextlib.contextmanager
 def _argv(*args):
     old = sys.argv; sys.argv = list(args)
+    _argv_import_state()
     try: yield
-    finally: sys.argv = old
+    finally: sys.argv = old; _argv_import_state()
+
+
+def _argv_import_state():
+    """module state the tools set from sys.argv at import (the builder imports them before the run's argv is in place):
+    1.5 --rdz makes tools/sndpatch.py's sound directory one sector larger (DIRSIZE 8192)"""
+    sp = sys.modules.get("sndpatch")
+    if sp is not None and hasattr(sp, "RDZ"): sp.DIRSIZE = 8192 if sp.RDZ() else 6144
 
 
 def _achfix_env(flags):
@@ -600,38 +637,44 @@ def check_arcade(arcade, tools_dir=None):
 
 
 # ---------------------------------------------------------------- configurations
-RELEASE = "1.4"
-RELEASE_TITLE = "TAG HACK 1.4"                         # the version line (2 MB: --title=, 8 MB: --version=)
-RELEASE_X14 = ["--noahead", "--ex", "--vsmenu", "--st7ko", "--apodlg", "--perfect", "--nofskip", "--nosmeter", "--excard", "--trsync", "--voldef", "--pitchfix", "--rdfix"]   # (2026-11-26 final x14_xc6 / x14_8xc5)   # 1.4 final (x14_xc2 / x14_8xc1: + --excard, EX OPTIONS rows in the card save)        # 1.4: no predictor area, EX OPTIONS (+ in-battle options), VERSUS CPU row
+RELEASE = "1.5"
+RELEASE_TITLE = "TAG HACK 1.5"                         # the version line (2 MB: --title=, 8 MB: --version=)
+RELEASE_X14 = ["--noahead", "--ex", "--teamvs", "--st7ko", "--apodlg", "--perfect", "--nofskip", "--nosmeter", "--excard", "--trsync", "--voldef", "--pitchfix", "--rdfix"]   # 1.4 final (x14_xc6 / x14_8xc5) with --teamvs (1.5 TEAM VERSUS) in place of --vsmenu
 RELEASE_ACH = ["--ach", "--achfix", "--infmeter"]     # (--infmeter lives in the achievements runtime: needs --ach)                    # built-in achievements (+ the 1.4 "Last One Standing" rule)
+# 1.5 release (docs/RELEASE_FINAL2.md; tools/build.py X15_FLAGS = build/x15_final2, tools/x15build8.sh = build/x15_8final3):
+RELEASE_X15 = ["--dq", "--random", "--txtcap", "--glowfix", "--bisonfx", "--skipblack", "--voxoff", "--rdz", "--vspre", "--satpal"]   # 2 MB
+RELEASE_X15_8 = ["--dq", "--random", "--txtcap", "--glowfix", "--bisonfx", "--skipblack", "--voxoff", "--mcache", "--vsbg", "--satpal"]          # 8 MB (mkap8disc.py)
 
 
 def tool_flags(arcade, logo=True, version=True, buttons="modern", version_text=None, extra=(), achievements=True):
     """the builder's options -> flags of tools/mktagdisc.py / tools/mkap8disc.py.
 
-    The defaults are the RELEASE configuration (1.4 = build/x14_f3, 8 MB build/x14_8g2): boot card + version line on the main menu,
-    achievements, EX OPTIONS, the VERSUS CPU row (2 MB; with an arcade set the 8 MB loader draws the version line).
-    logo=False, version=False gives the plain build.  extra --nospeed / --nosound: the 1.0.1 / 1.1 images (2 MB)."""
+    The defaults are the RELEASE configuration (1.5 = build/x15_final2, 8 MB build/x15_8final3): boot card + version line
+    on the main menu, achievements, EX OPTIONS, TEAM VERSUS, RANDOM, the Saturn extra colours (--satpal) ...  With an
+    arcade set the 8 MB loader draws the version line.  logo=False, version=False gives the plain build.  extra --nospeed /
+    --nosound: the 1.0.1 / 1.1 images (2 MB)."""
     legacy = any(x in ("--nospeed", "--nosound") for x in extra)     # 1.0.1 / 1.1: never had achievements or the 1.4 modules
+    title = version_text or RELEASE_TITLE
     f = []
     if logo: f.append("--logo")
     if arcade:
-        # tools/mkap8disc.py runs the 2 MB build itself and hands --logo, --nopad and the 1.4 flags through
+        # tools/mkap8disc.py runs the 2 MB build itself and hands --logo, --nopad and the 1.4 / 1.5 flags through
         if not version: raise BuildError("With an arcade set the version line cannot be switched off: the 8 MB loader always draws it (it carries the 8MB indicator).", code="option")
         if legacy: raise BuildError("The 1.0.1 / 1.1 configurations are 2 MB only.", code="option")
-        f.append("--version=" + (version_text or RELEASE_TITLE))
+        f.append("--version=" + title)
         if buttons == "stock": f.append("--nopad")
     else:
-        if version: f.append("--title" if legacy and not version_text else "--title=" + (version_text or RELEASE_TITLE))
+        if version: f.append("--title" if legacy and not version_text else "--title=" + title)
         if buttons == "stock": f.append("--nopad")
     if not legacy:
         f += RELEASE_X14
         if achievements: f += RELEASE_ACH                  # (CLI opt-out --no-achievements)
+        f += RELEASE_X15_8 if arcade else RELEASE_X15
     return f + list(extra)
 
 
 def output_name(arcade, tools_dir=None, flags=()):
-    """file name (without extension) of the result, e.g. "X-Men vs. Street Fighter (USA) [Tag Hack 1.4]" """
+    """file name (without extension) of the result, e.g. "X-Men vs. Street Fighter (USA) [Tag Hack 1.5]" """
     ver = RELEASE_TITLE
     if any(x in ("--nospeed", "--nosound") for x in flags):
         try:
@@ -647,12 +690,40 @@ STAGES = [("verify", "Checking the disc image"), ("extract", "Reading the game f
           ("arcade", "Restoring animation frames from the arcade set"), ("disc", "Assembling the patched disc")]
 
 
+POPS_MARK = "POPS_FORCE=1"                              # (known.json "flags" of the PS2 / PS3 twins: the build environment, not a tool flag)
+
+
+def pops_suffix(pops): return " (PS2-PS3)" if pops else ""
+
+
+@contextlib.contextmanager
+def pops_env(pops):
+    """POPS_FORCE=1 in the environment while the tools run: the PS2 / PS3 twin (the code takes the PS2 POPS path on every
+    console: tools/mktagdisc.py --dq, the MSHvSF / MvC loaders; docs/RELEASE_FINAL2.md)"""
+    old = os.environ.get("POPS_FORCE")
+    if pops: os.environ["POPS_FORCE"] = "1"
+    else: os.environ.pop("POPS_FORCE", None)
+    try: yield
+    finally:
+        if old is None: os.environ.pop("POPS_FORCE", None)
+        else: os.environ["POPS_FORCE"] = old
+
+
 def run(disc, work, arcade=(), flags=(), name=None, jobs=1, progress=None, log=print, tools_dir=None, mips_prefix=None,
-        record=False, known_sha1=None):
+        record=False, known_sha1=None, pops=False):
     """-> dict(overlay=Overlay, name=..., times={stage: seconds}, sha1 of the result is NOT computed here)
 
     flags: options handed to tools/mktagdisc.py / tools/mkap8disc.py as they are (--title=TEXT, --logo, --nopad ...).
-    progress(stage, fraction, text); log(line)."""
+    pops: the PS2 / PS3 twin (POPS_FORCE=1; 2 MB only).  progress(stage, fraction, text); log(line)."""
+    if pops and arcade: raise BuildError("The PS2 / PS3 version is a 2 MB image: build it without an arcade set.", code="option")
+    with pops_env(pops):
+        info = _run(disc, work, arcade, flags, name, jobs, progress, log, tools_dir, mips_prefix, record, known_sha1)
+    if pops: info["name"] += pops_suffix(pops) if not name else ""; info["pops"] = True
+    return info
+
+
+def _run(disc, work, arcade=(), flags=(), name=None, jobs=1, progress=None, log=print, tools_dir=None, mips_prefix=None,
+         record=False, known_sha1=None):
     times = {}; info = dict(times=times, flags=list(flags))
     P = (lambda s, f, t="": progress(s, f, t)) if progress else (lambda s, f, t="": None)
 

@@ -150,6 +150,11 @@ CPUTEAM, CPUTEAM_END = 0x80010af8, 0x80010b2c
 
 def exe_patches():
     """[(EXE RAM address, bytes)]: the CPUTEAM stub (needs vsinit's address in the SEL01 code block)"""
+    c = cputeam_code(); assert CPUTEAM + len(c) <= CPUTEAM_END
+    return [(CPUTEAM, c)]
+
+
+def cputeam_code():
     code, L = build()
     a = Asm(CPUTEAM)
     a.addiu("$sp", "$sp", -24)
@@ -160,8 +165,42 @@ def exe_patches():
     a.lw("$ra", 16, "$sp")
     a.j(L["vsinit"])
     a.addiu("$sp", "$sp", 24)
-    c = a.assemble(); assert CPUTEAM + len(c) <= CPUTEAM_END
-    return [(CPUTEAM, c)]
+    return a.assemble()
+
+
+# 6. (--cardfix, MvC 1.1 issue #20, games/mvc/work/i14_20/NOTES.md) ARCADE card tree: the faces of the current
+#    opponent's cards come from the history array 0x8007cf74, written by 0x800476d0 (SEL01 0x8018eda4, right after
+#    CPUTEAM) from the OBJECT ids (P2 partner object +0x4e 0x8007cb46, P1 0x8007c73e), but vsinit replaces the CPU
+#    partner only in TEAM -> the card showed the table's partner (often the player's own character) while the fight was
+#    right.  CARD (EXE, the 20 B after CPUTEAM in the same fnscan-dead span) copies both TEAM partner words into the
+#    partner objects' ids, then tail-jumps to 0x800476d0.  The site's delay slot sets the stub's base t0 = 0x80080000.
+#    (0x800477d8, the next call, then also sees the real partner for the same-character colour flags.)  The SHORT CUT
+#    quick path 0x80046d6c calls 0x800472b4 directly (no vsinit, no cards): not covered.
+CARD, CARD_END = 0x80010b18, 0x80010b2c
+CARD_SITES = {0x8018eda4: (0x0C011DB4, JAL(CARD)),      # jal 0x800476d0 -> jal CARD (--asrepick: jal its B, which j CARD)
+              0x8018eda8: (0x00000000, 0x3C088008)}     # nop -> lui t0,0x8008
+
+
+def card_exe_patches():
+    """--cardfix: [(EXE RAM address, bytes)]"""
+    a = Asm(CARD)
+    a.lhu("$t1", lo(0x8007b8ac), "$t0")                  # TEAM P1 partner
+    a.lhu("$t2", lo(0x8007b8b0), "$t0")                  # TEAM P2 partner
+    a.sh("$t1", lo(0x8007c73e), "$t0")                   # P1 partner object +0x4e
+    a.j(0x800476d0)
+    a.sh("$t2", lo(0x8007cb46), "$t0")                   # P2 partner object +0x4e
+    c = a.assemble(); assert CARD + len(c) <= CARD_END and CPUTEAM + len(cputeam_code()) <= CARD
+    return [(CARD, c)]
+
+
+def card_overlay_patches():
+    """--cardfix without --asrepick: [(file, offset, bytes)] for DAT/SEL01.ARC"""
+    return [(FILE, a - BASE, struct.pack("<I", n)) for a, (o, n) in sorted(CARD_SITES.items())]
+
+
+def card_check_file(data):
+    for a, (o, n) in CARD_SITES.items():
+        assert struct.unpack_from("<I", data, a - BASE)[0] == o, f"{FILE} +{a - BASE:x}: not stock (cardfix)"
 
 
 # RAM address: (stock word, new word); None = filled from the labels

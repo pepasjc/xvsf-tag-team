@@ -3,8 +3,8 @@ The MvC counterpart of XvSF's tagpatch + roundpatch + hudpatch + aipatch + bgmpa
 
 Why one switch is enough
   The port runs the arcade tag-team game in CROSS OVER mode.  Every battle rule that differs between the modes reads
-  ONE byte, 0x8007b75d (= 0x8007b6e8 + 0x75, "versus flag"): 1 for ARCADE / VERSUS (set on menu entry, 0x~~~~~~~~,
-  0x~~~~~~~~, 0x~~~~~~~~), 0 for CROSS OVER (0x80029c84).  111 readers in the EXE (74 lui/lb + 37 base+0x75) and a
+  ONE byte, 0x8007b75d (= 0x8007b6e8 + 0x75, "versus flag"): 1 for ARCADE / VERSUS (set on menu entry, 0x80029a64,
+  0x80029bcc, 0x80029c34), 0 for CROSS OVER (0x80029c84).  111 readers in the EXE (74 lui/lb + 37 base+0x75) and a
   few in the character code (PL04/06/07/0C/0E/10/11/12).  With 0 the engine natively gives (only needs full partners):
     tag on HP+HK (partner jumps in, lock timer)          each character its own life bar (4-bar HUD)
     KO -> partner comes in (0x800319bc / 0x80030bcc)     KO'd partner cannot be tagged / called for team moves

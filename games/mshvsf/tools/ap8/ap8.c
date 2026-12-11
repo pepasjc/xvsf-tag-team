@@ -57,6 +57,7 @@ extern u32 snd_stash(int s, u32 dflt);
 extern int snd_load(int s, int c, u8 *sec3, u8 *scratch);
 /* 8 MB voice streaming (tools/ap8/s8: engine + battle sound, a binary read from the disc into upper RAM) */
 #include "s8/s8.h"
+#include "../tagload/rdz.h"
 struct schr_ { u8 lv[12 * 36]; u16 stash; u16 pad; };          /* tools/snd/snd.c struct schr (SND_NL = 36, mkap8.py checks) */
 extern struct { u32 magic; u32 hook[30]; struct schr_ c[0x18]; } snd_dir;
 struct s8dir tl8_snd __attribute__((section(".dir8"))) = { 0x44384e53 };
@@ -118,7 +119,9 @@ struct dir8 {
     u32 cs, c_dsp, c_hlp, c_ap8, ncs;           /* cache slot size, part offsets in a slot, slot count */
     u32 on;                                     /* restored content used (0: stock files everywhere) */
     struct a8ent c[0x17];
+    struct fent blk[0x17];                      /* (1.2) per character: one block = its cache record (mkap8.py add_content) */
 };
+_Static_assert(sizeof(struct dir8) == 28 + 0x17 * 24, "struct dir8 != mkap8.py add_content");
 struct dir8 tl8_dir __attribute__((section(".dir8"))) = { 0x44385041, 0xb1000, 0x32000, 0xab000, 0xb0000, 8, 0 };
 #define CS     (tl8_dir.cs)
 #define C_DSP  (tl8_dir.c_dsp)
@@ -142,6 +145,12 @@ struct chdr {
     struct cslot s[NCSMAX];
 };
 #define H ((struct chdr *)UP)
+/* (1.2 load time) compressed stock files kept in the arena (rdz8 below): the copies as read from the disc (FACE.TEX,
+ * the stage), lowest priority: a character record that needs room evicts them first.  Header page, after UPOWN. */
+struct sslot { u32 msf, size, sum, base, used; };
+#define NST    4
+#define ST     ((struct sslot *)(UP + 0x900u))
+#define FIRST  (*(u32 *)(UP + 0x8fcu))         /* the cache was wiped since the last load8 (first battle of a boot) */
 #ifdef WORK2
 _Static_assert(sizeof(struct chdr) <= 0x800, "cache header overlaps UPOWN");
 #endif
@@ -279,6 +288,8 @@ static int fits(u32 a, u32 size, int self)
         const struct cslot *o = &H->s[j];
         if (j != self && o->c && a < o->base + o->size && a + size > o->base) return 0;
     }
+    for (j = 0; j < NST; j++)
+        if (ST[j].size && a < ST[j].base + ST[j].size && a + size > ST[j].base) return 0;
     return 1;
 }
 
@@ -290,7 +301,35 @@ static u32 gap(u32 size, int self)
         const struct cslot *o = &H->s[j];
         if (j != self && o->c && fits(r2k(o->base + o->size), size, self)) return r2k(o->base + o->size);
     }
+    for (j = 0; j < NST; j++)
+        if (ST[j].size && fits(r2k(ST[j].base + ST[j].size), size, self)) return r2k(ST[j].base + ST[j].size);
     return 0;
+}
+
+/* the highest place for a stage-cache copy (2 KB steps): records fill the arena from its start (gap), so the copies
+ * leave every character record where it would be without them */
+static u32 gap_top(u32 size)
+{
+    u32 a, b = 0;
+    int j;
+    a = (snd8_top() - size) & ~2047u;
+    if (fits(a, size, -1)) return a;
+    for (j = 0; j < NCSMAX; j++)
+        if (H->s[j].c && (a = (H->s[j].base - size) & ~2047u) > b && fits(a, size, -1)) b = a;
+    for (j = 0; j < NST; j++)
+        if (ST[j].size && (a = (ST[j].base - size) & ~2047u) > b && fits(a, size, -1)) b = a;
+    return b;
+}
+
+/* drop the least recently used stage-cache copy -> 0 when there was none */
+static int st_evict(void)
+{
+    int j, v = -1;
+    for (j = 0; j < NST; j++)
+        if (ST[j].size && (v < 0 || ST[j].used < ST[v].used)) v = j;
+    if (v < 0) return 0;
+    ST[v].size = 0;
+    return 1;
 }
 
 /* make the cache record of char c hold A0 + sprites (+ helper sound when partner, fixed slots); -1: no room (arena) */
@@ -330,6 +369,7 @@ static int fill(int c, int partner, u32 busy)
             u32 a;
             while (!(a = gap(e->size, k))) {        /* evict the least recently used record not in this battle */
                 int j, v = -1;
+                if (st_evict()) continue;           /* (stage-cache copies first) */
                 for (j = 0; j < NCSMAX; j++)
                     if (j != k && H->s[j].c && !(busy & (1u << j)) && (v < 0 || H->s[j].used < H->s[v].used)) v = j;
                 if (v < 0) return -1;
@@ -346,6 +386,19 @@ static int fill(int c, int partner, u32 busy)
         H->hits += 2 - (need & 1) - (need >> 1);
     }
     P = (u8 *)e->base;
+    if (need == 3 && rest && r->ap8.size && snn && snd8_on() && tl8_dir.blk[filechar(c)].size == e->size) {
+        /* (1.2 load time) a new record of a character with a block on the disc: one read (the record's layout) */
+        const struct s8fent *f = snd8_file(c);
+        spare(tl8_dir.blk[filechar(c)].msf, e->size);
+        RD(SPARE, P);
+        e->a0sum = wsum((u32 *)(P + C_A0), e->a0n);
+        e->dspsum = wsum((u32 *)(P + e->odsp), e->dspn);
+        e->ap8msf = r->ap8.msf; e->ap8n = r->ap8.size; e->ap8sum = wsum((u32 *)(P + e->oap8), r->ap8.size);
+        e->sn8msf = f->msf; e->sn8n = f->size; e->sn8sum = wsum((u32 *)(P + e->osn8), f->size);
+        H->reads += 4;
+        e->used = H->tick;
+        return k;
+    }
     if (need & 1) {
         spare(e->a0msf, e->a0n);
         RD(SPARE, P + C_A0);
@@ -414,21 +467,31 @@ static void anim_patch(u8 *F, const u32 *a, u32 *T)
     }
 }
 
+/* first use of the cache in this boot (the battle load, or rdz8 before it), or no header: empty cache */
+static void boot_wipe(void)
+{
+    int k;
+    if (tl_dbg[12] && H->magic == MAGIC && NCS <= NCSMAX) return;
+    for (k = 0; k < NCSMAX; k++) H->s[k].c = 0;
+#ifdef WORK2
+    for (k = 0; k < 4; k++) UPOWN[k] = 0;
+#endif
+    for (k = 0; k < NST; k++) ST[k].size = 0;
+    H->tick = 0;
+    H->magic = MAGIC;
+    FIRST = 1;
+    tl_dbg[12] = 1;
+}
+
 static int load8(signed char *list)
 {
     int s, k, slot[4], st8 = 0;
     u32 busy = 0, poolend;
     u8 *sp[4];
-    int first = !tl_dbg[12] || H->magic != MAGIC;
-    if (!tl_dbg[12] || H->magic != MAGIC || NCS > NCSMAX) {     /* first battle of this boot, or no header: empty cache */
-        for (k = 0; k < NCSMAX; k++) H->s[k].c = 0;
-#ifdef WORK2
-        for (k = 0; k < 4; k++) UPOWN[k] = 0;
-#endif
-        H->tick = 0;
-        H->magic = MAGIC;
-        tl_dbg[12] = 1;
-    }
+    int first;
+    boot_wipe();
+    first = FIRST;
+    FIRST = 0;
     H->tick++;
     H->hits = H->reads = 0;
     for (s = 0; s < 4; s++) {
@@ -436,6 +499,7 @@ static int load8(signed char *list)
         slot[s] = fill(list[s], s & 1, busy);
         if (slot[s] < 0) {                      /* arena: records of this battle in the way -> empty it, fill in order */
             for (k = 0; k < NCSMAX; k++) H->s[k].c = 0;
+            for (k = 0; k < NST; k++) ST[k].size = 0;
             busy = 0;
             for (s = 0; s < 4; s++) if (list[s] >= 0) { slot[s] = fill(list[s], s & 1, busy); busy |= 1u << slot[s]; }
             break;
@@ -496,21 +560,66 @@ static int load8(signed char *list)
     return 1;
 }
 
-int ap8_main(signed char *list)
+static int is8(void)
 {
-    int s;
     if (!tl_dbg[3]) {                           /* normally done at the first main-menu frame (ap8menu.S) */
         tl_dbg[3] = probe() ? 2 : 1;
         tl_dbg[13] = tl_dbg[15] = tl_dbg[3] == 2;
     }
-    if (tl_dbg[3] != 2) return tl_main(list);
-    /* the same fights as the 2 MB loader: arcade / versus with a human (else tl_main declines: stock) */
+    return tl_dbg[3] == 2;
+}
+
+int ap8_main(signed char *list)
+{
+    int s;
+    if (!is8()) return tl_main(list);
+    /* the same fights as the 2 MB loader: arcade / versus / training with a human (else tl_main declines: stock) */
+#ifdef HERO
+    /* (1.2 --hero) and HERO BATTLE (5), as tagload.c */
+    if (tl_dir.magic != 0x4c474154 || (unsigned)*(signed char *)0x800250ac > 5 || !((0x27 >> *(signed char *)0x800250ac) & 1)
+        || !*(u8 *)0x80070a91)
+        return tl_main(list);
+#else
     if (tl_dir.magic != 0x4c474154 || *(signed char *)0x800250ac < 0 || *(signed char *)0x800250ac > 2 || !*(u8 *)0x80070a91)
         return tl_main(list);
+#endif
     for (s = 0; s < 4; s++)
         if (list[s] > 0x19) return tl_main(list);
     tl_dbg[1] = tl_dbg[2] = 0;
     snd_reset();
     if (!snd8_on()) snd_plan(list);             /* streaming builds plan after the cache fill (load8) */
     return load8(list);
+}
+
+/* (1.2 load time, docs/LOADTIME12.md) a compressed stock file (tools/tagload/rdz.c), blob entry + 8.  8 MB: the copy
+ * as read from the disc is kept in the cache arena (store on miss, while it streams in), so a battle with the same
+ * stage reads neither FACE.TEX nor the stage: decoded from upper RAM.  Checked by its word sum like the records. */
+int rdz8(int idx, u8 *dst)
+{
+    const struct rzent *e;
+    u8 *F = rz_where(idx, dst, &e);
+    u32 a;
+    int k, v = -1;
+    if (!F || !is8() || !snd8_on()) return rdz(idx, dst);
+    boot_wipe();
+    for (k = 0; k < NST; k++)
+        if (ST[k].size && ST[k].msf == e->msf && ST[k].size == e->size) {
+            if (wsum((u32 *)ST[k].base, e->size) == ST[k].sum) {
+                ST[k].used = H->tick + 1;
+                rz_from(e, (const u8 *)ST[k].base, dst, rz_rsize(idx));
+                return FTAB[idx * 2 + 1];
+            }
+            ST[k].size = 0;                     /* overwritten: read again */
+        }
+    for (k = 0; k < NST; k++)
+        if (!ST[k].size) { v = k; break; }
+    if (v < 0) { st_evict(); for (k = 0; k < NST; k++) if (!ST[k].size) { v = k; break; } }
+    while (!(a = gap_top(e->size)) && st_evict()) ;
+    rz_read(e, F, dst, a ? (u32 *)a : 0);
+    if (a && v >= 0) {
+        ST[v].msf = e->msf; ST[v].base = a; ST[v].used = H->tick + 1;
+        ST[v].sum = wsum((u32 *)a, e->size);
+        ST[v].size = e->size;
+    }
+    return FTAB[idx * 2 + 1];
 }

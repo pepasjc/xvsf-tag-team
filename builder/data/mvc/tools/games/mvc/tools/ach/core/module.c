@@ -78,7 +78,11 @@ void mod_menu(void) {
 }
 /* the main menu's 7 strings (13-byte stride; mvcore.py writes the last line; mod_patch points OPDEMO's table here) */
 #ifdef VSMENU       /* (rc4.15) VERSUS CPU below VERSUS (mvcach.menu_patch: 8 lines) */
+#ifdef TEAMVS       /* (MvC 1.1) the row's new mode (games/mvc/docs/TEAM_VERSUS.md) */
+char m_menutab[8][13] __attribute__((section(".keep.menutab"))) = { "BATTLE", "VERSUS", "TEAM VERSUS", "TRAINING", "GALLERY", "ACHIEVEMENTS", "OPTION", "" };
+#else
 char m_menutab[8][13] __attribute__((section(".keep.menutab"))) = { "BATTLE", "VERSUS", "VERSUS CPU", "TRAINING", "GALLERY", "ACHIEVEMENTS", "OPTION", "" };
+#endif
 #else
 char m_menutab[7][13] __attribute__((section(".keep.menutab"))) = { "BATTLE", "VERSUS", "TRAINING", "GALLERY", "ACHIEVEMENTS", "OPTION", "" };
 #endif

@@ -101,7 +101,8 @@ def menu_patch(read_ovl, tab, state5, ver=None):
         words = [(a, w) for a, w in words if not (a == 0x800a2c68 and w[0] == 0x28420007)]
         words = [(a, w) for a, w in words if not (a == 0x800a2d00 and w[0] == 0x24020005)]
     stock ={0x800a2a78: 0x3c02800b, 0x800a2a80: 0x24525bb4, 0x800a2afc: 0x26730014, 0x800a2b04: 0x2a220006, 0x800a2b0c: 0x2652000b}
-    for a, w in stock.items():
+    for a, w in stock.items():                        # (--ps23: menus.py's static 7-line words in place of stock)
+        w = struct.unpack("<I", mp[a])[0] if a in mp else w
         assert u32(read_ovl, a) == w, "OPDEMO.ARC %08x not stock" % a
     return [(a - OVL_BASE, struct.pack("<%dI" % len(w), *w)) for a, w in words]
 

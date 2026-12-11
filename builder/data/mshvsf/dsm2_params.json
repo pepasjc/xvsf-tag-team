@@ -1,0 +1,97 @@
+{
+ "about": "MSHvSF 1.2 DSM2 tiers (mshb/dsm2.py): the (K tables, run penalty) of every character, the winner of common/dsp/dsm2tier.py's search (K 32/40/48/56/64 x penalty 4/8, smallest file); the hot tiers take the plain file's setting. Settings only (as dsh_params.json).",
+ "dsm2": {
+  "SP_PL00": [
+   32,
+   4
+  ],
+  "SP_PL01": [
+   40,
+   8
+  ],
+  "SP_PL02": [
+   56,
+   8
+  ],
+  "SP_PL03": [
+   40,
+   8
+  ],
+  "SP_PL04": [
+   48,
+   8
+  ],
+  "SP_PL05": [
+   40,
+   8
+  ],
+  "SP_PL06": [
+   48,
+   4
+  ],
+  "SP_PL07": [
+   48,
+   8
+  ],
+  "SP_PL08": [
+   40,
+   8
+  ],
+  "SP_PL09": [
+   48,
+   8
+  ],
+  "SP_PL0A": [
+   56,
+   8
+  ],
+  "SP_PL0B": [
+   48,
+   8
+  ],
+  "SP_PL0C": [
+   48,
+   8
+  ],
+  "SP_PL0D": [
+   40,
+   4
+  ],
+  "SP_PL0E": [
+   56,
+   8
+  ],
+  "SP_PL0F": [
+   48,
+   8
+  ],
+  "SP_PL10": [
+   64,
+   8
+  ],
+  "SP_PL11": [
+   56,
+   4
+  ],
+  "SP_PL12": [
+   40,
+   8
+  ],
+  "SP_PL13": [
+   56,
+   8
+  ],
+  "SP_PL14": [
+   40,
+   8
+  ],
+  "SP_PL15": [
+   64,
+   8
+  ],
+  "SP_PL16": [
+   40,
+   8
+  ]
+ }
+}

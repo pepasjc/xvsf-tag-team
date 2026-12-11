@@ -1,12 +1,12 @@
 """Boot cards of the MSHvSF tag hack (v10): the "PEPA SOFT HOUSE" card and the fan-patch notice, ported from XvSF
-(tools/logopatch.py + tools/logo/logo.S + card.bin, tools/card2patch.py + tools/logo/card2.S - the same stubs and
+(tools/logopatch.py card1(): the pepasoft logo card, tools/card2patch.py + tools/logo/card2.S - the same stubs and
 the same title card; only addresses, art and text differ).
 
 Both stubs run at the executable's entry point before any game code (bare metal: no BIOS call, no stack, only
 t0-t9), then zero themselves and their data again and jump to the original entry 0x800106e0.  They live in a part
 of the executable image that is all zeros in the file (0x800f18e4-0x801cd200: run-time character / heap area):
 
-    LOGO_AT 0x80100000  card 1 stub + 1-bit 320x240 bitmap (~10 KB), ~2.6 s
+    LOGO_AT 0x80100000  card 1 stub + the pepasoft logo, 192 x 32 15-bit (~13 KB), 2.6 s, START / X skip after 0.5 s.
     IMG_AT  0x80110000  card 2 picture, 15-bit 320x240 (153,600 B)
     STUB_AT 0x80135800  card 2 stub; card 1's `la $t7, ENTRY` is pointed here.  4.5 s, START / X skip after 1 s.
     PS-EXE header pc0 (file offset 0x10): 0x800106e0 -> LOGO_AT.  Both wipe routines run from 0x801ff000 at boot only.
@@ -81,12 +81,9 @@ def _link(src, name, at, defs, section):
 
 
 def card1():
-    """card 1 = XvSF's stub and title card (tools/logo/card.bin), linked for MSHvSF"""
-    os.makedirs(OBJ, exist_ok=True)
-    bits = logopatch.card_bits(logopatch.SUB)
-    open(os.path.join(OBJ, "card.bin"), "wb").write(bits)
-    blob = _link(os.path.join(ROOT, "tools", "logo", "logo.S"), "logo", LOGO_AT,
-                 dict(ENTRY=f"0x{ENTRY:08x}", DATA_LEN=len(bits), HBLANKS=logopatch.HBLANKS, ROUNDS=logopatch.ROUNDS), ".logo")
+    """card 1 = XvSF's card (tools/logopatch.py card1(): the pepasoft logo card, START / X skips it),
+    placed for MSHvSF"""
+    blob = logopatch.card1(LOGO_AT, ENTRY)
     assert LOGO_AT + len(blob) <= IMG_AT
     return blob
 

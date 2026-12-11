@@ -94,26 +94,23 @@ ach_frame:
 	jal	derive
 	addiu	$s6, $s6, %lo(cdat)
 #ifdef INFB
-	/* (infinite meter) EX row INFINITE SUPER METER ON: in battle, every fighter's meter = the game's maximum (level
-	   +0x298 = 3, gauge +0x296 = 0: a gain at level 3 clamps there; partners mirror their main) on both teams, human
-	   and CPU; and it is a cheat: nothing is evaluated (no unlock) */
+	/* (infinite meter) EX row INFINITE SUPER METER ON = the stock hidden EX OPTION "HYPER COMBO GAUGE FULL" (byte
+	   0x8007b78c, read only by the fighter routine 0x8004f9ec: lb + beqz): while the scene is battle, bit 1 of that
+	   byte is set, so the game's own FULL rule runs (supers spend the meter as usual, it refills by +2 per logic
+	   frame while the fighter is not in a super: both teams, human and CPU).  Bit 1 is ours (the stock values are
+	   0 / 1, kept in bit 0): cleared on any other frame or with the row OFF.  ON is a cheat: no evaluation (no unlock) */
 	lui	$t0, %hi(INFB)
 	lbu	$t0, %lo(INFB)($t0)
 	lbu	$t2, 0x3dcc($s7)                /* scene 0x8007bdcc: 8 = battle */
-	beqz	$t0, 8f
+	lbu	$t1, 0x378c($s7)                /* 0x8007b78c HYPER COMBO GAUGE (0 NORMAL, 1 FULL) */
 	xori	$t2, $t2, 8
-	bnez	$t2, 9f
-	li	$t1, 3
-	sb	$t1, 0x4128($s7)                /* P1 main 0x8007be90 */
-	sh	$zero, 0x4126($s7)
-	sb	$t1, 0x4538($s7)                /* P2 main 0x8007c2a0 */
-	sh	$zero, 0x4536($s7)
-	sb	$t1, 0x4988($s7)                /* P1 partner 0x8007c6f0 */
-	sh	$zero, 0x4986($s7)
-	sb	$t1, 0x4d90($s7)                /* P2 partner 0x8007caf8 */
-	b	9f
-	sh	$zero, 0x4d8e($s7)
-8:
+	sltiu	$t2, $t2, 1
+	and	$t2, $t2, $t0
+	sll	$t2, $t2, 1
+	andi	$t1, $t1, 0xfd
+	or	$t1, $t1, $t2
+	bnez	$t0, 9f
+	sb	$t1, 0x378c($s7)
 #endif
 	jal	eval
 	nop

@@ -64,6 +64,7 @@ def build_c(arcbal=False):
     open(ld, "w").write("SECTIONS { . = 0x%08x; .text : { *(.text.skip_entry) *(.text*) } .rodata : { *(.rodata*) } "
                         ".data : { *(.data*) *(.sdata*) } .bss : { *(.bss*) *(.sbss*) *(COMMON) } /DISCARD/ : { *(.comment) *(.MIPS.*) *(.reginfo) *(.pdr) *(.gnu.attributes) } } __base = 0x%08x;" % (base, base))
     defs = ["-D%s=%d" % kv for kv in NOTICE.items()] + (["-DARCBAL"] if arcbal else []) + (["-DGAME_FN=0x%08xu" % GAME_FN] if GAME_FN else [])
+    defs += ["-DQBLACK"] if "--skipblack" in sys.argv else []     # 1.5 #7: quick path blacks out the loading screen (xvskip.c)
     subprocess.check_call([gcc + "gcc", "-Os", "-G0", "-mips1", "-mno-abicalls", "-fno-pic", "-ffreestanding", "-nostdlib",
                            "-ffunction-sections", "-msoft-float", "-c", SRC_DIAG if KDIAG else SRC, "-o", os.path.join(OBJ, "xvskip.o")] + defs)
     subprocess.check_call([gcc + "ld", "-T", ld, "-o", os.path.join(OBJ, "xvskip.elf"), os.path.join(OBJ, "xvskip.o")])

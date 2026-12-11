@@ -17,11 +17,14 @@ sys.path.insert(0, HERE)
 import mtbuild
 
 RET = struct.pack("<II", 0x03E00008, 0)               # jr ra; nop
+TEST_DEFINES = {}                                     # TEST builds only (cvc.py: MT_CVC); empty in every release build
 
 
 def code(cfg, defines=None):
-    r = mtbuild.build(cfg["dir"], cfg["spans"], os.path.join(cfg["dir"], "obj4"), defines,
-                      **({"keep": cfg["keep"]} if "keep" in cfg else {}))
+    if TEST_DEFINES and cfg.get("src") == "mtteam.c":
+        defines = dict(defines or {}, **TEST_DEFINES)
+    r = mtbuild.build(cfg["dir"], cfg["spans"], os.path.join(cfg["dir"], cfg.get("obj", "obj4")), defines,
+                      **({"keep": cfg["keep"]} if "keep" in cfg else {}), **({"src": cfg["src"]} if "src" in cfg else {}), tries=cfg.get("tries", 0))
     s = r["sym"]
     ha, ho = cfg["hook"]
     ma, mo = cfg["mask"]

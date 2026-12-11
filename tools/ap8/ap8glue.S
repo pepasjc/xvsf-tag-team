@@ -25,6 +25,10 @@ modent: .space 8                        /* MSF + size of the module (disc builde
         nop
         j       mod_menu
         nop
+#ifdef VSBG
+        j       vs_start                /* MOD+0x20: the VS-screen prefetch plan (--vsbg, ap8mod.c) */
+        nop
+#endif
         .word   0
 T:      .space  (19 * 5 + 7) * 8 + 19 * 4 + 39 * 4 + 20 * 2 + 7 * 4 + 4 + 8 + 8 + 19 * 8 + 4 + 4 * EFFHMAX
 

@@ -9,9 +9,9 @@ Bank format (.SE, the game's own; the sound upload 0x8007ae24 reads it):
     sample: one zero block (flags 0), data blocks (flags 4 on the first, 1 on the last; looping sounds 2 ... 3).
 
 What we build here (from the user's disc at build time; nothing derived is committed):
-  * the bank REORDERED: the entries and samples a partner needs first, the win-quote voices (ids >= 0x600, only
-    ever in the two mains' banks on the stock game, never in a helper bank) last.  A partner uploads the prefix
-    (npart entries, dpart sample bytes), a main the whole bank.  Same bytes otherwise: the level-0 bank replaces
+  * the bank REORDERED: the entries and samples a partner needs first, the hyper-finish name calls (ids >= 0x600, only
+    ever in the two mains' banks on the stock game, never in a helper bank) last.  The 2 MB banks upload the prefix
+    (npart entries, dpart sample bytes) only; the 8 MB build streams the whole bank (sn8build.py).  Same bytes otherwise: the level-0 bank replaces
     section 3 in our copy of PLxx_10.A0 (same size; relocations only touch sections 1 and 2), so a lossless battle
     reads nothing extra.
   * levels: the SPU cannot hold four stock banks (see docs/SOUND.md), so a battle may need smaller ones.  Level L
@@ -33,9 +33,11 @@ from snd import adpcm, resample                # XvSF 1.2 tools/snd (integer res
 FILES = os.path.join(GAME, "work", "loader", "files")
 CACHE = os.path.join(GAME, "build", "snd")
 NCHAR = 0x17
-QUOTE = 0x600                       # ids >= 0x600: win-quote voices (table 0x8006f6bc; COMMON 0x62e / 0x630): never requested
-                                    # in versus, arcade, boss, ending (traced) - left out of every bank (the stock helper
-                                    # banks never had them either)
+FINISH = 0x600                      # ids >= 0x600: hyper-finish name calls - after a hyper KO the finish task 0x80063098
+                                    # plays the hyper's name (table 0x8006f6bc[obj+0x2c]; COMMON 0x62f / 0x630 when obj+0x78)
+                                    # 60 frames after the finish screen.  2 MB: left out of every bank (SPU budget,
+                                    # docs/SOUND.md "Hyper-finish name calls"); 8 MB: streamed (sn8build.py)
+QUOTE = FINISH                      # (old name, kept for older tools)
 COMMON = NCHAR                      # bank index of COMMON.SE (bank 0 in the game) in the level tables
 # Voices (move shouts, KO screams, name calls, announcer) play on the voice channels 3-5 (entry voice mask & 0x38);
 # effects (hits, fireballs ...) on the others.  Levels: (voice cap, effect cap) in semitones below 44.1 kHz, 0 = as on
@@ -106,8 +108,8 @@ def resample_sample(blk, k):
 
 
 class Bank:
-    """one bank at one ladder level: .data (SE file bytes; win quotes last), .nall / .npart entries (all / without the
-    quotes), .dall / .dpart sample bytes; .cls[sample offset] = 'V' voice / 'E' effect / 'Q' quote"""
+    """one bank at one ladder level: .data (SE file bytes; hyper-finish name calls last), .nall / .npart entries (all /
+    without them), .dall / .dpart sample bytes; .cls[sample offset] = 'V' voice / 'E' effect / 'Q' finish call"""
     def __init__(self, c, level, src=None):
         self.c, self.level = c, level
         self.orig = src if src is not None else se_source(c)
@@ -117,7 +119,7 @@ class Bank:
         for e in ents:
             if e["off"] not in offs: offs.append(e["off"])
         users = {o_: [e for e in ents if e["off"] == o_] for o_ in offs}
-        quote_only = {o_ for o_ in offs if all(e["id"] >= QUOTE for e in users[o_])}
+        quote_only = {o_ for o_ in offs if all(e["id"] >= FINISH for e in users[o_])}
         order = [o_ for o_ in offs if o_ not in quote_only] + [o_ for o_ in offs if o_ in quote_only]
         out = bytearray(); newoff = {}; shift = {}
         self.k = {}; self.cls = {}
@@ -134,7 +136,7 @@ class Bank:
             out += blk
         if not hasattr(self, "dpart"): self.dpart = len(out)
         self.dall = len(out)
-        part = [e for e in ents if e["id"] < QUOTE] ; quote = [e for e in ents if e["id"] >= QUOTE]
+        part = [e for e in ents if e["id"] < FINISH] ; quote = [e for e in ents if e["id"] >= FINISH]
         new = []
         for e in part + quote:
             e = dict(e); o_ = e["off"]; e["off"] = newoff[o_]; e["snote"] += shift[o_]

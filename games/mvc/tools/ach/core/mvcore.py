@@ -27,8 +27,8 @@ OPD_INDEX, FTAB = 0x156, 0x800255e4          # the game's file table (8-byte ent
 STOCK = {0x800a2a78: 0x3c02800b, 0x800a2a80: 0x24525bb4, 0x800a2afc: 0x26730014, 0x800a2b04: 0x2a220006, 0x800a2b0c: 0x2652000b}
 if menus.VSMENU:                                  # (rc4.15) VERSUS CPU row: more stock words the module writes
     STOCK.update({0x800a2a74: 0x24130078})
-    STOCK.update({0x800a2d50 + 4 * k: w for k, w in enumerate((0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~,
-                                                                 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~))})
+    STOCK.update({0x800a2d50 + 4 * k: w for k, w in enumerate((0x9203000c, 0x24020384, 0xa6020004, 0xa2000001, 0xa2000002,
+                                                                 0xa2000003, 0x24630001, 0x08028b7e, 0xa2030000))})
 NLINES = 8 if menus.VSMENU else 7
 jal = lambda t: 0x0C000000 | (t >> 2 & 0x03FFFFFF)
 _core = []
@@ -39,7 +39,7 @@ def menus5(ver=None):
     return struct.unpack("<9I", dict(menus.ram_patches(ver or menus.DEFAULT))[mvcach.STATES])[5]
 
 
-GATE_ST6, GATE_EXST, GATE_NOOP = 0x800b5c10, 0x801082d8, 0x800a2df8   # --titlefix gate: menus.py state-table [6] = exst (exopt,
+GATE_ST6, GATE_EXST, GATE_NOOP = 0x800b5c10, (__import__("ps23").EXGUARD if menus.PS23 else 0x801082d8), 0x800a2df8   # --ps23: [6] = ps23.EXGUARD   # --titlefix gate: menus.py state-table [6] = exst (exopt,
                                                                        # slack start), the stock no-op handler (parts() asserts)
 # --modreload: the attract intro animation buffers over 0x80102e14-0x8010d614 (OPDEMO's top, the slack, the module) and the
 # menu entered from it does not read OPDEMO.ARC again.  The core reads the copy's tail (from the sector holding the end of the
@@ -163,7 +163,7 @@ def duo_seg(read_exe):
     assert u32(0x8006b98c) == 0x80033298, "team-super table entry 2 not stock"
     assert u32(0x80023974) == 0x0c011449, "cut-in load call 0x80023974 not stock"
     assert u32(0x80023b48) == 0x0c008e8c, "cut-in end call 0x80023b48 not stock"
-    assert (u32(0x8002dc68), u32(0x8002dc6c)) == (0x~~~~~~~~, 0x~~~~~~~~), "input routine entry not stock"
+    assert (u32(0x8002dc68), u32(0x8002dc6c)) == (0x3c028008, 0x9042bdc8), "input routine entry not stock"
     cpup = int(os.environ.get("DUO_CPUP", "164"))           # chance per eligible CPU frame, / 65536
     code, sy = gas(open(os.path.join(HERE, "duofix.S")).read(), DUO_AT, {"CPUP": cpup, "MOVEMAX": int(os.environ.get("DUO_MOVEMAX", "0x10"), 0)})
     assert DUO_AT + len(code) <= DUO_END, "duofix.S %d B > span" % len(code)
@@ -189,8 +189,8 @@ def vx_seg(read_exe):
     u32 = lambda a: struct.unpack("<I", read_exe(a, 4))[0]
     assert u32(0x80031fbc) == 0x80e20000 and u32(0x80031fc0) == 0, "controller site 0x80031fbc not stock"
     assert u32(0x80056088) == 0x0c015f23, "tag check site 0x80056088 not stock (%08x)" % u32(0x80056088)
-    assert (u32(0x80031e9c), u32(0x80031ea0)) == (0x~~~~~~~~, 0x~~~~~~~~), "controller wrapper entry not stock"
-    assert (u32(0x80055fa8), u32(0x80055fac)) == (0x~~~~~~~~, 0x~~~~~~~~), "tag check entry not stock"
+    assert (u32(0x80031e9c), u32(0x80031ea0)) == (0x3c028008, 0x8042b75d), "controller wrapper entry not stock"
+    assert (u32(0x80055fa8), u32(0x80055fac)) == (0x3c028008, 0x8042b75d), "tag check entry not stock"
     code, sy = gas(open(os.path.join(HERE, "vx.S")).read(), VX_AT)               # VXS fixed at VXG_AT (vxg.S starts with it)
     gcode, gsy = gas(open(os.path.join(HERE, "vxg.S")).read(), VXG_AT, {"VXSTART": sy["vx_start"]})
     assert VXG_AT + len(gcode) <= VXG_END and gsy["VXS"] == VXG_AT
@@ -208,12 +208,12 @@ def vx_seg(read_exe):
             fh.append((0x80047b84, 0x0C000000 | (fsy["vx_flash"] >> 2 & 0x3FFFFFF)))
         if "--vxskip" in sys.argv:               # hooks: the frameskip.py catch-up sites (stock words asserted)
             assert "--frameskip" not in sys.argv or "--nofskip" in sys.argv, "--vxskip: FRAME SKIP hooks must be off"
-            assert (u32(0x80022d74), u32(0x80022ecc), u32(0x80022ed0)) == (0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~), "catch-up sites not stock"
+            assert (u32(0x80022d74), u32(0x80022ecc), u32(0x80022ed0)) == (0x8042b745, 0x00021403, 0x24030001), "catch-up sites not stock"
             fh += [(0x80022d74, 0x0C000000 | (fsy["vs_gate"] >> 2 & 0x3FFFFFF)),
                    (0x80022ecc, 0x0C000000 | (fsy["vs_lag"] >> 2 & 0x3FFFFFF)), (0x80022ed0, 0x00021403)]
         extra = [tuple(fh), (VXF_AT, fcode)]
     if os.environ.get("VX_DEBUG") == "1":        # emulator-only: set-move logger (a0, a1, ra) for moves 0x40 / 0x2a at 0x8000C100
-        assert (u32(0x8003d04c), u32(0x8003d050)) == (0x~~~~~~~~, 0x~~~~~~~~)
+        assert (u32(0x8003d04c), u32(0x8003d050)) == (0x3c028008, 0x8042b75d)
         dsrc = """
 dbg:    addiu $k0, $zero, 0x40
         beq   $a1, $k0, 1f
@@ -305,7 +305,7 @@ def spurd_wrap(read_exe):
     sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "..", "..", "tools")); from mipsasm import Asm
     u32 = lambda a: struct.unpack("<I", read_exe(a, 4))[0]
     w0, w1 = u32(SPURD), u32(SPURD + 4)
-    assert (w0, w1) == (0x~~~~~~~~, 0x~~~~~~~~), ("SpuRead prologue not stock", hex(w0), hex(w1))
+    assert (w0, w1) == (0x27bdffe0, 0xafb10014), ("SpuRead prologue not stock", hex(w0), hex(w1))
     a = Asm(SPURD_WRAP)
     a.addiu("$sp", "$sp", -8); a.sw("$ra", 4, "$sp")
     jl = lambda lab: a._i(lambda pc, L: 0x0C000000 | (L[lab] >> 2 & 0x3FFFFFF))

@@ -26,7 +26,9 @@ typedef unsigned char u8;
 #define SPUWRITE    ((void (*)(void *, u32))0x80011668u)
 #define SPUWAIT     ((int (*)(int))0x80011720u)
 #define DIRBUF      0x801e0000u
-#define DIRSIZE     6144u
+#ifndef DIRSIZE
+#define DIRSIZE     6144u      /* --rdz: 8192 (tools/sndpatch.py, the decoder tools/snd/rdzx.c) */
+#endif
 #define CODEOFF     0x7e0u
 #define MAGIC       0x31535658u         /* "XVS1" */
 #define NB          19                  /* characters 0..17, 18 = XS_MAIN */

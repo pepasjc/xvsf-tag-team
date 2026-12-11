@@ -39,11 +39,42 @@ ORG, LIMIT = 0x8003d8e0, 0x8003d9c0
 HOOK_AT, HOOK_ORIG = 0x80051754, 0x0C0193A7          # jal 0x80064e9c (delay slot: sh zero,0x4408(v0))
 FLAG, MODE, MASK, HUMANS = 0x800250c7, 0x800250ac, 0x800250c0, 0x80070a91
 
+HERO = False      # (1.2 --hero, mktag.py) HERO BATTLE (mode 5) gets the tag rules too: build_hero() (needs the meter's MCOPY tail)
 ORIG = {HOOK_AT: HOOK_ORIG, 0x80064e9c: 0x3C038007, 0x80064ea0: 0x24020001, 0x80064ea4: 0x03E00008, 0x80064ea8: 0xA46202BC}
+
+
+def build_hero(tail):
+    """(1.2 --hero) the same switch for modes 0, 1, 2 and 5 (HERO BATTLE); 15 words, falls through into the tail (meter.py
+    MCOPY, which starts right behind the stub and returns for us), so the stub needs no jump.  The mode test is
+    (1 << mode) & 0x27 (bits 0, 1, 2, 5) and the mode byte is read with its load-delay slot filled (build(): the
+    sltiu right after `lb t1` sees the stale t1 on the R3000; the tag loader's own mode gate is the one that decides
+    there).  Demo (no human) -> 1, as build()."""
+    assert tail == ORG + 60, "--hero: the stub falls through into the meter's MCOPY (needs --meter)"
+    a = Asm(ORG)
+    a.label("stub")
+    a.lui("$t0", MASK >> 16)
+    a.lb("$t1", MODE & 0xFFFF, "$t0")             # menu mode
+    a.lui("$v1", 0x8007)                          # (load delay)
+    a.addiu("$v0", "$zero", 1)
+    a.sh("$v0", 0x2bc, "$v1")                     # the replaced call 0x80064e9c: 0x800702bc = 1
+    a.word(0x04 | 9 << 21 | 2 << 16 | 11 << 11)   # sllv t3, v0, t1: 1 << mode
+    a.andi("$t3", "$t3", 0x27)                    # BATTLE 0, VERSUS 1, TRAINING 2, HERO BATTLE 5
+    a.lbu("$t2", HUMANS & 0xFFFF, "$v1")          # human players; 0 = attract demo
+    a.beq("$t3", "$zero", "end")                  # other modes: flag untouched (CROSS OVER is native)
+    a.lw("$t4", MASK & 0xFFFF, "$t0")             # reduced-partner mask: bit per cut-down character
+    a.sltiu("$t2", "$t2", 1)                      # demo -> stock rules
+    a.sltu("$t4", "$zero", "$t4")                 # some partner cut down -> stock rules
+    a.or_("$t4", "$t4", "$t2")
+    a.sb("$t4", FLAG & 0xFFFF, "$t0")
+    a.nop()
+    a.label("end")                                # = tail
+    return a
 
 
 def build(tail=None):
     """tail: address to jump to instead of returning (tools/speed/meter.py MCOPY; it returns for us)"""
+    if HERO:
+        return build_hero(tail)
     a = Asm(ORG)
     a.label("stub")
     a.lui("$v1", 0x8007)
@@ -72,6 +103,7 @@ def build(tail=None):
 def assemble(tail=None):
     a = build(tail); code = a.assemble()
     assert ORG + len(code) <= LIMIT, f"stub too big: {len(code)}"
+    assert not HERO or ORG + len(code) == tail
     return a, code
 
 

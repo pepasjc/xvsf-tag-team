@@ -12,6 +12,7 @@
  * Entry table: as snd.c (slots of banks 1-4 re-partitioned per battle, the rest to OVF, its unload hook installed by
  * snd_reset).  COMMON = ours while entry 0's spare byte is SN8_MARK (the main menu reloads the stock COMMON). */
 #include "s8/s8.h"
+#include "../../../../common/jingle/jgwait.h"
 
 #define TAB        ((u8 *)0x8007d330u)
 #define IDTAB      ((u8 **)0x8007e220u)
@@ -105,6 +106,7 @@ static void upload(int b, const struct sn8 *f, u32 spu)
     FB18[b] = n < cap ? n : cap;
     CD48[b] = spu; CD60[b] = f->samp;
     if (f->samp) {
+        JG_WAIT(spu, f->samp);                  /* --vscut: not over the VS jingle (common/jingle/jgwait.h) */
         ST->self = 1;
         SPUW(spu, (u8 *)bank + (u32)(n + 1) * 20, f->samp);
         ST->self = 0;

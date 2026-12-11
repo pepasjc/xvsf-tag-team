@@ -310,7 +310,8 @@ def decoder(addr=0x801fd808):
     import importlib.util, re, subprocess
     spec = importlib.util.spec_from_file_location("dlib", os.path.join(ROOT, "tools", "speed", "decode", "dlib.py"))
     dl = importlib.util.module_from_spec(spec); spec.loader.exec_module(dl)
-    src = os.path.join(HERE, "dsadec.S"); od = os.path.join(ROOT, "work", "dsp_obj")
+    src = os.path.join(os.path.dirname(__import__('pepa.engines.capcom_dsp', fromlist=['x']).__file__), "dsadec.S")   # (decoder source: pepa.engines.capcom_dsp)
+    od = os.path.join(ROOT, "work", "dsp_obj")
     code, sym = dl.assemble(src, addr, outdir=od)
     code2, _ = dl.assemble(src, addr ^ 0x00100000, outdir=od)
     assert code == code2, "dsadec.S is not position-independent"

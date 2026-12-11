@@ -3,8 +3,9 @@
  *
  * It loads Pyodide (CPython compiled to WebAssembly), unpacks the bundle (the project's own Python build pipelines:
  * builder/xvb for X-Men vs. Street Fighter, builder/mshb for Marvel Super Heroes vs. Street Fighter, and the tools
- * they run), mounts the user's files READ-ONLY through WORKERFS - they are read in slices on demand and never copied
- * into memory - and runs the same pipeline as builder/build.py.  The hot loops run as JavaScript (kernels*.js)
+ * they run), copies the user's files once when they are picked (a snapshot in memory or in the browser's private
+ * storage: the picked File itself can stop being readable during a long build, issue #26), mounts the copies READ-ONLY
+ * through WORKERFS (read in slices on demand) and runs the same pipeline as builder/build.py.  The hot loops run as JavaScript (kernels*.js)
  * instead of numba.  Which game: builder/games.py, from the files on the disc.
  *
  * Long independent jobs run in sub-workers (the same script, started from self.location):
@@ -21,7 +22,7 @@
  *                {type:"progress", stage, frac, text} {type:"log", line} {type:"done", ...} {type:"error", message}
  * Sub-worker:    {type:"snd_encode", i, x:Int32Array, prm:[nblk, s1, s2, K, M, B, R]} -> {type:"snd_done", i, out}
  *                {type:"spr_init", pyodide, bundle} -> {type:"spr_ready"};  {type:"spr_job", i, tier, char, data} -> {type:"spr_done", i, out}
- *                {type:"arc_job", i, disc:File, arcade:[File]} -> {type:"arc_done", i, ok, message, files:{name: bytes}}
+ *                {type:"arc_job", i, disc:File, arcade:[File], flags} (the snapshots, posted by reference) -> {type:"arc_done", i, ok, message, files:{name: bytes}}
  *                {type:"snd_char", i, char, data:PLxx_10.A0} -> {type:"snd_char_done", i, files:{bank cache file: bytes}}
  * Cancelling = the page terminates the worker (and with it its sub-workers) and starts a new one.
  */
@@ -29,6 +30,12 @@
 let py = null, web = null, mweb = null, vweb = null, games = null, cfg = null, zopfliReady = false;
 let mountSeq = 0, discPath = null;
 let disc = null, discInfo = null, arcade = [], arcadeFiles = [], game = null;
+let xvkc = null;                              // the C kernels (xvk_wasm.js) when this worker uses them
+let xvkcInst = null;
+function cKernels() { if (!xvkcInst) xvkcInst = XVKC.create(XVKC.fromBase64(XVKC_WASM_B64)); return xvkcInst; }
+let mvkcInst = null;                          // (cpoc) MvC: builder/mvcb/ckernels (src/mvk.wasm); ?ckmvc=0 turns it off
+function mvcCk() { return typeof MVKC_WASM_B64 === "string" && typeof XVKC_WASM_B64 === "string" && !(cfg && cfg.pool && (cfg.pool.ck === false || cfg.pool.ckmvc === false)); }
+function mvKernels() { if (!mvkcInst) mvkcInst = XVKC.create(XVKC.fromBase64(MVKC_WASM_B64)); return mvkcInst; }
 let replyPort = null;                         // a sub-worker answers through the port the page gave it
 const post = (m, t) => (replyPort || self).postMessage(m, t || []);
 
@@ -52,11 +59,141 @@ function spawnSub() {
 // the builders strip the prefix)
 const arcName = (f, i) => "set" + i + "_" + String(f.name || "set.zip").replace(/[^A-Za-z0-9._-]/g, "_").replace(/(\.zip)?$/i, ".zip");
 function mount(dir, items) {
-  // items: [{name, data: File}]; WORKERFS reads them with FileReaderSync, slice by slice
+  // items: [{name, data: snapshot File}]; WORKERFS reads them with FileReaderSync, slice by slice
   try { py.FS.unmount(dir); } catch (e) { /* not mounted yet */ }
   try { py.FS.mkdir(dir); } catch (e) { /* exists */ }
   py.FS.mount(py.FS.filesystems.WORKERFS, { blobs: items }, dir);
 }
+
+/* ---------------------------------------------------------------- snapshots of the user's files */
+// (2026-12-03, issue #26) The File the user picked is only a handle: the browser reads it from its folder on every
+// access, and a build of an hour lost it ("readAsArrayBuffer on FileReaderSync: A requested file or directory could not
+// be found": a cloud-synced / USB / network folder, the file touched, sleep, a dropped permission).  So every file is
+// copied once, right when it is picked, and everything after that (verification, the build, the sub-workers, the
+// image handed back) reads only the copy:
+//   memory: a Blob put together from chunks (the browser keeps big Blobs in its blob store, paged to disk when large;
+//           it is posted to the sub-workers by reference, never duplicated);
+//   OPFS:   the browser's private storage (navigator.storage.getDirectory), on disk; first choice on a device that
+//           reports 4 GB or less (navigator.deviceMemory) for a big file, the fallback when the memory copy fails.
+// A copy keeps the File interface (name, size, slice), so the rest of the worker does not change.
+const SNAP_CHUNK = 16 << 20, SNAP_FOLD = 128 << 20, SNAP_DIR = "xvsf-snapshots", SNAP_STALE_MS = 24 * 3600e3;
+const snapHeld = {};                          // slot ("disc" / "arcade") -> [{name, release}] of this worker's OPFS copies
+
+class SourceError extends Error {}            // reading the user's file failed (as opposed to storing the copy)
+
+async function readChunk(file, a, b) {
+  try { return await file.slice(a, b).arrayBuffer(); }
+  catch (e) { throw new SourceError(String((e && e.message) || e)); }
+}
+
+async function snapMemory(file, onFrac) {
+  // chunks folded into a Blob every SNAP_FOLD bytes: the worker holds at most SNAP_FOLD of loose chunks
+  let acc = new Blob([]), parts = [], loose = 0;
+  for (let a = 0; a < file.size; a += SNAP_CHUNK) {
+    const buf = await readChunk(file, a, Math.min(file.size, a + SNAP_CHUNK));
+    parts.push(buf); loose += buf.byteLength;
+    if (loose >= SNAP_FOLD) { acc = new Blob([acc, ...parts]); parts = []; loose = 0; }
+    onFrac(Math.min(1, (a + SNAP_CHUNK) / file.size));
+  }
+  acc = new Blob([acc, ...parts]);
+  if (acc.size !== file.size) throw new Error("the copy in memory has " + acc.size + " bytes, the file " + file.size);
+  // a Blob the browser could not store (its blob store full, e.g. in a private window) fails on every read: try one
+  // here, so that it falls back to OPFS instead of failing inside Python later
+  if (file.size) { await acc.slice(0, 1).arrayBuffer(); await acc.slice(file.size - 1).arrayBuffer(); }
+  return new File([acc], file.name, { lastModified: file.lastModified || 0 });
+}
+
+const lockName = (name) => SNAP_DIR + "/" + name;
+async function snapCleanup(dir) {
+  // copies left by closed tabs: removed unless a live worker holds their lock (no Web Locks: older than a day)
+  const names = [];
+  try { for await (const [name] of dir.entries()) names.push(name); } catch (e) { return; }
+  for (const name of names) {
+    try {
+      if (self.navigator && navigator.locks) {
+        await navigator.locks.request(lockName(name), { ifAvailable: true }, async (lock) => { if (lock) await dir.removeEntry(name); });
+      } else if (Date.now() - (parseInt(name, 10) || 0) > SNAP_STALE_MS) await dir.removeEntry(name);
+    } catch (e) { /* in use, or gone */ }
+  }
+}
+
+async function snapOpfs(file, onFrac, slot) {
+  if (!(self.navigator && navigator.storage && navigator.storage.getDirectory)) throw new Error("no browser storage (OPFS) here");
+  if (navigator.storage.estimate) {
+    const q = await navigator.storage.estimate();
+    if (q && q.quota && q.quota - (q.usage || 0) < file.size + (64 << 20)) throw new Error("not enough browser storage for " + file.size + " bytes");
+  }
+  const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(SNAP_DIR, { create: true });
+  await snapCleanup(dir);
+  const name = Date.now() + "-" + Math.random().toString(36).slice(2, 10) + "-" + slot;
+  let release = () => {};
+  if (navigator.locks) {                        // held while this worker lives (or until the copy is dropped)
+    await new Promise((got) => navigator.locks.request(lockName(name), () => { got(); return new Promise((r) => { release = r; }); }));
+  }
+  (snapHeld[slot] = snapHeld[slot] || []).push({ name, release });
+  const fh = await dir.getFileHandle(name, { create: true });
+  if (fh.createWritable) {
+    const w = await fh.createWritable();
+    try {
+      for (let a = 0; a < file.size; a += SNAP_CHUNK) {
+        await w.write(await readChunk(file, a, Math.min(file.size, a + SNAP_CHUNK)));
+        onFrac(Math.min(1, (a + SNAP_CHUNK) / file.size));
+      }
+      await w.close();
+    } catch (e) { try { await w.abort(); } catch (e2) { /* closed */ } throw e; }
+  } else {                                      // (Safari before 18: only the synchronous handle, in a worker)
+    const h = await fh.createSyncAccessHandle();
+    try {
+      h.truncate(0);
+      for (let a = 0; a < file.size; a += SNAP_CHUNK) {
+        const u8 = new Uint8Array(await readChunk(file, a, Math.min(file.size, a + SNAP_CHUNK)));
+        if (h.write(u8, { at: a }) !== u8.length) throw new Error("short write to browser storage");
+        onFrac(Math.min(1, (a + SNAP_CHUNK) / file.size));
+      }
+      h.flush();
+    } finally { h.close(); }
+  }
+  const f = await fh.getFile();
+  if (f.size !== file.size) throw new Error("the copy in browser storage has " + f.size + " bytes, the file " + file.size);
+  return new File([f], file.name, { lastModified: file.lastModified || 0 });
+}
+
+async function snapDrop(slot) {
+  // this worker's OPFS copies of a slot are no longer needed (a new file was picked)
+  const held = snapHeld[slot] || []; delete snapHeld[slot];
+  if (!held.length) return;
+  let dir = null;
+  try { dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(SNAP_DIR, { create: true }); } catch (e) { /* none */ }
+  for (const { name, release } of held) { release(); try { if (dir) await dir.removeEntry(name); } catch (e) { /* gone */ } }
+}
+
+function snapOrder(size) {
+  const forced = ((cfg && cfg.pool) || {}).snap;       // (tests: ?snap=opfs / ?snap=memory)
+  if (forced === "opfs" || forced === "memory") return forced === "opfs" ? ["opfs", "memory"] : ["memory", "opfs"];
+  const mem = (self.navigator && navigator.deviceMemory) || 8;
+  return mem <= 4 && size > (64 << 20) ? ["opfs", "memory"] : ["memory", "opfs"];
+}
+
+async function snapshot(file, slot, onFrac) {
+  // -> a File that stays readable for the whole build, or throws an Error with a message for the user
+  const why = [];
+  for (const how of snapOrder(file.size)) {
+    try {
+      onFrac(0);
+      return how === "memory" ? await snapMemory(file, onFrac) : await snapOpfs(file, onFrac, slot);
+    } catch (e) {
+      if (e instanceof SourceError) {
+        throw new Error("The browser could not read " + file.name + " (" + e.message + "). This happens with files in a cloud-synced, " +
+          "network or USB folder, or when the file changed after it was picked. Copy the file to a local drive, then pick it again.");
+      }
+      why.push(how + ": " + String((e && e.message) || e));
+      if (how === "opfs") await snapDrop(slot);          // a partial copy
+    }
+  }
+  throw new Error("The page could not make its working copy of " + file.name + " (" + why.join("; ") + "). Close other tabs to free " +
+    "memory, or copy the file to a local drive and pick it again.");
+}
+
 
 async function loadRuntime(pyodideUrl, bundle, quiet) {
   if (!quiet) post({ type: "status", text: "Loading the Python runtime" });
@@ -75,6 +212,11 @@ async function init(c) {
   py = await loadRuntime(cfg.pyodide, cfg.bundle.slice(0), false);
   web = py.pyimport("xvb.web");
   web.use_js_kernels(XVK.forPyodide());
+  if (!(cfg.pool && cfg.pool.ck === false)) {   // the C kernels (WebAssembly) are required: no slow fallback, an error at once (?ck=0: test switch only)
+    if (typeof WebAssembly !== "object" || typeof XVKC_WASM_B64 !== "string" || typeof MVKC_WASM_B64 !== "string")
+      throw new Error("The page's WebAssembly kernels are missing or this browser cannot run WebAssembly: the build cannot start. Please report it.");
+    xvkc = cKernels();
+  }
   mweb = py.pyimport("mshb.web");
   mweb.use_js_kernels(MSK.forPyodide(), XVK.forPyodide());
   if (py.FS.analyzePath("/xvsf/builder/mvcb/web.py").exists) {          // MvC (builder/mvcb): before games (it enables the game there)
@@ -95,24 +237,43 @@ async function needZopfli() {
   zopfliReady = true;
 }
 
-function verifyDisc(file) {
-  disc = file; discInfo = null; game = null;
-  discPath = "/in" + (++mountSeq);              // a new mount point per file: no unmount of a file Python may still hold
-  mount(discPath, [{ name: "disc.bin", data: file }]);
-  discPath += "/disc.bin";
-  let last = 0;
-  const r = JSON.parse(games.identify_web(discPath, (f) => { const t = Date.now(); if (t - last > 100) { last = t; post({ type: "progress", stage: "hash", frac: f }); } }));
+let discMount = null, arcMount = null;
+function unmountOld(dir) {
+  // the mount of a file picked before: its snapshot can go (an open handle Python may still hold keeps reading it)
+  if (dir) try { py.FS.unmount(dir); } catch (e) { /* not mounted */ }
+}
+
+async function verifyDisc(file) {
+  disc = null; discInfo = null; game = null;
+  unmountOld(discMount); discMount = null; discPath = null;
+  await snapDrop("disc");
+  // the copy first (the first half of the progress bar), then the identification reads only the copy
+  let lastS = 0;
+  const frac = (f) => { const t = Date.now(); if (t - lastS > 100 || f >= 1) { lastS = t; post({ type: "progress", stage: "hash", frac: f }); } };
+  let snap;
+  try { snap = await snapshot(file, "disc", (f) => frac(0.5 * f)); }
+  catch (e) { post({ type: "disc", result: { status: "unreadable", message: String((e && e.message) || e) } }); return; }
+  disc = snap;
+  discMount = "/in" + (++mountSeq);             // a new mount point per file
+  mount(discMount, [{ name: "disc.bin", data: snap }]);
+  discPath = discMount + "/disc.bin";
+  const r = JSON.parse(games.identify_web(discPath, (f) => frac(0.5 + 0.5 * f)));
   game = r.game || null;
   if (r.status === "ok") discInfo = r;
   post({ type: "disc", result: r });
 }
 
-function verifyArcade(files) {
+async function verifyArcade(files) {
   arcade = []; arcadeFiles = [];
+  unmountOld(arcMount); arcMount = null;
+  await snapDrop("arcade");
   if (!files.length) { post({ type: "arcade", result: { status: "none" } }); return; }
-  const dir = "/arc" + (++mountSeq);
-  mount(dir, files.map((f, i) => ({ name: arcName(f, i), data: f })));
-  const paths = files.map((f, i) => dir + "/" + arcName(f, i));
+  const snaps = [];
+  try { for (const f of files) snaps.push(await snapshot(f, "arcade", () => {})); }
+  catch (e) { await snapDrop("arcade"); post({ type: "arcade", result: { status: "unreadable", message: String((e && e.message) || e) } }); return; }
+  const dir = arcMount = "/arc" + (++mountSeq);
+  mount(dir, snaps.map((f, i) => ({ name: arcName(f, i), data: f })));
+  const paths = snaps.map((f, i) => dir + "/" + arcName(f, i));
   // the set belongs to the game of the disc; before a disc is recognised, the first game that accepts it
   let r = null;
   for (const g of game ? [game] : (vweb ? ["xvsf", "mshvsf", "mvc"] : ["xvsf", "mshvsf"])) {
@@ -121,7 +282,7 @@ function verifyArcade(files) {
   }
   if (!game && r.status !== "ok") r.message = "This is not an arcade ROM set of X-Men vs. Street Fighter" + (vweb ? ", Marvel Super Heroes vs. Street Fighter or Marvel vs. Capcom. " : " or Marvel Super Heroes vs. Street Fighter. ") + r.message;
   files.forEach((f, i) => { r.message = r.message.split(paths[i]).join(f.name); });       // messages name the user's file, not the mount point
-  if (r.status === "ok") { arcade = paths; arcadeFiles = files; }
+  if (r.status === "ok") { arcade = paths; arcadeFiles = snaps; }
   post({ type: "arcade", result: r });
 }
 
@@ -154,7 +315,7 @@ function soundParallel(meta, inputs, onDone, n) {
     const give = (w) => {
       if (next >= order.length) return;
       const i = order[next++], m = meta[i], x = inputs.slice(m[1], m[1] + m[2]);
-      w.postMessage({ type: "snd_encode", i, x, prm: m.slice(3) }, [x.buffer]);
+      w.postMessage({ type: "snd_encode", i, x, prm: m.slice(3), ck: !!xvkc }, [x.buffer]);
     };
     for (let k = 0; k < Math.min(n, order.length); k++) {
       const w = spawnSub();
@@ -168,6 +329,44 @@ function soundParallel(meta, inputs, onDone, n) {
       subs.push(w); give(w);
     }
   });
+}
+
+function encoderPool(n) {
+  // C encoder sub-workers that take jobs as they come: add(meta, inputs) -> Promise of the chunk's ADPCM blocks
+  // (concatenated in meta order, as soundParallel); longest jobs of the queue first
+  const subs = [], queue = [], t0 = Date.now(); let last = 0, failed = null;
+  const give = (w) => {
+    if (w.busy || !queue.length) return;
+    let bi = 0; for (let i = 1; i < queue.length; i++) if (queue[i].m[2] > queue[bi].m[2]) bi = i;
+    const j = queue.splice(bi, 1)[0]; w.busy = j;
+    w.postMessage({ type: "snd_encode", i: 0, x: j.x, prm: j.m.slice(3), ck: true }, [j.x.buffer]);
+  };
+  for (let k = 0; k < n; k++) {
+    const w = spawnSub(); w.busy = null;
+    w.onmessage = (ev) => {
+      const r = ev.data, j = w.busy; w.busy = null;
+      if (r.type !== "snd_done") { failed = new Error("sound sub-worker: " + (r.message || r.type)); j.c.rej(failed); return; }
+      j.c.out.set(r.out, j.o); last = Date.now() - t0;
+      if (--j.c.left === 0) j.c.res(j.c.out);
+      give(w);
+    };
+    w.onerror = (ev) => { failed = new Error("sound sub-worker: " + (ev.message || "error")); if (w.busy) w.busy.c.rej(failed); };
+    subs.push(w);
+  }
+  return {
+    add(meta, inputs) {
+      if (failed) return Promise.reject(failed);
+      let total = 0; const offs = meta.map((m) => { const o = total; total += 16 * m[3]; return o; });
+      const c = { out: new Uint8Array(total), left: meta.length };
+      const p = new Promise((res, rej) => { c.res = res; c.rej = rej; });
+      p.catch(() => {});                                            // (awaited later: no unhandled rejection meanwhile)
+      meta.forEach((m, i) => queue.push({ m, x: inputs.slice(m[1], m[1] + m[2]), o: offs[i], c }));
+      for (const w of subs) give(w);
+      return p;
+    },
+    close() { subs.forEach((w) => w.terminate()); },
+    lastDone: () => last,
+  };
 }
 
 function pyParallel(jobs, onResult, onDone, n) {
@@ -184,7 +383,7 @@ function pyParallel(jobs, onResult, onDone, n) {
       if (j.kind === "spr") { const data = j.data(); w.postMessage({ type: "spr_job", i, tier: j.tier, char: j.char, data }, [data.buffer]); }
       else if (j.kind === "snd") { const data = j.data(); w.postMessage({ type: "snd_char", i, char: j.char, data }, [data.buffer]); }
       else if (j.kind === "msnd") { const data = j.data(); w.postMessage({ type: "msnd", i, name: j.name, env: j.env, data }, [data.buffer]); }
-      else w.postMessage({ type: "arc_job", i, disc: j.disc, arcade: j.arcade });
+      else w.postMessage({ type: "arc_job", i, disc: j.disc, arcade: j.arcade, flags: j.flags || [] });
     };
     for (let k = 0; k < Math.min(n, jobs.length); k++) {
       const w = spawnSub();
@@ -199,7 +398,7 @@ function pyParallel(jobs, onResult, onDone, n) {
       };
       w.onerror = (ev) => fail(ev.message || "error");
       subs.push(w);
-      w.postMessage({ type: "spr_init", pyodide: cfg.pyodide, bundle: cfg.bundle.slice(0), game });
+      w.postMessage({ type: "spr_init", pyodide: cfg.pyodide, bundle: cfg.bundle.slice(0), game, ck: !!xvkc && game === "mshvsf" && !(cfg.pool && cfg.pool.ckmsh === false) });
     }
   });
 }
@@ -220,6 +419,7 @@ function adpcmEncoder() {
   return adpcmWasm;
 }
 function sndEncode(m) {
+  if (m.ck) { const out = cKernels().sndEncode(m.x, m.prm); post({ type: "snd_done", i: m.i, out }, [out.buffer]); return; }   // the C kernel
   const [nblk, s1, s2, K, M, B, R] = m.prm, out = new Uint8Array(16 * nblk);
   const E = adpcmEncoder();
   if (E && m.x.length <= E.max_samples()) {
@@ -239,9 +439,11 @@ async function sprInit(m) {
   if (m.game === "mvc") {                                           // MvC: one sound bank per job (builder/mvcb/web.py)
     sub = subPy.pyimport("mvcb.web");
     sub.use_js_kernels(MVK.forPyodide(), MSK.forPyodide(), XVK.forPyodide());
+    if (m.ck) subPy.pyimport("mvcb.ckernels").use_web(mvKernels().call, cKernels().call);   // (cpoc) MvC: the C kernels (WebAssembly)
   } else {
     sub = subPy.pyimport("mshb.web");
     sub.use_js_kernels(MSK.forPyodide(), XVK.forPyodide());
+    if (m.ck) sub.use_c_kernels(cKernels().call);                   // MSHvSF: the C kernels (WebAssembly)
   }
   post({ type: "spr_ready" });
 }
@@ -287,7 +489,7 @@ function arcJob(m) {
   mount("/in", [{ name: "disc.bin", data: m.disc }]);
   mount("/arc", m.arcade.map((f, i) => ({ name: arcName(f, i), data: f })));
   const paths = m.arcade.map((f, i) => "/arc/" + arcName(f, i));
-  const r = JSON.parse(sub.arcade_sub(JSON.stringify(paths), "/in/disc.bin", (line) => post({ type: "log", line: String(line) })));
+  const r = JSON.parse(sub.arcade_sub(JSON.stringify(paths), "/in/disc.bin", (line) => post({ type: "log", line: String(line) }), JSON.stringify(m.flags || [])));
   const files = {}, bufs = [];
   if (r.ok) for (const name of r.files) { const b = sub.arcade_file(name), u8 = b.toJs(); b.destroy(); files[name] = u8; bufs.push(u8.buffer); }
   post({ type: "arc_done", i: m.i, ok: r.ok, message: r.message || "", code: r.code || "", files }, bufs);
@@ -310,10 +512,11 @@ function makeProgress() {
 }
 const log = (line) => post({ type: "log", line: String(line) });
 
-async function buildXvsf(flags) {
+async function buildXvsf(flags, pops) {
   // the sound encoder jobs to the sub-workers, the sprites here meanwhile; then wait for the sound
-  if (arcade.length) await needZopfli();
+  // (no zopfli: the 8 MB release image packs with zlib level 9, builder/xvb/pipeline.py stage_disc8)
   const progress = makeProgress();
+  if (xvkc) web.use_c_kernels(xvkc.call);       // (here, not at init: mshb.web / mvcb.web install their JavaScript kernels into xvb.kernels too)
   web.prepare(discPath);
   const { meta, inputs } = planSound(web, discPath, JSON.stringify(arcade), JSON.stringify(flags));
   let sndDone = 0, sndTotal = meta.length, spritesDone = false;
@@ -327,13 +530,17 @@ async function buildXvsf(flags) {
     web.sound_results(JSON.stringify(meta), out);
     progress("sound", 1, "");
   }
-  return { w: web, info: JSON.parse(web.build(discPath, JSON.stringify(arcade), JSON.stringify(flags), "", discInfo.sha1, discInfo.size, progress, log)) };
+  const t0 = Date.now(), info = JSON.parse(web.build(discPath, JSON.stringify(arcade), JSON.stringify(flags), "", discInfo.sha1, discInfo.size, progress, log, !!pops));
+  log("kernels: " + (xvkc ? "C (WebAssembly)" : "JavaScript") + ", calls / seconds in the build worker: " + web.kernel_times() + " | sprites " + JSON.stringify(info.sprites || {}) + " | build " + (Date.now() - t0) / 1000 + " s");
+  return { w: web, info };
 }
 
-async function buildMsh(flags, ram8) {
+async function buildMsh(flags, ram8, pops) {
   // every long job in sub-workers that run Python themselves, longest first: the 8 MB arcade frames, the sound levels
   // (one character's bank per job), the sprite tiers (one tier of one character per job)
   const progress = makeProgress();
+  const ckm = !!xvkc && !(cfg.pool && cfg.pool.ckmsh === false);
+  if (ckm) mweb.use_c_kernels(xvkc.call);     // the C kernels (WebAssembly)
   // 1.1 8 MB with an arcade set: the arcade voices (tools/snd/sn8build.py: its peak limiter uses scipy.ndimage)
   if (arcade.length) { post({ type: "status", text: "Loading scipy" }); await py.loadPackage("scipy", { messageCallback: () => {} }); }
   progress("extract", 0, "");
@@ -341,13 +548,14 @@ async function buildMsh(flags, ram8) {
   progress("extract", 1, "");
   const bytesOf = (f) => { const b = f(), u = b.toJs(); b.destroy(); return u; };
   const jobs = [];
-  if (arcade.length) jobs.push({ kind: "arcade", disc, arcade: arcadeFiles });
-  for (let c = 0; c <= 0x17; c++) jobs.push({ kind: "snd", char: c, data: () => bytesOf(() => mweb.a0_of(c)) });     // 0x17: COMMON.SE
+  if (arcade.length) jobs.push({ kind: "arcade", disc, arcade: arcadeFiles, flags });     // (flags: 1.2 --norijp)
+  if (!ckm) for (let c = 0; c <= 0x17; c++) jobs.push({ kind: "snd", char: c, data: () => bytesOf(() => mweb.a0_of(c)) });     // 0x17: COMMON.SE
   const stock = {};
   const dataOf = (ch) => () => { if (!stock[ch]) stock[ch] = bytesOf(() => mweb.stock_dsp(ch)); return stock[ch].slice(); };
-  for (const [tier, ch] of JSON.parse(mweb.sprite_jobs())) jobs.push({ kind: "spr", tier, char: ch, data: dataOf(ch) });
+  const v8 = !!ram8 || arcade.length > 0;   // (1.2) the 2 MB image: DSM2 tiers, the 8 MB image: DSM1 tiers
+  for (const [tier, ch] of JSON.parse(mweb.sprite_jobs(v8))) jobs.push({ kind: "spr", tier, char: ch, data: dataOf(ch) });
   // sub-workers: each holds its own Pyodide (about 400 MB); up to 5
-  const nPy = poolSizes().py;
+  const ps = poolSizes(), nPy = ckm && !(cfg.pool && cfg.pool.py > 0) && ps.mem >= 8 ? Math.max(ps.py, Math.min(4, ps.cores - 2)) : ps.py;   // C path: no sound jobs here, so more sprite workers
   const count = { spr: 0, snd: 0, arcade: 0 }, total = { spr: 0, snd: 0, arcade: 0 };
   jobs.forEach((j) => total[j.kind]++);
   const report = (d) => progress("prep", d / jobs.length, "graphics " + count.spr + " of " + total.spr + ", sound " + count.snd + " of " + total.snd +
@@ -355,25 +563,50 @@ async function buildMsh(flags, ram8) {
   const tS = Date.now();
   let arcFail = null;
   report(0);
-  await pyParallel(jobs, (j, r) => {
+  const pyRun = pyParallel(jobs, (j, r) => {
     if (j.kind === "spr") mweb.sprite_put(j.tier, j.char, r.out);
     else if (j.kind === "snd") for (const [name, u8] of Object.entries(r.files)) mweb.sound_put(name, u8);
     else if (!r.ok) arcFail = r;
     else { for (const [name, u8] of Object.entries(r.files)) mweb.arcade_put(name, u8); log("arcade frames: " + Object.keys(r.files).length + " files after " + ((Date.now() - tS) / 1000).toFixed(1) + " s"); }
     count[j.kind]++;
   }, (d) => report(d), nPy);
+  // with the C kernels: the sound encoder jobs of every level of every bank (planned here, the same sample at many
+  // levels once) to light C sub-workers, one per core left; the Python sub-workers run the sprites meanwhile
+  // (each bank's jobs go out as soon as that bank is planned: the encoding overlaps the planning)
+  let enc = null, chunks = [], nJobs = 0;
+  if (ckm) {
+    const tP = Date.now();
+    const nEnc = Math.max(1, ((self.navigator && navigator.hardwareConcurrency) || 2) - 1 - nPy);
+    enc = encoderPool(nEnc);
+    const nb = mweb.sound_plan_begin();
+    try {
+      for (let c = 0; c < nb; c++) {
+        const ch = planSound({ sound_plan: () => mweb.sound_plan_bank(c) });
+        if (ch.meta.length) { chunks.push({ meta: ch.meta, out: enc.add(ch.meta, ch.inputs) }); nJobs += ch.meta.length; }
+        await new Promise((r) => setTimeout(r, 0));                  // (yield: sprite results in, next jobs out)
+      }
+    } finally { mweb.sound_plan_end(); }
+    log("sound plan: " + nJobs + " encoder jobs in " + ((Date.now() - tP) / 1000).toFixed(1) + " s, " + nEnc + " encoder sub-workers");
+  }
+  await pyRun;
+  if (enc) {
+    for (const ch of chunks) mweb.sound_results(JSON.stringify(ch.meta), await ch.out);
+    enc.close();
+    log("sound: encoder jobs done after " + ((Date.now() - tS) / 1000).toFixed(1) + " s (last at " + (enc.lastDone() / 1000).toFixed(1) + " s)");
+  }
   log("graphics + sound: " + jobs.length + " jobs in " + nPy + " sub-workers in " + ((Date.now() - tS) / 1000).toFixed(1) + " s");
   if (arcFail) return { w: mweb, info: { ok: false, code: arcFail.code, message: arcFail.message } };
-  mweb.sprites_done();
+  mweb.sprites_done(v8);
   progress("prep", 1, "");
-  return { w: mweb, info: JSON.parse(mweb.build(discPath, JSON.stringify(arcade), JSON.stringify(flags), "", discInfo.sha1, discInfo.size, progress, log, !!ram8)) };
+  return { w: mweb, info: JSON.parse(mweb.build(discPath, JSON.stringify(arcade), JSON.stringify(flags), "", discInfo.sha1, discInfo.size, progress, log, !!ram8, !!pops)) };
 }
 
-async function buildMvc() {
+async function buildMvc(pops) {
   // MvC (builder/mvcb): this worker verifies + extracts; (2026-11-27) then, all at once: the sound banks (three phases,
   // mvcSound) and the sprite tiers of the derive step on a pool of Python sub-workers, the ADPCM encoder jobs on
   // JavaScript sub-workers, the rest of the derive step here; then the build here (it finds every file made).
   // With the arcade set: arcade frames (in process) + arcade voices (tools/snd/sn8build.py: scipy)
+  if (mvcCk() && !buildMvc.ck) { py.pyimport("mvcb.ckernels").use_web(mvKernels().call, cKernels().call); buildMvc.ck = true; }   // (cpoc) the C kernels (WebAssembly)
   const progress = makeProgress();
   if (arcade.length) { post({ type: "status", text: "Loading scipy" }); await py.loadPackage("scipy", { messageCallback: () => {} }); }
   const banks = JSON.parse(vweb.prepare(discPath, JSON.stringify(arcade), discInfo.sha1, discInfo.size, progress, log));
@@ -416,7 +649,7 @@ async function buildMvc() {
     await frames;
     if (err) throw err;
   } finally { pool.close(); }
-  return { w: vweb, info: JSON.parse(vweb.build(discPath, JSON.stringify(arcade), "", discInfo.sha1, discInfo.size, progress, log)) };
+  return { w: vweb, info: JSON.parse(vweb.build(discPath, JSON.stringify(arcade), "", discInfo.sha1, discInfo.size, progress, log, !!pops)) };
 }
 
 function pyPool(n, game_) {
@@ -441,7 +674,7 @@ function pyPool(n, game_) {
       pump();
     };
     w.onerror = (ev) => { const cb = waiting[w.busy]; if (cb) cb.rej(new Error("sub-worker: " + (ev.message || "error"))); };
-    w.postMessage({ type: "spr_init", pyodide: cfg.pyodide, bundle: cfg.bundle.slice(0), game: game_ });
+    w.postMessage({ type: "spr_init", pyodide: cfg.pyodide, bundle: cfg.bundle.slice(0), game: game_, ck: game_ === "mvc" && mvcCk() });
   }
   const submit = (m, t) => new Promise((res, rej) => { m.i = ++seq; waiting[m.i] = { res, rej }; queue.push([m, t]); pump(); });
   return { submit, close: () => subs.forEach((s) => s.terminate()) };
@@ -506,16 +739,17 @@ async function mvcSound(pool, banks, progress, cores) {
       " s, all done after " + ((Date.now() - tS) / 1000).toFixed(1) + " s");
 }
 
-async function build(flags, ram8) {
+async function build(flags, ram8, pops) {
   if (!discInfo) throw new Error("no verified disc image");
   const t0 = Date.now();
-  const { w, info } = game === "mvc" ? await buildMvc() : game === "mshvsf" ? await buildMsh(flags, ram8) : await buildXvsf(flags);
+  // (2026-12-08) every image is built here, on the player's machine (hot loops in C): no pre-baked data is downloaded
+  const { w, info } = game === "mvc" ? await buildMvc(pops) : game === "mshvsf" ? await buildMsh(flags, ram8, pops) : await buildXvsf(flags, pops);
   if (!info.ok) { post({ type: "failed", code: info.code, message: info.message }); return; }
   const progress = makeProgress();
   // checksum of the result, streamed
   post({ type: "progress", stage: "digest", frac: 0, text: "" });
   const dg = JSON.parse(w.result_digest((f) => progress("digest", f, "")));
-  // the image: slices of the user's file + the sectors this build made.  A Blob of Blobs: nothing is copied.
+  // the image: slices of the snapshot of the user's file + the sectors this build made.  A Blob of Blobs: nothing is copied.
   const parts = []; let newBytes = 0;
   const n = w.result_run_count();
   for (let i = 0; i < n; i++) {
@@ -535,9 +769,9 @@ async function build(flags, ram8) {
 async function handle(m) {
   try {
     if (m.type === "init") await init(m);
-    else if (m.type === "disc") verifyDisc(m.file);
-    else if (m.type === "arcade") verifyArcade(m.files);
-    else if (m.type === "build") await build(m.flags, m.ram8);
+    else if (m.type === "disc") await verifyDisc(m.file);
+    else if (m.type === "arcade") await verifyArcade(m.files);
+    else if (m.type === "build") await build(m.flags, m.ram8, m.pops);
     else if (m.type === "snd_encode") sndEncode(m);
     else if (m.type === "spr_init") await sprInit(m);
     else if (m.type === "spr_job") sprJob(m);
@@ -552,10 +786,11 @@ async function handle(m) {
   }
 }
 
+let queue = Promise.resolve();
 self.onmessage = (ev) => {
   const m = ev.data;
   if (m.type === "port") { replyPort = m.port; replyPort.onmessage = (e) => handle(e.data); return; }      // a sub-worker
   if (m.type === "spawned") { const f = subPending[m.id]; if (f) f(m.port); else m.port.close(); return; }
   if (m.type === "suberror") { const f = subErr[m.id]; if (f) f(m.message); return; }
-  handle(m);
+  queue = queue.then(() => handle(m));       // one at a time, in order: picking a file is asynchronous now (its copy)
 };

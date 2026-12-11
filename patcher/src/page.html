@@ -59,6 +59,10 @@
     <!-- 3. what will be built (always the release image: no options) -->
     <article class="card" id="card-build">
       <h2><span class="n">3</span><span data-i18n="build.h"></span></h2>
+      <div class="targets" id="targets" role="radiogroup">
+        <label><input type="radio" name="target" value="2mb"> <span data-i18n="tgt.2mb"></span></label>
+        <label><input type="radio" name="target" value="8mb"> <span data-i18n="tgt.8mb"></span></label>
+      </div>
       <ul class="plan" id="plan"></ul>
       <div class="actions">
         <button id="go" class="primary" type="button" disabled></button>

@@ -17,14 +17,15 @@ def main(argv=None):
     ap.add_argument("--disc", required=True, help="your original disc image (.bin, or the .cue that names it)")
     ap.add_argument("--arcade", nargs="+", default=[], help="your arcade ROM set (mshvsf zip, or a clone zip followed by the mshvsf parent zip): adds the restored animation frames")
     ap.add_argument("--out", required=True, help="output directory")
-    ap.add_argument("--name", help='base name of the output files (default "%s [Tag Hack 1.1]"; "[Tag Hack 1.1 8 MB]" with --ram8, "[Tag Hack 1.1 + Restored Frames]" with an arcade set)' % pipeline.TITLE)
+    ap.add_argument("--name", help='base name of the output files (default "%s [Tag Hack 1.2]"; "[Tag Hack 1.2 8 MB]" with --ram8, "[Tag Hack 1.2 + Restored Frames]" with an arcade set, " (PS2-PS3)" added with --pops)' % pipeline.TITLE)
     ap.add_argument("--work", help="work directory to keep (re-used on the next run: sprite tiers and sound levels are cached); default: a temporary one")
     ap.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 1), help="processes for the sound encoder and the sprite encoders (default %(default)s)")
     ap.add_argument("--ram8", action="store_true", help="the 8 MB loader without an arcade set (all four characters full from upper RAM on 8 MB machines; "
                     "the image still runs on 2 MB); an arcade set implies it")
+    ap.add_argument("--pops", action="store_true", help="the PS2 / PS3 version (2 MB image whose code always takes the PS2 POPS path)")
     ap.add_argument("--no-logo", action="store_true", help="leave out the two boot cards")
     ap.add_argument("--meter", choices=["off"], default="off",
-                    help="(1.1: the meter is built but has no row; kept for compatibility)")
+                    help="(1.1 / 1.2: the meter is built but has no row; kept for compatibility)")
     ap.add_argument("--tool-flag", action="append", metavar="FLAG", help="hand FLAG to tools/tagload/mktag.py / tools/ap8/mkap8.py as it is (developers)")
     ap.add_argument("--no-achievements", action="store_true", help="leave out the built-in achievements (popup, ACHIEVEMENTS page, memory card file; games/mshvsf/docs/ACHIEVEMENTS.md), "
                     "which are part of the release image (they switch themselves off on the PS2 / PS3)")
@@ -50,11 +51,11 @@ def main(argv=None):
             state["stage"] = stage; print("* %s ..." % titles.get(stage, stage), flush=True)
     try:
         flags = pipeline.tool_flags(logo=not a.no_logo, meter=a.meter, extra=a.tool_flag or [], achievements=not a.no_achievements,
-                                    ap8=bool(a.ram8 or a.arcade))      # 2 MB = 1.1; the 8 MB loader = 1.0.1 (pipeline.RELEASE8)
+                                    ap8=bool(a.ram8 or a.arcade))      # 2 MB = m12_dsm2 (1.2 + --dsm2 --dshfast); 8 MB (--ram8 / an arcade set) = mshvsf_ap8_final5's recipe
         from xvb.pipeline import resolve_image
         disc = resolve_image(a.disc)
         info = pipeline.run(disc, work, arcade=a.arcade, flags=flags, name=a.name, jobs=a.jobs, progress=progress, log=log,
-                            sprite_ref=a.sprites_from, ap8=a.ram8)
+                            sprite_ref=a.sprites_from, ap8=a.ram8, pops=a.pops)
         ov = info["overlay"]; name = info["name"]
         print("* Writing the image ...", flush=True)
         t0 = time.time()
@@ -81,7 +82,7 @@ def main(argv=None):
         logf.flush()
         if not a.work: shutil.rmtree(work, ignore_errors=True)
     size = os.path.getsize(binpath)
-    exp = pipeline.expected(info["variant"], info.get("arcade_set"), flags)
+    exp = pipeline.expected(info["variant"], info.get("arcade_set"), list(flags) + ([pipeline.POPS_MARK] if a.pops else []))
     print("\n%s  (%d bytes, %d sectors; %d rewritten or added)" % (binpath, size, size // 2352, len(ov.dirty)))
     print("SHA-1     %s" % sha)
     if exp: print("expected  %s  %s" % (exp["sha1"], "OK - identical to the reference build" if exp["sha1"] == sha else "*** DIFFERENT ***"))

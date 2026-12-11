@@ -42,6 +42,7 @@ COPY_AT, COPY_END = 0x8014f800, 0x80150000
 HOOK_AT, HOOK_ORIG = 0x800515d0, 0x0040F809      # jalr v0 (scene handler)
 EXE_BASE, EXE_HDR = 0x80010000, 0x800
 SRC = os.path.join(HERE, "mshskip.c")
+TEAMVS_BYTE = 0x800100f0                         # mt_vsmode (tools/mtap/mtap4.py VSMODE): 0 VERSUS, 1 / 2 TEAM VERSUS
 OBJ = os.path.join(HERE, "obj")
 NOTICE = dict(NOTICE_X=131, NOTICE_Y=0xcc, NOTICE_COL=0x26, VCOUNT_ADDR=0x8001d210)   # centred (255 - 4 * 31), picture y ~199 above the gauges (MvC ~200); blue (no green in the font CLUTs); vblank counter
 
@@ -58,6 +59,8 @@ def build_c():
     open(ld, "w").write("SECTIONS { . = 0x%08x; .text : { *(.text.skip_entry) *(.text*) } .rodata : { *(.rodata*) } "
                         ".data : { *(.data*) *(.sdata*) } .bss : { *(.bss*) *(.sbss*) *(COMMON) } /DISCARD/ : { *(.comment) *(.MIPS.*) *(.reginfo) *(.pdr) *(.gnu.attributes) } }" % BASE)
     defs = ["-D%s=%d" % kv for kv in NOTICE.items()] + (["-DCYBERFIX"] if "--cyberfix" in sys.argv else [])   # 1.1: final-boss bench fix
+    if "--teamvs" in sys.argv:                 # (1.2, #26) TEAM VERSUS: START after the match = rematch (mt_vsmode, fixed slot
+        defs.append("-DTEAMVS_BYTE=%du" % TEAMVS_BYTE)   # tools/mtap/mtap4.py VSMODE)
     subprocess.check_call([gcc + "gcc", "-Os", "-G0", "-mips1", "-mno-abicalls", "-fno-pic", "-ffreestanding", "-nostdlib",
                            "-ffunction-sections", "-msoft-float", "-c", SRC, "-o", os.path.join(OBJ, "mshskip.o")] + defs)
     subprocess.check_call([gcc + "ld", "-T", ld, "-o", os.path.join(OBJ, "mshskip.elf"), os.path.join(OBJ, "mshskip.o")])

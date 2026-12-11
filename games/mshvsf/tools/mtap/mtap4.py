@@ -108,3 +108,132 @@ def sel_patches_m(c):
     oa, od = c["ovl"]
     assert oa == MOD_AT and oa + len(od) <= MOD_END
     return [(oa - SEL_BASE, od)]
+
+
+# ---- (MSHvSF 1.2) TEAM VERSUS (mktag --teamvs, replaces --vsmenu's core; games/mshvsf/docs/TEAM_VERSUS.md): common/mtap/mtteam.c
+# with mtgame.h + mtteam.h (+ mtmenu.h: the same fixed slots, row 3 = TEAM VERSUS).  mt_draw runs at the end of mt_tick (after the
+# frame begin): no draw hook.  Two places (mtteam.h MT_TIERS):
+#   EXE: the block after the fixed slots + the SDK copyright string (resident: mt_tick, mt_gate, mt_mask_v, mt_read, vars)
+#   module: the select-only code + data, in SEL.ARC in place below MOD_T_END (RAM never read by the VERSUS select, as --vsmenu's),
+#        + the source of the copy:
+#   INTR (.kc): the select + fight per-frame code, copied by mt_gate on every select frame into the unused bottom of libetc's
+#        4 KB interrupt-callback stack 0x8001d2d4-0x8001e2b4 (HookEntryInt jmp_buf at 0x8001d2d4, SP 0x8001e2b4; zeroed once at
+#        boot, deepest use seen 0x8001e164: work/teamvs intrw*.py, wwatch)
+MOD_T_END = 0x800df200                              # the module ends where --vsmenu's did (its claim 0x800de600-0x800df200)
+INTR = (0x8001d304, 0x8001de00)                     # 2,812 B (after the HookEntryInt jmp_buf); 1,204 B left above it for the
+                                                    # callbacks (3.5x the deepest use seen)
+# second link of the per-frame code at KC2_AT (m12_a4's PS2 POPS home; same span size so the packing is the same).  Since
+# m12_a6 nothing copies it; the module kept its source (EXE / SEL.ARC bytes = m12_a4d2's, PS2-proven) until the watch mode
+# (2026-12-05) needed the room: still linked (the PS1 / POPS byte-equality assert), no longer carried
+KC2_AT = (0x801fd700, 0x801fd700 + INTR[1] - INTR[0])
+SELDATA = ("tvlabs", "tvhelp", "tvtpl", "tvprim", "tvpfr", "tvdg")   # mtteam.c's select-only data -> module
+DEF_T = dict(MT_TIERS=1)
+
+
+def def_t():
+    """DEF_T + POPS_FORCE=1 from the environment (as the loader's): TEST builds whose gate acts as on PS2 POPS"""
+    d = dict(DEF_T)
+    if os.environ.get("POPS_FORCE"): d["MT_POPS_FORCE"] = 1
+    return d
+
+
+def _cfg(sizes=None):
+    """spans: fixed slots, module ("vsui" + one span per SELDATA section, back to back; sizes from a first pass), EXE"""
+    sz = sizes or {}
+    if sizes:
+        n = sz["vsui"] + sum((sz.get(t, 0) + 3) & ~3 for t in SELDATA) + ((sz[".kc"] + 3) & ~3)   # (+ the copy source)
+        mo = (MOD_T_END - n) & ~0xff
+    else:
+        mo = 0x80300000                                  # (first pass: roomy dummy module, sizes only)
+    m = [(mo, mo + (sz["vsui"] if sizes else 0x8000), "vsui")]
+    a = m[0][1]
+    for t in SELDATA:
+        n = (sz.get(t, 0x80) + 3) & ~3
+        m.append((a, a + n, t)); a += n
+    return dict(CFG, spans=[(VT9, VT8, "vmtab9"), (VT8, SELJ, "vmtab8"), (SELJ, VSMODE, "mt_sel_j"), (VSMODE, VSMODE + 4, "vsmbyte")]
+                + m + [(INTR[0], INTR[1], ".kc")]
+                + sorted([(VSMODE + 4, CFG["spans"][0][1]), (0x8001d244, 0x8001d298)], key=lambda sp: sp[1] - sp[0]),
+                keep=("mt_tick", "mt_mask_v", "mt_sel_j", ".rodata.vmtab9", ".rodata.vmtab8", ".text.kc.hdr", ".rodata.vsui.kc"), src="mtteam.c", obj="objtv", tries=3000)
+
+
+CFG_T = _cfg()
+
+
+def code_t():
+    """two passes (the module packed back to back below MOD_T_END), then the same link with the copy at KC2_AT;
+    c["exe"] [(addr, bytes)], c["ovl"] (module address, bytes: module, PS1 copy source, POPS copy source)"""
+    D = def_t()
+    c = mtpatch.code(CFG_T, D)
+    sp = lambda cfg, a: next(x for x in cfg["spans"] if x[0] <= a < x[1])
+    sizes = {sp(CFG_T, a)[2]: len(d) for a, d in c["segs"] if len(sp(CFG_T, a)) > 2}
+    cfg = _cfg(sizes); cfg["obj"] = CFG_T["obj"]
+    c = mtpatch.code(cfg, D)
+    cfp = dict(cfg, obj="objtvp", spans=[(KC2_AT[0], KC2_AT[1], ".kc") if len(x) > 2 and x[2] == ".kc" else x for x in cfg["spans"]])
+    cp = mtpatch.code(cfp, D)
+    s = c["sym"]
+    mo = cfg["spans"][4][0]
+    import struct
+    kc = [(a, d) for a, d in c["segs"] if INTR[0] <= a < INTR[1]]
+    kcp = [(a, d) for a, d in cp["segs"] if KC2_AT[0] <= a < KC2_AT[1]]
+    assert [x for x in c["segs"] if x not in kc] == [x for x in cp["segs"] if x not in kcp],         "teamvs: EXE / module bytes differ between the PS1 and the POPS link (a reference into the copy)"
+    exe = [(a, d) for a, d in c["segs"] if 0x80010000 <= a < 0x80094000 and not INTR[0] <= a < INTR[1]]
+    mod = [(a, d) for a, d in c["segs"] if mo <= a < MOD_T_END]
+    assert len(exe) + len(mod) + len(kc) == len(c["segs"]) and len(kc) == 1 and len(kcp) == 1, "teamvs: a segment outside its place"
+    mb = bytearray(max(a + len(d) for a, d in mod) - mo)
+    for a, d in mod: mb[a - mo:a - mo + len(d)] = d
+    mb += bytes(-len(mb) % 4)
+    ka, kd = kc[0]; kd = kd + bytes(-len(kd) % 4)
+    kpa, kpd = kcp[0]; kpd = kpd + bytes(-len(kpd) % 4)
+    ho, hp = s["kc_hdr"] - ka, cp["sym"]["kc_hdr"] - kpa
+    assert ka == INTR[0] and kpa == KC2_AT[0] and s["vs_magic"] == mo and 0 <= ho < len(kd) and ho == hp and len(kd) == len(kpd)
+    assert struct.unpack_from("<I", kd, ho)[0] == struct.unpack_from("<I", kpd, hp)[0] == 0x4b435356
+    vk = s["vs_kc"] - mo
+    assert mb[vk:vk + 32] == bytes(32)
+    # (watch mode, 2026-12-05: the module outgrew its room with the unused POPS-home source; mt_gate reads only the first
+    #  entry, so the second is zero and its source is no longer carried)
+    mb[vk:vk + 32] = struct.pack("<8I", mo + len(mb), ka, len(kd) // 4, ho, 0, 0, 0, 0)
+    mb += kd
+    assert mo + len(mb) <= MOD_T_END, "teamvs: module + copies %d B" % len(mb)
+    c.update(cfg=cfg, exe=exe, ovl=(mo, bytes(mb)), kernel=[], kcram=[(ka, len(kd))], kcpops=[(kpa, len(kpd))],
+             sizes=dict(exe=sum(len(d) for a, d in exe), module=len(mb) - len(kd), intr=len(kd)))
+    return c
+
+
+_CT = []
+
+
+def code_t_once():
+    if not _CT: _CT.append(code_t())
+    return _CT[0]
+
+
+def patches_t(read):
+    """-> (EXE patches, code dict); the module goes into SEL.ARC (sel_patches_t)"""
+    c = code_t_once(); cfg = c["cfg"]; s = c["sym"]
+    assert (s["vm_tab9"], s["vm_tab8"], s["mt_sel_j"], s["mt_vsmode"]) == (VT9, VT8, SELJ, VSMODE), "teamvs fixed slots"
+    for a, new, orig in c["hooks"]:
+        assert read(a, len(orig)) == orig, "teamvs: %08x not stock" % a
+    for lo, hi in cfg["strings"]:
+        d = bytearray(read(lo, hi - lo))
+        for old, new_, _, _ in cfg["tables"]:
+            if lo <= old < hi: d[old - lo:old - lo + 20] = bytes(20)
+        assert all(b == 0 or 0x09 <= b < 0x7f for b in d), "teamvs: %08x-%08x is not the stock string block" % (lo, hi)
+    for lo, hi, prefix in cfg.get("spare", ()):
+        assert read(lo, len(prefix)) == prefix, "teamvs: spare span %08x" % lo
+    moved = [(new_, read(old, 20)) for old, new_, _, _ in cfg["tables"]]
+    for a, d in c["exe"]:
+        for new_, t in moved:
+            assert a + len(d) <= new_ or a >= new_ + 20, "teamvs: code over a moved table"
+    return c["exe"] + moved + [(a, new) for a, new, _ in c["hooks"]], c
+
+
+def sel_patches_t(c, stock_sel=None):
+    """[(SEL.ARC file offset, bytes)] in place: the module"""
+    oa, od = c["ovl"]
+    assert MOD_AT - 0x2000 <= oa and oa + len(od) <= MOD_T_END
+    return [(oa - SEL_BASE, od)]
+
+
+def _stock_exe(a, n):
+    E = open(os.path.join(HERE, "..", "..", "disc", "SLUS_007.93"), "rb").read()
+    return E[0x800 + a - 0x80010000:0x800 + a - 0x80010000 + n]

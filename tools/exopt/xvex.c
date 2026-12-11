@@ -22,6 +22,7 @@ typedef void (*f_text)(const char*, int, int, int, int, int);
 #define MENU     ((volatile uint8_t*)0x80042180u)   /* +0 state, +0x12 main cursor, +0x21 pause cursor */
 #define DIRECT   (*(volatile uint8_t*)0x8003d918u)  /* text routine direct mode */
 #define SCENE    (*(volatile int16_t*)0x80042774u)  /* 8 battle */
+#define ATTRACT  (*(volatile int8_t*)0x800421adu)   /* 1 the game proper, 2 title / menu / intro, 3 attract demo */
 #define LOOPS    (*(volatile uint16_t*)0x800421b8u) /* main-loop counter */
 #define VCOUNT   (*(volatile uint16_t*)0x800220c8u) /* vblank counter */
 #define FSALLOW  (*(volatile uint8_t*)0x800421c2u)  /* the engine's present skip: allowed (set per scene; 0 in battle) */
@@ -290,7 +291,9 @@ static void sa_hold(void) {
 
 static void battle(void) {
 	if (SA) sa_hold();
+#ifndef EX_NOFS
 	FSALLOW = FS != 0;                                    /* AUTO / MAX: the engine's own present skip (lag >= 2) */
+#endif                                                    /* (EX_NOFS: FRAME SKIP OFF = the battle load's own 0) */
 	m_pics++;
 	if (SM) {
 		const uint16_t dv = (uint16_t)(VCOUNT - m_vc);
@@ -322,7 +325,9 @@ void ex_idle(void) {
 		DIRECT = 1; ex_page = (uint8_t)page(); DIRECT = 0;
 		if (!ex_page) MENU[0] = MENU[1] = MENU[2] = MENU[3] = 0;     /* back: the menu starts again */
 	}
-	if (SCENE == 8) battle();
+	if (SCENE == 8 && ATTRACT == 1) battle();   /* x15_tv6: the game leaves the scene word at 8 after TRAINING QUIT, the
+	                                               attract demo and ARCADE; on the menu / title / intro battle() turned the
+	                                               present skip off and STAGE ANIM OFF held the overlay's objects (#24, #8) */
 }
 
 /* ---------------------------------------------------------------- battle pause menu (START, then SELECT) */

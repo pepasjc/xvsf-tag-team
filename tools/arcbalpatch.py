@@ -1,13 +1,29 @@
 """ARCADE BALANCE (1.3 default; mktagdisc --noarcbal leaves it out; docs/BALANCE.md).
 
 OPTION MODE line 12 "ARCADE BALANCE  ON  OFF", default OFF, kept on the memory card with the game's own options.
-OFF = the 1.3 game (same instructions, same cycles).  ON = the arcade rules for the two differences the port gates with
+OFF = the 1.3 game (same instructions, same cycles).  ON = the arcade rules for the differences the port gates with
 its PS1-mode flag 0x8004278c (always 1 on the PS1):
 
   meter      0x80075144  meter add (obj, n): n <<= 1 when the flag is set  -> every gain doubled on the PS1
   cancel     0x8007d680  move-start check (from the command matcher 0x8007d100): with the flag set, a super may start
                          while the character is still in a special move or super (state 0x2a) once that move has hit
                          -> special -> super and super -> super chains (Gambit's three Royal Flushes in a row)
+  FULL refill 0x8007693c  (1.5) the stock HYPER COMBO GAUGE FULL rule (hidden EX OPTION; --infmeter's ON): meter add
+                         (obj, flag ? 1 : 2) every frame outside a super.  Gated too, so the refill stays +2 a frame
+                         with ARCADE BALANCE ON (1 doubled = 2 OFF, 2 undoubled = 2 ON; ungated ON gave +1)
+  team super 0x8007cecc  (1.5) Variable Combination input: with the flag set the PS1 also matches QCF + LP+LK and
+                         QCF + MP+MK (tables 0x80094ca4 / 0x80094cb4, masks 0x110 / 0x220: 0x8007cf58, 0x8007cfcc);
+                         the arcade only QCF + HP+HK (0x80094c94, 0x440) and gives a plain special for the others
+                         (FBNeo xmvsfu1d, work/x15/i_bal/vc_arc.py).  s2 = &flag is set up once (0x8007cf50/54) and
+                         read twice: 2 address words + 2 inverted branches (VC_GATE), 0 cycles
+  counter    0x8007cc4c  (1.5) Variable Counter input: the PS1 path (tools/tagpatch.py counter_stub) matches table
+                         0x80094c74 (0x770: any punch + any kick), the arcade 0x80094c64 (0x440: HP+HK only;
+                         work/x15/i_bal/ctr_arc.py / ctr_ps1.py).  ON: the stub sends a full partner to the arcade
+                         path 0x8007cc74 (partner-life test, table 0x80094c64).  counter_patches() rewrites the
+                         stub in place (same 60 bytes, + 1 word: the site's delay slot takes the stub's first load);
+                         OFF = the same decisions as tagpatch's stub (2 instructions more on the counter test);
+                         reduced partners (boss fight) keep the stock path in both settings.  CPU counters
+                         (+0xe2 = 0x7e) match both tables
 
 Each gate's `lui / lb 0x278c` reads our byte arcbal and its branch is inverted, so arcbal 0 runs the 1.3 path.
 
@@ -33,8 +49,17 @@ _jal = lambda t: 0x0C000000 | ((t >> 2) & 0x03FFFFFF)
 
 # (lui address, register, branch address, stock branch word, inverted branch word)
 GATES = [(0x80075144, 2, 0x80075150, 0x10400002, 0x14400002),       # meter doubling: beqz v0 -> bnez v0
-         (0x8007d680, 3, 0x8007d68c, 0x1060001d, 0x1460001d)]       # super cancel:   beqz v1 -> bnez v1
+         (0x8007d680, 3, 0x8007d68c, 0x1060001d, 0x1460001d),       # super cancel:   beqz v1 -> bnez v1
+         (0x80076988, 2, 0x80076994, 0x14400002, 0x10400002)]       # FULL refill:    bnez v0 -> beqz v0
 FLAG_LUI, FLAG_LB = 0x3C008004, 0x8000278C                         # lui rX,0x8004 ; lb rX,0x278c(rX)  (| rX fields)
+# 1.5 team super input (0x8007cecc): s2 = &flag (lui / addiu), two `lb v1,0(s2); beqz v1` reads -> bnez
+VC_LUI, VC_ADDIU = 0x8007cf50, 0x8007cf54                           # lui s2,0x8004 ; addiu s2,s2,0x278c
+VC_STOCK = (0x3C120000 | 0x8004, 0x26520000 | 0x278C)                   # (written as opcode | operand: no stock word pair as literals in the page bundle)
+VC_BR = [(0x8007cf60, 0x1060000d, 0x1460000d),                      # LP+LK / MP+MK patterns: beqz v1 -> bnez v1
+         (0x8007cfd4, 0x10600009, 0x14600009)]                      # the same pairs' button test (0x8007de90)
+# 1.5 variable counter (0x8007cc4c): tagpatch's counter stub + the delay slot of its site jump
+CTR_ARCADE = 0x8007cc74                                             # arcade path: partner life != 0, table 0x80094c64
+CTR_PS1 = 0x8007cca4                                                # after the displaced `lui / lb 0x80042387`: bit test, table 0x80094c74
 
 # OPDEMO.BIN option screen (same words as ap8mod.c optpatch; stock words kept XOR SK there and here)
 OPT_AT = [0x80098c1c, 0x80098c44, 0x80098c48, 0x80098c4c, 0x80098c50, 0x8009927c, 0x80099280, 0x800994a8, 0x8009908c]
@@ -49,18 +74,71 @@ SLOT = 9                                                            # spare byte
 def _hilo(a): return ((a + 0x8000) >> 16) & 0xffff, a & 0xffff
 
 
+def _ctr_site():
+    """(stub address, tagpatch's stub bytes, site jump word) as tools/tagpatch.py places them"""
+    import tagpatch
+    org = tagpatch.ORG + len(tagpatch.assemble()[1])
+    return org, tagpatch.counter_stub(org, full=True), 0x08000000 | ((org >> 2) & 0x03FFFFFF)
+
+
+def counter_stub(org, flag):
+    """tagpatch.counter_stub (full) with the ARCADE BALANCE choice; entered from `j org` at 0x8007cc9c whose delay
+    slot (0x8007cca0, was nop) loads t0 = partner.  15 words like tagpatch's.
+      reduced partner (+0x74 != 0)  -> stock PS1 path (lb 0x80042387 bit test, table 0x80094c74), as tagpatch
+      ON (flag != 0)                -> 0x8007cc74: arcade path (partner life == 0 -> no counter; table 0x80094c64)
+      OFF                           -> 0x8007cca4 with v0 = 0 (alive: table 0x80094c74) or -1 (life 0: the bit
+                                       test fails -> v0 = 0, no counter), the same results as tagpatch's stub"""
+    import tagpatch
+    hi, lo = _hilo(flag)
+    a = tagpatch.A(org)
+    a.lui("$t2", hi)
+    a.lb("$t1", 0x74, "$t0")                          # assist-only (reduced set)?
+    a.lh("$t0", 0x224, "$t0")                         # partner life
+    a.bne("$t1", "$zero", "ok")
+    a.lui("$v0", 0x8004)                              # (reduced path's displaced lui)
+    a.lbu("$t2", lo, "$t2")                           # arcbal
+    a.sltiu("$v0", "$t0", 1)
+    a.bne("$t2", "$zero", "arc")
+    a.subu("$v0", "$zero", "$v0")                     # 0 alive / -1 knocked out
+    a.j(CTR_PS1)
+    a.nop()
+    a.label("arc")
+    a.j(CTR_ARCADE)
+    a.nop()
+    a.label("ok")
+    a.j(CTR_PS1)
+    a.lb("$v0", 0x2387, "$v0")
+    return a.assemble()
+
+
+def counter_patches(flag):
+    import tagpatch
+    org, old, jw = _ctr_site()
+    new = counter_stub(org, flag)
+    assert len(new) == len(old), "arcbal: counter stub %d bytes, tagpatch's %d" % (len(new), len(old))
+    return [(org, new), (tagpatch.COUNTER_SITE + 4, struct.pack("<I", 0x8E080234))]     # lw t0,0x234(s0)
+
+
 def gate_patches(flag):
     out = []
+    hi, lo = _hilo(flag)
     for at, r, br, old, new in GATES:
-        hi, lo = _hilo(flag)
         out += [(at, struct.pack("<2I", 0x3C000000 | r << 16 | hi, 0x80000000 | r << 21 | r << 16 | lo)), (br, struct.pack("<I", new))]
-    return out
+    out += [(VC_LUI, struct.pack("<2I", 0x3C120000 | hi, 0x26520000 | lo))] + [(br, struct.pack("<I", new)) for br, old, new in VC_BR]
+    return out + counter_patches(flag)
 
 
 def check_gates(exe_read):
     for at, r, br, old, new in GATES:
         assert struct.unpack("<2I", exe_read(at, 8)) == (FLAG_LUI | r << 16, FLAG_LB | r << 21 | r << 16), "arcbal: unexpected gate at %08x" % at
         assert struct.unpack("<I", exe_read(br, 4))[0] == old, "arcbal: unexpected branch at %08x" % br
+    assert struct.unpack("<2I", exe_read(VC_LUI, 8)) == VC_STOCK, "arcbal: unexpected team super words at %08x" % VC_LUI
+    for br, old, new in VC_BR:
+        assert struct.unpack("<I", exe_read(br, 4))[0] == old, "arcbal: unexpected branch at %08x" % br
+    import tagpatch
+    org, old, jw = _ctr_site()
+    assert exe_read(org, len(old)) == old, "arcbal: tagpatch counter stub not found at %08x" % org
+    assert struct.unpack("<2I", exe_read(tagpatch.COUNTER_SITE, 8)) == (jw, 0), "arcbal: counter site not tagpatch's at %08x" % tagpatch.COUNTER_SITE
 
 
 def opt_words(bal):
@@ -134,8 +212,8 @@ def apply(f, lmap, touched, bal, optscreen=True, card=None):
     for a, w in ovl_patches(bal, optscreen, card):
         l, p = pos(a)
         f.seek(p); f.write(struct.pack("<I", w)); touched.add(l)
-    print("ARCADE BALANCE: flag %08x, optdraw %08x, optinput %08x, gates %s, OPDEMO %ssave / load%s" % (
-        bal["flag"], bal["draw"], bal["input"], " ".join("%08x" % g[0] for g in GATES), "option / " if optscreen else "(EX OPTIONS line) ",
+    print("ARCADE BALANCE: flag %08x, optdraw %08x, optinput %08x, gates %s + team super %08x + counter stub %08x, OPDEMO %ssave / load%s" % (
+        bal["flag"], bal["draw"], bal["input"], " ".join("%08x" % g[0] for g in GATES), VC_LUI, _ctr_site()[0], "option / " if optscreen else "(EX OPTIONS line) ",
         " (--excard: every EX OPTIONS row, ex_cardsv %08x / ex_cardld %08x)" % (card["ex_cardsv"], card["ex_cardld"]) if card else ""))
 
 

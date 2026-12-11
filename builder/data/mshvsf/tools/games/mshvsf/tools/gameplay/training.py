@@ -14,6 +14,11 @@ normal path - partner pick like the player's side, then done (the after-partner-
 the selection in training).  EXE 0x8004ffd4 -> `b 0x80050044`: the same for SHORT CUT.  The battle loader (tools/tagload/tagload.c, tools/ap8/ap8.c) loads both teams in full
 in TRAINING too, and tools/gameplay/tagmode.py gives TRAINING the tag rules when every partner is full.
 
+HUD (GitHub #26): the stock HUD hides the dummy's partner in TRAINING - partner name 0x80052fd0 and partner gauge
+0x80053744 skip the non-human side when mode == 2 (P1 partner: `beq humans, 2` at 0x800530e4 / 0x80053910; P2 partner:
+`beq humans, 1` at 0x80053150 / 0x80053978).  With a real dummy team those skips are nops: both partners are drawn as in
+VERSUS.
+
     patches()          [(addr, bytes)] for SLUS_007.93
     overlay_patches()  [(file, offset, bytes)] (SEL.ARC, SELECT.BIN)
     ram_overlay_patches()  [(addr, bytes)] while SELECT.BIN is resident
@@ -23,14 +28,17 @@ import struct
 OVLS = (("SEL.ARC", 0x800947d4), ("SELECT.BIN", 0x80094800))      # as tools/gameplay/cyber.py
 AT, ORIG, NEW = 0x80096e98, 0x1462017E, 0x1000017E
 EXE_AT, EXE_ORIG, EXE_NEW = 0x8004ffd4, 0x1462001B, 0x1000001B
+HUD_SKIPS = ((0x800530e4, 0x1043001F), (0x80053150, 0x10620004),     # partner name: P1 side, P2 side
+             (0x80053910, 0x1043001D), (0x80053978, 0x10620003))     # partner gauge: P1 side, P2 side
 
 
 def patches():
-    return [(EXE_AT, struct.pack("<I", EXE_NEW))]
+    return [(EXE_AT, struct.pack("<I", EXE_NEW))] + [(a, struct.pack("<I", 0)) for a, _ in HUD_SKIPS]
 
 
 def check_orig(read32):
-    assert read32(EXE_AT) == EXE_ORIG, "unexpected EXE word at %08x: %08x" % (EXE_AT, read32(EXE_AT))
+    for a, w in ((EXE_AT, EXE_ORIG),) + HUD_SKIPS:
+        assert read32(a) == w, "unexpected EXE word at %08x: %08x" % (a, read32(a))
 
 
 def ram_overlay_patches():

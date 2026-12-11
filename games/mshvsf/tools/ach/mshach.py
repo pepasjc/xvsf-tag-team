@@ -39,8 +39,115 @@ EXOPT = POPBYTE = MENUTAB = VSMENU = INFBYTE = None          # (MENUTAB: the 8-l
 SPANS = [(a, 0x80007CC0 if b == 0x80007A00 else b) for a, b in achbuild.SPANS]      # (the START skip starts at 0x80007cc0)
 
 
+# (1.2 --achhero) + the HERO BATTLE achievements (set.py HERO), appended after the 46: every existing achievement keeps
+# its id and bit; the card block (tools/ach/ach.c ra_block: bits[16], room for 128) is unchanged, and ACH_GROW makes the
+# runtime read a block of the 46-achievement builds (1.1, 1.2 betas) instead of rejecting it for its count.
+# They do not fit the release runtime (spans full: 28 B free, the 7 need 656 B more; docs/ACHIEVEMENTS.md "HERO BATTLE").
+# TESTROOM (--achroomtest, TEST images only): the ACHIEVEMENTS page is compiled out (ACH_GDIAG_NOPAGE) for the room.
+HERO = TESTROOM = False
+
+# (1.2 --achsplit) resident core + menu module.  The module rides after a copy of OPE.ARC (the menu archive the game loads
+# whole, in sector units, to ARC_BASE): a disc item after every other one, the game's file table entry FTAB_OPE points at
+# the copy with the size grown by MOD_SECTORS sectors, so the menu loads the module to MOD_AT with itself.
+ARC, ARC_BASE, ARC_FILE_SIZE = "OPE.ARC", 0x800947cc, 0x15ca94
+ARC_SECTORS = (ARC_FILE_SIZE + 2047) // 2048                     # 698 (the last one holds exopt's slack)
+MOD_AT = ARC_BASE + ARC_SECTORS * 2048                            # 0x801f17cc
+MOD_SECTORS = int(os.environ.get("ACH_MODSECT", "3"))             # 6 KB (module 4.3 KB); ACH_MODSECT: RAM-watch test images
+FTAB_OPE = 0x80024ecc                                             # file table entry of OPE.ARC (BCD MSF, size)
+MODULE = None                                                     # the module's bytes (code() with SPLIT)
+MOD_PATTERN = 0x5AC3A53C
+
+
+def ope_size():
+    return ARC_SECTORS * 2048 + MOD_SECTORS * 2048
+
+
+def module_fill():
+    """RAM-watch test images: the module area filled with word = address ^ MOD_PATTERN"""
+    return b"".join(struct.pack("<I", (MOD_AT + 4 * i) ^ MOD_PATTERN) for i in range(MOD_SECTORS * 512))
+
+
+class _Set:                      # the set as built: SET's text settings, ACHS per the options above
+    def __init__(self, achs, split=False):
+        self.ACHS, self.TEXT = achs, dict(SET.TEXT, split=True) if split else SET.TEXT
+
+
+def achs():
+    return list(SET.ACHS) + (SET.HERO if HERO else [])
+
+
 def build(defines=None):
-    return achbuild.build_spans(HERE, SET, SPANS, defines=defines)
+    if HERO:
+        defines = dict(defines or {}, ACH_GROW=1)
+        if os.environ.get("ACH_NOGROW"): defines.pop("ACH_GROW")     # (test of the test: tests/mshachcard_scen.py must fail)
+        if TESTROOM: defines["ACH_GDIAG_NOPAGE"] = 1
+    if SPLIT:
+        assert not TESTROOM, "--achroomtest: not with --achsplit"
+        defines = dict(defines or {}, ACH_SPLIT=1, MOD_AT="0x%08xu" % MOD_AT, MOD_WORDS=MOD_SECTORS * 512)
+        segs, info = achbuild.build_spans(HERE, _Set(achs(), split=True), SPANS, defines=defines)
+        global MODULE
+        MODULE, minfo = build_module(info["sym"], defines)
+        info.update(module=minfo)
+        return segs, info
+    return achbuild.build_spans(HERE, _Set(achs()) if HERO else SET, SPANS, defines=defines)
+
+
+# (1.2 --achsplit) the menu module: tools/ach/ach.c with ACH_SPLIT=2 (module.c), the descriptions (gen/set_desc.c) and the
+# card icon, linked at MOD_AT; every symbol it takes from the core is defined from the core's link (--defsym)
+SPLIT = False
+MLD = """OUTPUT_ARCH(mips)
+ENTRY(_mstart)
+SECTIONS {
+	.mod 0x%08x : { KEEP(*(.text.entry)) *(.text*) *(.rodata*) . = ALIGN(4); _mro_end = .;
+		*(.data*) *(.sdata*) *(.sbss*) *(.bss*) *(COMMON) . = ALIGN(4); _mend = .; }
+	/DISCARD/ : { *(.comment) *(.pdr) *(.reginfo) *(.MIPS.*) *(.gnu.*) *(.note*) }
+}
+"""
+
+
+def build_module(csym, defines):
+    """-> (the module's MOD_SECTORS * 2048 bytes, sealed: +4 words, +8 sum), info"""
+    import subprocess
+    GCC = achbuild.GCC
+    out = os.path.join(HERE, "obj")
+    gen = os.path.join(out, "gen")
+    D = ["-D%s=%s" % (k, v) for k, v in dict(defines, ACH_SPLIT=2).items()] + ["-DACH_BASE=0x%08x" % achbuild.SPAN_BASE]
+    inc = ["-I" + os.path.join(ROOT, "tools", "ach"), "-I" + HERE, "-include", os.path.join(HERE, "port.h")]
+    objs = []
+    for src, obj in ((os.path.join(HERE, "module.c"), "mod.o"), (os.path.join(gen, "set_desc.c"), "mdesc.o"),
+                     (os.path.join(gen, "icon.c"), "micon.o")):
+        achbuild.run([GCC + "gcc"] + achbuild.CF + ["-fdata-sections", "-fno-merge-constants"] + inc + D + ["-c", src, "-o", obj], out)
+        objs.append(obj)
+    und = set()
+    for o in objs:
+        for l in subprocess.check_output([GCC + "nm", "-u", o], cwd=out).decode().splitlines():
+            und.add(l.split()[-1])
+    defd = set()
+    for o in objs:
+        for l in subprocess.check_output([GCC + "nm", "--defined-only", o], cwd=out).decode().splitlines():
+            defd.add(l.split()[-1])
+    need = sorted(und - defd)
+    miss = [n for n in need if n not in csym]
+    assert not miss, "menu module: not in the core: %s" % miss
+    open(os.path.join(out, "mod.ld"), "w").write(MLD % MOD_AT)
+    achbuild.run([GCC + "ld", "--gc-sections", "-T", "mod.ld", "-o", "mod.elf"] + ["--defsym=%s=0x%08x" % (n, csym[n]) for n in need] + objs, out)
+    achbuild.run([GCC + "objcopy", "-O", "binary", "-j", ".mod", "mod.elf", "mod.bin"], out)
+    msym = {}
+    for l in subprocess.check_output([GCC + "nm", "-n", "mod.elf"], cwd=out).decode().splitlines():
+        p = l.split()
+        if len(p) == 3: msym[p[2]] = int(p[0], 16) & 0xFFFFFFFF
+    assert msym["_mstart"] == MOD_AT
+    end, ro = msym["_mend"] - MOD_AT, msym["_mro_end"] - MOD_AT
+    m = bytearray(open(os.path.join(out, "mod.bin"), "rb").read())
+    m += bytes(end - len(m))
+    room = MOD_SECTORS * 2048
+    assert len(m) <= room, "menu module %d bytes, room %d (%d sectors)" % (len(m), room, MOD_SECTORS)
+    w = struct.unpack("<%dI" % (ro // 4), bytes(m[:ro]))
+    assert w[0] == 0x4d484341 and w[1] == w[2] == w[3] == 0
+    struct.pack_into("<2I", m, 4, ro // 4, sum(w[4:]) & 0xffffffff)
+    info = dict(at=hex(MOD_AT), size=len(m), ro=ro, room=room, free=room - len(m), core_syms=len(need),
+                sym={k: v for k, v in msym.items() if k in ("sel", "top", "mod_page", "mod_idle", "_mro_end", "_mend")})
+    return bytes(m) + bytes(room - len(m)), info
 
 
 def code(prev_pc0, ovl_sum):

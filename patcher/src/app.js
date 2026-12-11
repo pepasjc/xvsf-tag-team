@@ -21,6 +21,7 @@ const state = {
   game: null,                            // "xvsf" | "mshvsf": from the disc (builder/games.py)
   discFile: null, disc: null,            // File, verification result
   arcadeFiles: [], arcade: null,         // Files, identification result
+  target: "auto",                        // "auto" | "2mb" | "8mb" (step 3 radio buttons; auto = 8 MB with a usable arcade set)
   building: false, result: null, t0: 0, stageT0: {}, urls: [],
 };
 let worker = null, workerUrl = null;
@@ -57,7 +58,7 @@ function drawAbout() {
     if (R["Known issues"]) h += "<h3>Known issues</h3><ul>" + R["Known issues"].map((t) => "<li>" + md(t) + "</li>").join("") + "</ul>";
     if (R["How it fits in 2 MB"]) h += "<h3>How it fits in 2 MB</h3>" + R["How it fits in 2 MB"].map((t) => "<p>" + md(t) + "</p>").join("");
   } else {
-    const R = g === "mshvsf" ? CFG.about.mshvsf : CFG.about.intro;
+    const R = CFG.about[g] || CFG.about.intro;          // patcher/src/mshvsf.md: "mshvsf" and "mvc" sections
     for (const [title, items] of Object.entries(R)) h += "<h3>" + esc(title) + "</h3><ul>" + items.map((t) => "<li>" + md(t) + "</li>").join("") + "</ul>";
   }
   $("about").innerHTML = h;
@@ -92,8 +93,8 @@ function startWorker() {
   worker.onmessage = (ev) => onWorker(ev.data);
   worker.onerror = (ev) => fatal(t("fatal.worker", ev.message || "unknown error"));
   const bundle = b64bytes($("bundle").textContent).buffer;
-  const qp = new URLSearchParams(location.search), pool = { py: +qp.get("pyw") || 0, js: +qp.get("jsw") || 0 };   // (tests: forced pool sizes)
-  worker.postMessage({ type: "init", pyodide: new URL(CFG.pyodide, location.href).href, bundle, zopfli: JSON.parse($("zopfli").textContent), pool }, [bundle]);
+  const qp = new URLSearchParams(location.search), pool = { py: +qp.get("pyw") || 0, js: +qp.get("jsw") || 0, snap: qp.get("snap") || "", ck: qp.get("ck") !== "0", ckmsh: qp.get("ckmsh") !== "0" };   // (tests: forced pool sizes, snapshot route memory|opfs)
+  worker.postMessage({ type: "init", pyodide: new URL(CFG.pyodide, location.href).href, pageUrl: location.href, bundle, zopfli: JSON.parse($("zopfli").textContent), pool }, [bundle]);
 }
 
 function fatal(msg) {
@@ -229,10 +230,15 @@ function flags() {
   // always the release image (builder/xvb/pipeline.py and builder/mshb/pipeline.py tool_flags() defaults): the page has no options
   // (patcher/make.py puts each builder's tool_flags() defaults into CFG.release_flags: 2 MB / with an arcade set)
   const r = (CFG.release_flags || {})[state.game] || {};
-  return (withArcade() ? r["8mb"] : r["2mb"]).slice();
+  return (target() === "8mb" && state.game !== "xvsf" || withArcade() ? r["8mb"] : r["2mb"]).slice();
 }
-const ram8 = () => false;                 // (MSHvSF: the 8 MB loader comes with an arcade set)
-const withArcade = () => state.arcadeFiles.length > 0 && state.arcade && state.arcade.status === "ok" && state.arcade.game === state.game;
+// the image: 2 MB or 8 MB (XvSF and MvC need the arcade set for it; MSHvSF without one = the 8 MB loader with stock voices).
+// No PS2 image: the 2 MB image takes the PS2 POPS path by itself.
+const arcadeOk = () => state.arcadeFiles.length > 0 && state.arcade && state.arcade.status === "ok" && state.arcade.game === state.game;
+const can8 = () => state.game === "mshvsf" || arcadeOk();
+const target = () => (state.target !== "auto" ? state.target : arcadeOk() ? "8mb" : "2mb");
+const withArcade = () => target() === "8mb" && arcadeOk();          // the arcade set is only used by the 8 MB image
+const ram8 = () => state.game === "mshvsf" && target() === "8mb" && !arcadeOk();
 
 function expectedFor(variant, setName, fl) {
   const key = JSON.stringify(fl.slice().sort());
@@ -245,19 +251,23 @@ const LI = (x, off) => "<li" + (off ? ' class="off"' : "") + "><div>" + x + "</d
 
 function refresh() {
   const with8 = withArcade(), fl = state.game ? flags() : [];
-  const exp = state.game ? expectedFor(with8 || ram8() ? "8mb" : "2mb", with8 ? state.arcade.message : "", fl) : "";
+  const tg = target(), ok8 = tg !== "8mb" || can8();
+  const exp = state.game && ok8 ? expectedFor(tg === "8mb" ? "8mb" : "2mb", with8 ? state.arcade.message : "", fl) : "";
+  document.querySelectorAll('input[name="target"]').forEach((el) => { el.checked = el.value === tg; });
   let h = "";
   if (!state.game) h = LI(t("plan.none"), true);
   else {
     const k = state.game === "mvc" ? "plan.mvc." : state.game === "mshvsf" ? "plan.msh." : "plan.xv.";
     h = LI(t(k + "tag")) + LI(t(k + "snd", with8)) + LI(t("plan.ach")) + LI(t(k + "extras"));
-    h += with8 ? LI(t(k + "rf", esc(state.arcade.message))) : LI(t("plan.rf.off"), true);
+    if (tg === "8mb" && !ok8) h += LI(t("plan.need8"), true);
+    else if (ram8()) h += LI(t("plan.msh.ram8"));
+    h += with8 ? LI(t(k + "rf", esc(state.arcade.message))) : LI(t(tg === "8mb" || !arcadeOk() ? "plan.rf.off" : "plan.rf.2mb"), true);
     h += LI(t("plan.out") + " <code>.bin</code> + <code>.cue</code>" + '<br><span class="mono">' + (exp ? t("plan.exp") + " " + exp : t("plan.noexp")) + "</span>", !exp);
   }
   $("plan").innerHTML = h;
   const discOk = state.disc && state.disc.status === "ok";
   const arcOk = !state.arcadeFiles.length || (state.arcade && state.arcade.status === "ok");
-  $("go").disabled = !(state.ready && discOk && arcOk && state.game) || state.building;
+  $("go").disabled = !(state.ready && discOk && arcOk && state.game && ok8) || state.building;
   $("go").textContent = t(with8 ? "build.go8" : "build.go");
   if (!state.building && !state.result) {
     if (discOk && arcOk && state.ready) status("st-build", "busy", t(state.game === "mvc" ? "ready.mvc" : state.game === "mshvsf" ? "ready.msh" : with8 ? "ready.8" : "ready.2"));
@@ -278,7 +288,7 @@ function startBuild() {
   run = { stages: (state.game === "mvc" ? STAGES_MVC : state.game === "mshvsf" ? STAGES_MSH : STAGES).filter((s) => s[0] !== "arcade" || with8).map(([key, weight]) => ({ key, weight: key === "disc" && with8 ? 100 : weight, frac: 0, state: "", t0: 0, t: 0 })), packed: 0, chars: 0 };
   $("progress").hidden = false; $("cancel").hidden = false; status("st-build", null);
   drawProgress(); refresh();
-  worker.postMessage({ type: "build", flags: flags(), ram8: ram8() });
+  worker.postMessage({ type: "build", flags: flags(), ram8: ram8(), pops: false });
   run.timer = setInterval(drawProgress, 500);
 }
 
@@ -413,6 +423,9 @@ $("dl-zip").onclick = () => {
 wireDrop("drop-disc", "in-disc", takeDisc);
 wireDrop("drop-arcade", "in-arcade", takeArcade);
 $("go").onclick = startBuild;
+document.querySelectorAll('input[name="target"]').forEach((el) => {
+  el.onchange = () => { if (state.building) { refresh(); return; } state.target = el.value; clearResult(); refresh(); };
+});
 $("cancel").onclick = cancelBuild;
 refresh();
 startWorker();

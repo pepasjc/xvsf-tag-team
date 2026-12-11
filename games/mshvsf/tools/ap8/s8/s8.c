@@ -15,6 +15,7 @@
  * block loops, and the VS screen after an arcade continue waits for its voice to end: 1.1 fix).  Only entries marked
  * S8_MARK (byte 0x13, set by snd8e.c's upload) stream: SELECT.SE / OP.SE have stock offsets >= 0x8000. */
 #include "s8.h"
+#include "../../../../../common/jingle/jgwait.h"
 
 #define CD48      ((u32 *)0x8007cd48u)
 #define SPUW      ((int (*)(u32, const void *, u32))0x8007b1ec)
@@ -76,6 +77,7 @@ static int busy(const struct s8seg *s, u32 now)
 static void upload(struct s8seg *s, u32 n)
 {
     if (n > s->tot - s->up) n = s->tot - s->up;
+    if (JG_HIT(s->spu + s->up, n)) return;     /* --vscut: the VS jingle still plays there; the next pass retries */
     ST->self = 1;
     SPUW(s->spu + s->up, s->src + s->up, n);
     ST->self = 0;

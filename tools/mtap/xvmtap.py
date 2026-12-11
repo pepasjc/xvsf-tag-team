@@ -103,3 +103,91 @@ def select_copy_m(sel, c):
     """--vsmenu: SELECT.BIN as built -> + padding to its 8-aligned end + the module (no per-frame hook: no panel)"""
     assert len(sel) == SEL_SIZE
     return sel + bytes(SEL_END - SEL_BASE - len(sel)) + c["ovl"][1]
+
+
+# ---- (XvSF 1.5) TEAM VERSUS (mktagdisc --teamvs, replaces --vsmenu's core; docs/TEAM_VERSUS.md): common/mtap/mtteam.c with
+# mtgame.h + mtteam.h (+ mtmenu.h: the same fixed slots MENU_J / VSMODE, row 3 = TEAM VERSUS).  mt_draw runs at the end of
+# mt_tick (after the frame's logic, before its DrawOTag): no draw hook.  Three places (mtteam.h MT_TIERS):
+#   EXE: the string-block spans of --vsmenu (resident: mt_tick, mt_gate, mt_mask_v, mt_read, the menu row, vars)
+#   module: right after SELECT.BIN's 8-aligned end in the longer SELECT.BIN copy (as --vsmenu's): the select-only code +
+#        data + the panel's glyph slots, then the source of the copy:
+#   INTR (.kc): the select + fight per-frame code, copied by mt_gate on every TEAM VERSUS select frame into the unused bottom
+#        of libetc's 4 KB interrupt-callback stack (intrEnv 0x80021044: jmp_buf, then the stack, SP 0x80022024; cleared by
+#        startIntr at boot; callbacks never below 0x80021e00 afterwards: work/x15/tv/intrw.py, 2 MB + 8 MB runs)
+INTR = (0x80021074, 0x80021c00)                     # 2,956 B; 1,060 B left above it for the callbacks (deepest seen 0x80021eec)
+SELDATA = ("tvlabs", "tvhelp", "tvtpl", "tvprim", "tvpfr", "tvdg", "tvglyph")   # mtteam.c's / mtteam.h's select-only data -> module
+DEF_T0 = dict(MT_TIERS=1)
+
+
+def _cfg_t(sizes=None):
+    """spans: fixed slots, module ("vsui" + one span per SELDATA section, back to back from SEL_END), INTR, EXE string block"""
+    sz = sizes or {}
+    mo = SEL_END if sizes else 0x80300000              # (first pass: roomy dummy module, sizes only)
+    m = [(mo, mo + (sz["vsui"] if sizes else 0x8000), "vsui")]
+    a = m[0][1]
+    for t in SELDATA:
+        n = (sz.get(t, 0x2000) + 3) & ~3
+        m.append((a, a + n, t)); a += n
+    return dict(CFG, spans=[(MENU_J, MENU_J + 8, "mt_menu_j"), (VSMODE, VSMODE + 4, "vsmbyte")] + m + [(INTR[0], INTR[1], ".kc")]
+                + sorted([(VSMODE + 4, 0x80010108)] + CFG["spans"][:2], key=lambda sp: sp[1] - sp[0]),
+                keep=("mt_tick", "mt_mask_v", "mt_menu_j"), src="mtteam.c", obj="objtv", tries=3000)
+
+
+CFG_T = _cfg_t()
+
+
+def code_t(ex_sym, flush):
+    """two passes (the module packed back to back from SEL_END); c["exe"] [(addr, bytes)], c["ovl"] (module address, bytes)"""
+    import struct
+    defs = dict(DEF_T0, MT_EXACH="0x%08xu" % ex_sym["ex_achmenu"], MT_EXMENUIN="0x%08xu" % ex_sym["ex_menuin"],
+                MT_FLUSH="0x%08xu" % flush, MT_MENU_Y7="0x%x" % EX_LAYOUT["EX_MENU_Y"], MT_MENU_STEP7="0x%x" % EX_LAYOUT["EX_MENU_STEP"])
+    c = mtpatch.code(CFG_T, defs)
+    sp = lambda cfg, a: next(x for x in cfg["spans"] if x[0] <= a < x[1])
+    sizes = {sp(CFG_T, a)[2]: len(d) for a, d in c["segs"] if len(sp(CFG_T, a)) > 2}
+    cfg = _cfg_t(sizes); cfg["obj"] = CFG_T["obj"]
+    c = mtpatch.code(cfg, defs)
+    s = c["sym"]
+    mo = SEL_END
+    kc = [(a, d) for a, d in c["segs"] if INTR[0] <= a < INTR[1]]
+    exe = [(a, d) for a, d in c["segs"] if 0x80010000 <= a < 0x80010880]
+    mod = [(a, d) for a, d in c["segs"] if mo <= a < 0x80100000]
+    assert len(exe) + len(mod) + len(kc) == len(c["segs"]) and len(kc) == 1, "teamvs: a segment outside its place"
+    mb = bytearray(max(a + len(d) for a, d in mod) - mo)
+    for a, d in mod: mb[a - mo:a - mo + len(d)] = d
+    mb += bytes(-len(mb) % 4)
+    ka, kd = kc[0]; kd = kd + bytes(-len(kd) % 4)
+    assert ka == INTR[0] and s["vs_magic"] == mo and INTR[0] <= s["kc_magic"] < INTR[1]
+    assert (s["mt_menu_j"], s["mt_vsmode"]) == (MENU_J, VSMODE), "teamvs fixed slots"
+    vk = s["vs_kc"] - mo
+    assert mb[vk:vk + 12] == bytes(12)
+    mb[vk:vk + 12] = struct.pack("<3I", mo + len(mb), ka, len(kd) // 4)
+    mb += kd
+    c.update(cfg=cfg, exe=exe, ovl=(mo, bytes(mb)), kernel=[], kcram=[(ka, len(kd))],
+             sizes=dict(exe=sum(len(d) for a, d in exe), module=len(mb) - len(kd), intr=len(kd)))
+    return c
+
+
+def apply_t(exe_read, exe_write, ex_sym, flush):
+    """--teamvs: EXE patches (string block, hooks, stubs, moved libcd table); the module goes into the SELECT.BIN copy
+    (select_copy_m(sel, c) as --vsmenu: no per-frame hook in SELECT.BIN)"""
+    c = code_t(ex_sym, flush); cfg = c["cfg"]
+    for a, new, orig in c["hooks"]:
+        assert exe_read(a, len(orig)) == orig, "teamvs: %08x not stock" % a
+    for lo, hi in cfg["strings"]:
+        d = bytearray(exe_read(lo, hi - lo))
+        for old, new_, _, _ in cfg["tables"]:
+            if lo <= old < hi: d[old - lo:old - lo + 20] = bytes(20)
+        assert all(b == 0 or 0x09 <= b < 0x7f for b in d), "teamvs: %08x-%08x is not the stock string block" % (lo, hi)
+    moved = [(new_, exe_read(old, 20)) for old, new_, _, _ in cfg["tables"]]
+    for a, d in c["exe"]:
+        for new_, t in moved:
+            assert a + len(d) <= new_ or a >= new_ + 20, "teamvs: code over a moved table"
+    assert exe_read(INTR[0], INTR[1] - INTR[0]) == bytes(INTR[1] - INTR[0]), "teamvs: interrupt stack bytes not zero in the EXE"
+    out = c["exe"] + moved + [(a, new) for a, new, _ in c["hooks"]]
+    for a, d in out:
+        exe_write(a, d)
+    print("teamvs: EXE %d B %s, module %d B at %08x (+ copy source %d B), per-frame copy %s (interrupt stack bottom), mt_tick %08x, V %08x"
+          % (c["sizes"]["exe"], [(hex(a), len(d)) for a, d in c["exe"]], c["sizes"]["module"], c["ovl"][0], c["sizes"]["intr"],
+             [(hex(a), n) for a, n in c["kcram"]], c["sym"]["mt_tick"], c["sym"]["V"]))
+    c["patches"] = out
+    return c

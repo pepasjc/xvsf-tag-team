@@ -12,7 +12,11 @@
    called from the main loop 0x80022f84 and from the wait loop 0x800242c4).  Not patched by rc4.3. */
 #define MT_HOOK_AT    0x80024d44
 #define MT_HOOK_W     0x0c009227
+#ifdef MT_PS23                                     /* (MvC 1.1 #17, mktag --ps23) PS2 / PS3 tick in an EXE span (gameplay/ps23.py K) */
+#define MT_STOCK_UPDATE() ((f_void)MT_PS23)()
+#else
 #define MT_STOCK_UPDATE() ((void)0)                /* the builder already ran (we are its last call) */
+#endif
 #define MT_AFTER()        ((f_void)0x8002489c)()  /* key mapper: raw words -> game pads */
 #define MT_PORT2_WORD()   U16(CUR + 2)
 #define MT_PORT2_OK()     ((f_int)0x80024bb8)()

@@ -54,7 +54,14 @@ struct s8dir {
     u32 comat;                              /* COMMON.SN8 in upper RAM; the cache arena ends there */
     struct s8fent code, com;
     struct s8fent c[0x17];
+    struct s8fent far;                      /* (1.2) COMMON's far voice items, read with COMMON.SN8 to S8_FAR (size 0: none) */
 };
+/* (1.2) upper RAM above the engine state: voice items of COMMON.SN8 kept out of it (its hyper-finish name calls first,
+ * then more items up to S8_FARMAX), so COMMON.SN8 and the cache arena below it keep their room (sn8build.far_split;
+ * the items' offsets point here, patched by mkap8.py once COMMON.SN8's address is known) */
+#define S8_FAR    0x807f5800u
+#define S8_FARMAX 0xa000u
+_Static_assert(S8_ST + sizeof(struct s8st) <= S8_FAR && S8_FAR + S8_FARMAX + 0x800u <= 0x80800000u, "s8 state / far part overlap");
 
 u32 s8_play(u8 *e, u32 mask);
 void s8_tick(int a0);

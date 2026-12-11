@@ -13,8 +13,13 @@ already run the arcade's flag-0 rule set; what is left are unconditional port ch
      read at build time).  The selector + bracket loop 0x80047874..0x800478b4 is rewritten in place (same registers out:
      v1 = factor, a2 = life, t0 scratch; the stock tail 0x800478b4.. multiplies), the data (26 B character index + 5 x 4 B
      factor rows) is a piece of the EX OPTIONS EXE pack (exopt.RANGES).
-  (M5 Cyber-Akuma victim x1.5 stays: he is playable in the hack.  M6 game speed: the stock OPTION TURBO SPEED 1 already
-  is the arcade's factory TURBO 7/6 - nothing here.)
+  M5 Cyber-Akuma victim x1.5 (1.2, work/arcbal2/NOTES.md item 1): 0x800476e0 victim obj+0x4e == 0x26 -> the stock
+     multiplies his damage taken by 48/32 in every tag battle (flag 0; the MATCH-option table only with flag 1).  The
+     arcade has no such case: measured Ryu -> Cyber-Akuma sMP 6 / sHP 10 / cHP 9 / DP+HP 13 (PS1 10 / 15 / 14 / 22)
+     with a poked, human-controlled Cyber-Akuma (FBNeo 2P), and no CPU-boss case in the 68k damage routine (round 1).
+     ON: 0x800476e4 `bne a1,v0,0x80047750` -> `b 0x80047750` (skips the whole block; the delay slot's lui v0 is dead
+     there).  Applies to a player-picked and to the CPU boss Cyber-Akuma alike (= arcade).
+  (M6 game speed: the stock OPTION TURBO SPEED 1 already is the arcade's factory TURBO 7/6 - nothing here.)
 
 Mechanism: the EXE keeps the stock words, so a cold boot is OFF (the option byte OPTB+6 is 0 at power-on, like
 every EX OPTIONS byte: kept until power-off).  Changing the row on the EX OPTIONS screen (exopt.S abapply, OPE.ARC slack)
@@ -66,6 +71,7 @@ M3 = {0x8004762c: (0x14620005, 0x14620009),      # bne v1,v0 -> 0x80047644 (bonu
       0x8004763c: (0x14400005, 0x10400005)}      # bnez v0 -> 0x80047654           => beqz v0 -> 0x80047654
 M2_AT = 0x80047c5c
 SK = 0x5ec7a11d                              # stock words stored masked (no game words in the sources)
+M5 = {0x800476e4: (0x4a65a107 ^ SK, 0x1000001a)}  # bne a1,v0 -> 0x80047750 (Cyber-Akuma x48/32)  => b 0x80047750
 M2_STOCK = [w ^ SK for w in (0xcea5a10d, 0xd243a1a1, 0x4a87a111, 0x7ac55e62, 0x5ec2b09f, 0x6e85a11c, 0x4a87a11e, 0x5ec2b01f, 0x56c6be38, 0x7ac2a115, 0x6e85a11c, 0x4e87a11f, 0x7ac2a117, 0xde42a344, 0x7ac55e62, 0x5e658939)]
 M4_AT = 0x80047874
 M4_STOCK = [w ^ SK for w in (0xd844a153, 0xd841a349, 0x4aa5a119, 0x62c5211a, 0x62c5211a, 0x56c6bf38, 0x7a842ac5, 0x7a842ad5, 0xdaa5a11d, 0x5ec7a11d, 0x5e05b137, 0x4a87a11e, 0x5ec7a11d, 0x56c6bf38, 0x7aa4a119, 0xdaa4a11f)]
@@ -114,6 +120,7 @@ def words(sy):
     """{addr: (stock word, arcade word)} for every word ARCADE BALANCE changes"""
     w = {M1_AT: (struct.unpack("<I", M1_STOCK)[0], struct.unpack("<I", M1_ARC)[0])}
     w.update(M3)
+    w.update(M5)
     for base, st, ar in ((M2_AT, M2_STOCK, m2_arc()), (M4_AT, M4_STOCK, m4_arc(sy["abidx"], sy["abrow"]))):
         for i, (s, a) in enumerate(zip(st, ar)):
             if s != a: w[base + 4 * i] = (s, a)
@@ -143,12 +150,12 @@ def exe_patches(word, sy):
 
 
 def runtab(sy):
-    """assembly for the EX OPTIONS screen's swap table: per run .word addr, n, arcade words, stock words; .word 0"""
+    """assembly for the EX OPTIONS screen's swap table: per run .word addr, n, then n pairs (stock word, arcade word);
+    .word 0.  (Pairs: abapply picks a word by OPTB+6 * 4 - 12 B less code than two sets; the OPE.ARC slack is full.)"""
     t = "ABRUNS:\n"
     for a, s, r in runs(sy):
         t += "        .word   0x%08x, %d\n" % (a, len(s))
-        t += "        .word   %s\n" % ", ".join("0x%08x" % x for x in r)
-        t += "        .word   %s\n" % ", ".join("0x%08x" % x for x in s)
+        t += "".join("        .word   0x%08x, 0x%08x\n" % p for p in zip(s, r))
     return t + "        .word   0\n"
 
 
@@ -178,8 +185,8 @@ if __name__ == "__main__":
 CALL = """        jal     abapply                         # ARCADE BALANCE: the EXE words of the row's value (any row: cheap)
         nop
 """
-CODE = r"""# ARCADE BALANCE (arcbal.py): OPTB+6 (0 OFF, 1 ON) -> copy the arcade or the stock words of every run of ABRUNS
-# {addr, n, arcade words[n], stock words[n]} into the EXE, then BIOS FlushCache inside a critical section (as glue.S
+CODE = r"""# ARCADE BALANCE (arcbal.py): OPTB+6 (0 OFF, 1 ON) -> copy the stock or the arcade word of every pair of every run of
+# ABRUNS {addr, n, n x (stock, arcade)} into the EXE, then BIOS FlushCache inside a critical section (as glue.S
 # flushcache: the changed code may sit in the I-cache from the last fight).  Menu only; nothing runs per frame.
 abapply: addiu  $sp, $sp, -24
         sw      $ra, 16($sp)
@@ -187,23 +194,21 @@ abapply: addiu  $sp, $sp, -24
         lbu     $t1, %lo(OPTB)+6($t0)
         lui     $t2, %hi(ABRUNS)
         addiu   $t2, $t2, %lo(ABRUNS)
-1:      lw      $t3, 0($t2)                     # addr (0 = end)
-        lw      $t4, 4($t2)                     # n
-        beqz    $t3, 4f
-        sll     $t5, $t4, 2                     # bytes of one set
+        sll     $t1, $t1, 2                     # 0 OFF (default): the stock word of a pair, 4 ON: the arcade word
+        lw      $t3, 0($t2)                     # addr (0 = end)
+1:      lw      $t4, 4($t2)                     # n (also read after the end marker: harmless)
         addiu   $t2, $t2, 8
-        move    $t6, $t2                        # the arcade set
-        bnez    $t1, 2f                         # 1 = ON
-        addu    $t7, $t2, $t5
-        move    $t6, $t7                        # 0 = OFF (default): the stock set
+        beqz    $t3, 4f
+        addu    $t6, $t2, $t1
 2:      lw      $t8, 0($t6)
-        addiu   $t6, $t6, 4
         addiu   $t4, $t4, -1
+        addiu   $t6, $t6, 8
+        addiu   $t2, $t2, 8
         sw      $t8, 0($t3)
         bnez    $t4, 2b
         addiu   $t3, $t3, 4
         b       1b
-        addu    $t2, $t7, $t5                   # next run
+        lw      $t3, 0($t2)                     # next run's addr
 4:      ori     $a0, $zero, 1
         syscall                                 # EnterCriticalSection
         ori     $t2, $zero, 0xa0

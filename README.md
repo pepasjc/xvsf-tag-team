@@ -10,39 +10,43 @@ characters in every match, tag at any time, the arcade rules.
 
 How it was made (memory layout, speed work and the hardest bugs): **[Making of the Tag Team Hacks](https://youtu.be/MMOk-eOUVok)**.
 
-## X-Men vs. Street Fighter Tag Team Hack 1.4
+## X-Men vs. Street Fighter Tag Team Hack 1.5
 
 [![X-Men vs Street Fighter Tag Hack trailer](https://img.youtube.com/vi/aVJAqBGNwyk/maxresdefault.jpg)](https://youtu.be/aVJAqBGNwyk)
 
 - Four full characters, tag with HP + HK, two life bars per side, KO hand-over, a CPU that tags, every character's
   voices and sound effects, full speed in normal play.
-- New in 1.4: VERSUS CPU in the main menu, an EX OPTIONS menu (ARCADE BALANCE, STAGE ANIM, achievement popups,
-  INFINITE SUPER METER), Apocalypse's pre-fight dialogue, the chemical plant exploding on the first KO, the arcade's
-  PERFECT rule, and the 8 MB idle animation fix.
-- Also: START skips the end of a won match, built-in achievements.
-- With 8 MB of RAM and an arcade ROM set: restored arcade animation frames.
+- New in 1.5: TEAM VERSUS (up to four players with a multitap, CPU partners, CPU-vs-CPU), faster loading, fewer
+  slowdowns, the Sega Saturn's extra colours, RANDOM stage and random character, and fixes for the bugs reported on 1.4.
+- Also: an EX OPTIONS menu (ARCADE BALANCE, STAGE ANIM, achievement popups, INFINITE SUPER METER), Apocalypse's
+  pre-fight dialogue, the chemical plant exploding on the first KO, the arcade's PERFECT rule, START skips the end of a
+  won match, built-in achievements.
+- With 8 MB of RAM and your arcade ROM set: restored arcade animation frames.
 
 Features and hashes: **[docs/xvsf](docs/xvsf/README.md)** ·
 [changelog](docs/xvsf/CHANGELOG.md) · [achievements](docs/xvsf/achievements.md) ·
 [how it works](docs/xvsf/architecture.md)
 
-## Marvel Super Heroes vs. Street Fighter Tag Team Hack 1.1
+## Marvel Super Heroes vs. Street Fighter Tag Team Hack 1.2
 
 [![Marvel Super Heroes vs Street Fighter Tag Hack trailer](https://img.youtube.com/vi/ms0N8HAE9A0/maxresdefault.jpg)](https://youtu.be/ms0N8HAE9A0)
 
 - Every Arcade, Versus and Training match becomes a 2-on-2 tag battle with four different, full characters, with
   the tag rules of the game's Cross Over mode. Every team fits on every stage.
 - Full sound banks for partners, secret characters without unlocking, START skip, built-in achievements.
-- New in 1.1: VERSUS CPU in the main menu, Norimaro selectable, an EX OPTIONS menu (STAGE ANIM, achievement
-  popups, ARCADE BALANCE, INFINITE SUPER METER), and fixes for the final-boss freeze and Blackheart's 8 MB walk.
-- With 8 MB of RAM and an arcade ROM set: restored animation frames, characters kept loaded between fights, and
-  about two thirds of the voices from the arcade's recordings (12 kHz instead of 3 to 9 kHz).
+- New in 1.2: TEAM VERSUS (up to four players with a multitap), EX super cancels with ARCADE BALANCE OFF, HERO BATTLE
+  as tag battles with its NORIMARO line, Norimaro's Japanese hyper and taunt balloon, the Japanese endings of
+  Mech-Zangief, Shadow and Dark Sakura, faster loading and sprite decoding, RANDOM stage and random character.
+- Also: Norimaro selectable, an EX OPTIONS menu (STAGE ANIM, achievement popups, ARCADE BALANCE, INFINITE SUPER METER).
+- With 8 MB of RAM and an arcade ROM set: every 1.2 feature, restored animation frames, characters kept loaded
+  between fights, about two thirds of the voices from the arcade's recordings (12 kHz instead of 3 to 9 kHz) and the
+  announcer's hyper-finish name calls.
 
 Features and hashes: **[docs/mshvsf](docs/mshvsf/README.md)** ·
 [changelog](docs/mshvsf/CHANGELOG.md) · [achievements](docs/mshvsf/achievements.md) ·
 [how it works](docs/mshvsf/technical.md)
 
-## Marvel vs. Capcom Tag Team Hack 1.0
+## Marvel vs. Capcom Tag Team Hack 1.1
 
 [![Marvel vs. Capcom Tag Hack trailer](https://img.youtube.com/vi/Rak99vGtD7g/maxresdefault.jpg)](https://youtu.be/Rak99vGtD7g)
 
@@ -50,9 +54,12 @@ Features and hashes: **[docs/mshvsf](docs/mshvsf/README.md)** ·
   partner (assist): ROULETTE (the arcade's roulette), NORMAL or OFF.
 - Onslaught playable, Variable Cross (Duo Team Attack) with your partner, a CPU that tags, full sound banks
   for partners and assists, built-in achievements.
-- VERSUS CPU in the main menu and an EX OPTIONS menu (STAGE ANIM, INTRO, achievement popups, ASSISTS, ARCADE
-  BALANCE, INFINITE SUPER METER), saved with the game's memory card save.
-- With 8 MB of RAM and an arcade ROM set: arcade animation frames, full-resolution effects and arcade voices.
+- New in 1.1: TEAM VERSUS (up to four players with a multitap), much faster loading on 8 MB, the Variable Cross and
+  victory music fixed, assist and Onslaught fixes, RANDOM stage and random character.
+- An EX OPTIONS menu (STAGE ANIM, INTRO, achievement popups, ASSISTS, ARCADE BALANCE, INFINITE SUPER METER), saved
+  with the game's memory card save.
+- With 8 MB of RAM and your arcade ROM set: arcade animation frames, full-resolution effects, arcade voices and
+  much shorter loads.
 
 Features and hashes: **[docs/mvc](docs/mvc/README.md)** ·
 [changelog](docs/mvc/CHANGELOG.md) · [achievements](docs/mvc/achievements.md) ·
@@ -60,8 +67,8 @@ Features and hashes: **[docs/mvc](docs/mvc/README.md)** ·
 
 ## How to patch
 
-No patched game is distributed. The patcher builds the patched image on your computer from a disc image and,
-optionally, an arcade ROM set. It detects which of the three games the disc is.
+No patched game is distributed. The patcher turns your disc image (and, optionally, your arcade ROM set)
+into the patched image on your computer. It recognises the game by itself.
 
 | Game | Disc you need (redump BIN/CUE) | SHA-1 of the `.bin` |
 |---|---|---|
@@ -106,8 +113,8 @@ Both the page and the command line check the result against the reference SHA-1 
 ## Compatibility
 
 Tested on a real PlayStation (PSIO), MiSTer (2 MB and 8 MB), PSP / PS Vita (Adrenaline) and in emulators.
-PS3 (tested): the games run, achievements switch off automatically (Marvel vs. Capcom: also its assists and the
-VERSUS CPU row); PS2: tested in emulation with a PS2 BIOS (same behaviour). Details per game: [X-Men vs. Street Fighter](docs/xvsf/README.md#compatibility),
+PS3 (tested): the games run, achievements switch off automatically (Marvel vs. Capcom: also its assists); PS2:
+tested with OPL / POPStarter and in emulation with a PS2 BIOS (same behaviour). Details per game: [X-Men vs. Street Fighter](docs/xvsf/README.md#compatibility),
 [Marvel Super Heroes vs. Street Fighter](docs/mshvsf/README.md#compatibility),
 [Marvel vs. Capcom](docs/mvc/README.md#compatibility).
 

@@ -158,6 +158,49 @@ def pack_tier(data, stock):
     return GP.pack_dsp(data, stock)
 
 
+# ---- PS2 POPS (OPL / POPStarter): no g2get (tagload.c on_pops; games/mvc/work/pops_a3/NOTES.md) ----
+# On POPS the loader unpacks every packed tier file's sec1 in place at load time (tagload.c l2unpack) and puts the
+# stock words back at the EXE sites below, so the fight runs the code of a build without --l2g.
+
+def restore_words(ahead):
+    """[(addr, word)] that undo exe_patches (+ ahead_patch when ahead): the stock words of every rewritten site"""
+    out = []
+    for a, h in sorted(STOCK.items()):
+        b = bytes.fromhex(h)
+        out += [(a + 4 * i, struct.unpack_from("<I", b, 4 * i)[0]) for i in range(len(b) // 4)]
+    if ahead:
+        b = bytes.fromhex(AH_STOCK)
+        out += [(AH_AT + 4 * i, struct.unpack_from("<I", b, 4 * i)[0]) for i in range(len(b) // 4)]
+    return out
+
+
+def pops_info(pk, orig):
+    """packed tier file pk (pack_tier of orig) -> (usize, o1u, D, need): tagload.c l2unpack reads pk at F + D, moves
+    header + sec0 down to F, decodes the groups in place (each group's output must end before its record in the
+    input), moves sec2.. down to F + o2u.  usize = len(orig); need = RAM the load takes (max(usize, D + len(pk))).
+    Checks that the linear decode gives orig's sec1 bytes (every group and the tail)."""
+    kind, o0, o1p, o2p, o3p = struct.unpack_from("<5I", pk, 0)
+    k2, u0, o1u, o2u, o3u = struct.unpack_from("<5I", orig, 0)
+    assert (kind, o0) == (k2, u0) and pk[20:o1u] == orig[20:o1u] and pk[o2p:] == orig[o2u:] and o1p == (o1u + 3) & ~3 and o3p - o3u == o2p - o2u, "not a pack_tier pair"
+    assert o3p - o2p == o3u - o2u
+    g = pk[o1p:o2p]; U = GP.Unpacker(g); s1 = orig[o1u:o2u]
+    assert U.size == len(s1)
+    out = struct.unpack_from("<H", g, U.o_anch)[0]; p = U.o_str
+    D = o2u - o2p                                     # sec2.. moves down (dest <= src)
+    for gi in range(U.ng):
+        b, L, S, nx = U.rec(p)
+        dec = U.decode(g[b:b + L])
+        assert s1[out:out + len(dec)] == dec, ("group", gi, out)
+        D = max(D, o1u + out + len(dec) - (o1p + p))
+        out += S; p = nx
+    if U.tail:
+        assert s1[out:out + U.tail] == g[p:p + U.tail], "tail"
+        D = max(D, o1u + out - (o1p + p))
+    assert out + U.tail <= len(s1)
+    D = (max(D, 0) + 7) & ~7
+    return len(orig), o1u, D, max(len(orig), D + len(pk))
+
+
 if __name__ == "__main__":
     at, code, ram = image()
     g, s = gate(at)

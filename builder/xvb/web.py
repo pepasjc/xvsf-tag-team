@@ -10,19 +10,66 @@ from . import kernels, pipeline, cdrom
 
 WORK = "/work"
 _result = {}
+KTIME = {}                               # kernel name -> [calls, seconds] (the JavaScript / WebAssembly kernels; profiling)
+
+
+def kernel_times():
+    return json.dumps({k: [v[0], round(v[1], 3)] for k, v in sorted(KTIME.items(), key=lambda kv: -kv[1][1])})
 _snd = dict(memo={}, plan=None)          # ADPCM encoder results made ahead by sub-workers (sound_plan / sound_results)
 
 
 def use_js_kernels(jsk):
     """jsk: the JavaScript object with the kernels (patcher/src/kernels.js, wrapped by the worker so that
     numpy arrays arrive as typed-array views).  numpy integers become plain ints on the way."""
-    def wrap(f):
+    import time
+
+    def wrap(f, name=""):
         def call(*args):
-            return f(*[int(a) if isinstance(a, np.integer) else a for a in args])
+            t = time.perf_counter()
+            try: return f(*[int(a) if isinstance(a, np.integer) else a for a in args])
+            finally:
+                k = KTIME.setdefault(name, [0, 0.0]); k[0] += 1; k[1] += time.perf_counter() - t
         return call
-    kernels.set_backend({n: wrap(getattr(jsk, n)) for n in kernels.NAMES})
+    kernels.set_backend({n: wrap(getattr(jsk, n), n) for n in kernels.NAMES})
     kernels._chosen = True
     use_js_sound(jsk, wrap)
+
+
+def use_c_kernels(jscall):
+    """the C kernels compiled to WebAssembly (builder/xvb/ckernels, patcher/src/xvk_wasm.js: jscall = its call()):
+    the sprite kernels, the sound cores and the LZ4 packer of the disc step"""
+    import time
+    from . import ckernels as CK
+    raw = CK.wasm_raw(jscall)
+
+    def wrap(f, name=""):
+        def call(*args):
+            t = time.perf_counter()
+            try: return f(*[int(a) if isinstance(a, np.integer) else a for a in args])
+            finally:
+                k = KTIME.setdefault(name, [0, 0.0]); k[0] += 1; k[1] += time.perf_counter() - t
+        return call
+    kernels.set_backend({n: wrap(f, n) for n, f in CK.sprite_kernels(raw).items()})
+    kernels._chosen = True
+    use_js_sound(CK.SoundKernels(raw), wrap)
+
+    def tools():                                      # (again after a game pipeline's module purge: fresh lzb / aplib / nsp modules)
+        if not getattr(CK._lzb_module(), "_xvw", False):
+            lzb = CK.install_lzb(raw)
+            lzb.compress, lzb.decompress, lzb.decompress_n = (wrap(lzb.compress, "lzb_compress"), wrap(lzb.decompress, "lzb_decompress"),
+                                                              wrap(lzb.decompress_n, "lzb_decompress_n"))
+            lzb._xvw = True
+        if not getattr(CK._ap_modules()[0], "_xvw", False):
+            a = CK.install_arcade(raw)                # the 8 MB arcade frames (tools/ap)
+            a.ap.pack, a.ap.rle_encode, a.ap.gfx_decode = wrap(a.ap.pack, "ap_pack"), wrap(a.ap.rle_encode, "ap_rle_encode"), wrap(a.ap.gfx_decode, "ap_gfx_decode")
+            dec = wrap(a.decode_all, "nsp_decode_all")
+            a.nsp.NSP.decode_all = lambda self: dec(self)
+            a.ap._xvw = True
+    tools()
+    C_TOOLS[0] = tools
+
+
+C_TOOLS = [None]
 
 
 def use_js_sound(jsk, wrap):
@@ -32,8 +79,8 @@ def use_js_sound(jsk, wrap):
     tools = os.path.join(pipeline.REPO, "tools")
     if tools not in sys.path: sys.path.insert(0, tools)
     from snd import adpcm, resample
-    dec, enc, rs = wrap(jsk.snd_decode), wrap(jsk.snd_encode), wrap(jsk.snd_resample)
-    h32 = {}
+    dec, enc, rs = wrap(jsk.snd_decode, "snd_decode"), wrap(jsk.snd_encode, "snd_encode"), wrap(jsk.snd_resample, "snd_resample")
+    h32, rmemo = {}, {}
 
     def decode_core(b, nblk, s1, s2, out):
         t = np.zeros(len(out), np.int32); dec(b, nblk, s1, s2, t); out[:] = t
@@ -47,12 +94,20 @@ def use_js_sound(jsk, wrap):
             if key not in _snd["plan"]: _snd["plan"][key] = (x32.copy(), [int(v) for v in (nblk, s1, s2, K, M, B, R)])
             return
         enc(x32, nblk, s1, s2, K, M, B, R, out)
+        _snd["memo"][key] = out.tobytes()           # the same sample is re-encoded at many ladder levels
 
     def resample_core(x, n, num, den, D, nout, H, NTAB, P, out):
         if id(H) not in h32: h32[id(H)] = (H, np.ascontiguousarray(H, np.int32))
+        x32 = np.ascontiguousarray(x, np.int32)
+        key = hashlib.sha1(x32.tobytes() + np.array([n, num, den, D, nout, NTAB, P, id(H)], np.int64).tobytes()).digest()
+        if key in rmemo: out[:] = rmemo[key]; return     # (MSHvSF: the sound plan resamples every sample the build does again)
         t = np.zeros(len(out), np.int32)
-        rs(np.ascontiguousarray(x, np.int32), n, num, den, D, nout, h32[id(H)][1], NTAB, P, t); out[:] = t
+        rs(x32, n, num, den, D, nout, h32[id(H)][1], NTAB, P, t); out[:] = t
+        rmemo[key] = t
     adpcm._decode_core, adpcm._encode_core, resample._resample_core = decode_core, encode_core, resample_core
+    if not hasattr(resample.pow2_ratio, "cache_info"):           # pure big-integer search, 6 ms a call
+        import functools
+        resample.pow2_ratio = functools.lru_cache(None)(resample.pow2_ratio)
 
 
 def use_js_zopfli(deflate):
@@ -139,25 +194,49 @@ def options_available():
     return json.dumps(pipeline.options_available())
 
 
-def expected(variant, setname, flags_json):
-    flags = sorted(json.loads(flags_json))
+def expected(variant, setname, flags_json, pops=False):
+    flags = sorted(json.loads(flags_json) + ([pipeline.POPS_MARK] if pops else []))
     for e in pipeline.known().get("expected", []):
         if e["variant"] == variant and e.get("arcade_set") == (setname or None) and e["flags"] == flags: return e["sha1"]
     return ""
 
 
-def build(disc, arcade_json, flags_json, name, sha1, size, progress, log):
-    """-> JSON: ok, name, variant, times ... or ok=False + code + message.  The image stays in this module."""
+def build(disc, arcade_json, flags_json, name, sha1, size, progress, log, pops=False):
+    """-> JSON: ok, name, variant, times ... or ok=False + code + message.  The image stays in this module.
+    pops: the PS2 / PS3 version (POPS_FORCE=1; 2 MB)"""
     _result.clear()
     try:
         info = pipeline.run(disc, WORK, json.loads(arcade_json), json.loads(flags_json), name or None, 1,
-                            lambda s, f, t="": progress(s, float(f), t), log, known_sha1=(sha1, int(size)) if sha1 else None)
+                            lambda s, f, t="": progress(s, float(f), t), log, known_sha1=(sha1, int(size)) if sha1 else None, pops=bool(pops))
     except pipeline.BuildError as ex:
         return json.dumps(dict(ok=False, code=ex.code, message=str(ex)))
     ov = info.pop("overlay")
     _result.update(ov=ov, runs=ov.runs(), name=info["name"])
     info.update(ok=True, sectors=ov.nsec, changed=len(ov.dirty), cue=pipeline.cue_text(info["name"]))
     return json.dumps(info)
+
+
+def prebaked_for(game, variant, flags_json):
+    """-> the pre-baked image (builder/data/prebaked) the page assembles for (game, variant, flags), or "" (full build)"""
+    from xvb import prebaked
+    return prebaked.find(game, variant, json.loads(flags_json)) or ""
+
+
+def prebaked_build(game, image, disc, progress, log, arcade_json="[]"):
+    """the release image from the pre-baked data: the user's disc + the stored sectors -> JSON like build().
+    arcade_json: the player's arcade zip(s) (8 MB: the data is keyed to the ROM; any failure -> ok False, code "prebaked":
+    the worker then runs the full build)"""
+    import time
+    from xvb import prebaked
+    _result.clear()
+    t0 = time.time()
+    try: ov, ix = prebaked.build(game, image, disc, lambda f: progress("disc", float(f), ""), log, arcade=json.loads(arcade_json))
+    except (ValueError, KeyError, OSError, IndexError) as ex:
+        return json.dumps(dict(ok=False, code="prebaked", message="The pre-baked data does not fit this disc: %s" % ex))
+    _result.update(ov=ov, runs=ov.runs(), name=ix["name"])
+    return json.dumps(dict(ok=True, name=ix["name"], variant=ix["variant"], arcade_set=ix.get("arcade_set"), flags=ix["flags"], prebaked=image,
+                           times=dict(prebaked=time.time() - t0), blobs=[], sectors=ov.nsec, changed=len(ov.dirty),
+                           cue=pipeline.cue_text(ix["name"])))
 
 
 def result_run_count(): return len(_result["runs"])
@@ -167,7 +246,7 @@ def result_run(i):
     """-> ("src", first byte, byte count) or ("new", first byte, bytes)"""
     kind, first, x = _result["runs"][i]
     if kind == "src": return ("src", first * cdrom.SECTOR, x * cdrom.SECTOR)
-    return ("new", first * cdrom.SECTOR, x)
+    return ("new", first * cdrom.SECTOR, _result["ov"].new_bytes(first, x))
 
 
 def result_digest(progress=None):

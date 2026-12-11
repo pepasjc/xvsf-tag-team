@@ -27,7 +27,7 @@ FILE, BASE = "OPDEMO.ARC", 0x8009dfe4
 STR, STATES = 0x800b5bb4, 0x800b5bf8
 DEFAULT = "TAG HACK 0.3"
 STOCK_STR = b"BATTLE\0\0\0\0\0VERSUS\0\0\0\0\0CROSS OVER\0TRAINING\0\0\0GALLERY\0\0\0\0OPTION\0\0\0\0\0"
-STOCK_STATES = (0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~)
+STOCK_STATES = (0x800a2b6c, 0x800a2d74, 0x800a2d7c, 0x800a2d8c, 0x800a2d84, 0x800a2dd0, 0x800a2de0, 0x800a2df8, 0x800a2df0)
 # addr: (stock word, new word)
 SITES = {
     0x800a2c68: (0x28420006, 0x28420005),
@@ -43,6 +43,12 @@ VSMENU = "--vscpu" in sys.argv and "--mtap" not in sys.argv   # (rc4.15) VERSUS 
                                                  # the menu module writes the 8-line menu, mvcach.menu_patch); no multitap
 
 
+PS23 = VSMENU and "--ps23" in sys.argv          # (MvC 1.1 #17 / #18) static 7-line menu with VERSUS CPU from the disc: BATTLE
+                                                 # VERSUS VERSUS-CPU TRAINING GALLERY OPTION EX-OPTIONS, labels in the EXE
+                                                 # (ps23.T7, 13-byte stride); PS2 / PS3 never get the ach module, a PS1's
+                                                 # module rewrites all of these words to its 8-line menu (= mvc_11_a2)
+
+
 def strings(text=DEFAULT):
     assert len(text) <= 12 and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .-" for c in text)
     s = b"".join(n.encode().ljust(11, b"\0") for n in ("BATTLE", "VERSUS", "TRAINING", "GALLERY", "OPTION"))
@@ -53,13 +59,28 @@ def strings(text=DEFAULT):
 
 def ram_patches(text=DEFAULT):
     st = list(STOCK_STATES)
-    st[3:7] = [0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~]
+    st[3:7] = [0x800a2d84, 0x800a2dd0, 0x800a2de0, 0x800a2df8]
     sites = dict(SITES)
     if EXOPT:                                    # --exopt: cursor 0..5 (the stock wrap words), item 5 -> state 6 = EX OPTIONS
         import exopt
         st[6] = exopt.stub()
         sites[0x800a2c68] = (0x28420006, 0x28420006); sites[0x800a2c6c] = (0x24020005, 0x24020005)
+    if PS23:                                     # cursor 0..6; confirm = mt_vsconf(cursor): 0 / 1 -> 1 / 2, VERSUS CPU -> 2 +
+        import ps23                              # vsmode, 3.. -> 3 TRAINING, 4 GALLERY, 5 OPTION, 6 EX OPTIONS (ps23 exguard)
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ach")); import mvcach
+        st[6] = ps23.EXGUARD
+        t = ps23.T7
+        sites[0x800a2c68] = (0x28420006, 0x28420007); sites[0x800a2c6c] = (0x24020005, 0x24020006)
+        sites[0x800a2d00] = (0x24020005, 0x24020005)     # EX OPTION (stock hidden screen) on OPTION = 5
+        sites[0x800a1878] = (0x24020004, 0x24020004)     # GALLERY exit -> 4
+        sites[0x800a2a78] = (0x3c02800b, 0x3c020000 | ((t + 0x8000) >> 16) & 0xffff)   # lui v0, %hi(T7)
+        sites[0x800a2a80] = (0x24525bb4, 0x24520000 | (t & 0xffff))                    # addiu s2, v0, %lo(T7)
+        sites[0x800a2afc] = (0x26730014, 0x26730010)     # 16-pixel rows (y 0x78 .. 0xd8)
+        sites[0x800a2b04] = (0x2a220006, 0x2a220007)     # 7 lines
+        sites[0x800a2b0c] = (0x2652000b, 0x2652000d)     # stride 13
     out = [(STR, strings(text)), (STATES, struct.pack("<9I", *st))]
+    if PS23:
+        out += [(0x800a2d50, struct.pack("<9I", *mvcach.vsconf_words()))]
     out += [(a, struct.pack("<I", n)) for a, (o, n) in sorted(sites.items())]
     return out
 

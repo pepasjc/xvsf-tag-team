@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 CMD_FN, CMD_FP, CMD_END = 0x800566d0, 0x8009154c, 0x800915c4
-CMD_W0, CMD_W1 = 0x~~~~~~~~, 0x~~~~~~~~          # addiu sp,sp,-0x30 ; sw s1,0x1c(sp)
+CMD_W0, CMD_W1 = 0x27bdffd0, 0xafb1001c          # addiu sp,sp,-0x30 ; sw s1,0x1c(sp)
 CMD_SRC = r"""
 cmdfp:
     lb    $t0, 3($a0)
@@ -122,9 +122,9 @@ def patches(which=None):
 
 def stock_words():
     """(addr, bytes) the stock EXE must have where we write (asserted by mktag)"""
-    return [(CMD_FN, struct.pack("<2I", CMD_W0, CMD_W1)), (CMD_FP, struct.pack("<2I", 0x~~~~~~~~, 0x~~~~~~~~)),
-            (MEMCPY_STUB, struct.pack("<3I", 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~)), (BZERO_STUB, struct.pack("<3I", 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~)),
-            (MEMCPY_AT, struct.pack("<2I", 0x~~~~~~~~, 0x~~~~~~~~)), (BZERO_AT, struct.pack("<3I", 0, 0, 0))]
+    return [(CMD_FN, struct.pack("<2I", CMD_W0, CMD_W1)), (CMD_FP, struct.pack("<2I", 0x27bdffe0, 0x00a03821)),
+            (MEMCPY_STUB, struct.pack("<3I", 0x240a00a0, 0x01400008, 0x2409002a)), (BZERO_STUB, struct.pack("<3I", 0x240a00a0, 0x01400008, 0x24090028)),
+            (MEMCPY_AT, struct.pack("<2I", 0x3084ffff, 0x00042080)), (BZERO_AT, struct.pack("<3I", 0, 0, 0))]
 
 
 def check():

@@ -36,7 +36,7 @@ static const char notice[] = "PRESS START BUTTON TO SHORT CUT";      /* MvC's te
 void tick(void) {
 	const uint32_t p0 = U16(PAD0), p1 = U16(PAD1);
 	const uint32_t hum = U8(HUMANS) & 3;
-	const int mode = S8(MODE), scene = S16(SCENE);
+	const int mode = S8(MODE), scene = U16(SCENE);          /* (scene: 0..28, unsigned read is the same) */
 	uint32_t s = (((p0 & B_START) ? 1 : 0) | ((p1 & B_START) ? 2 : 0)) & hum, nw = s & ~V.prev;
 	V.prev = (uint8_t)s;
 	if (V.quick && scene == 8 && S8(PHASE) == 8) { U8(QUICK) = 0; V.quick = 0; }   /* the next fight runs */
@@ -61,13 +61,21 @@ void tick(void) {
 	if (scene == 12) {
 		if (nw) V.latch = 1;
 		if (!V.latch || !V.ok || U8(QUICK)) return;
-		if (S16(SUB12) == 0) {                                       /* its first frame: nothing loaded yet */
+		if (U16(SUB12) == 0) {                                       /* its first frame: nothing loaded yet */
 			if (hum) { U8(QUICK) = 1; V.quick = 1; V.latch = 0; }
 			return;
 		}
 		if (S16(QSTATE) < 0x0e) { U16(QSTATE2) = 0; U16(QSTATE) = 0x0e; }   /* (pressed late) quote running: its exit */
 		return;
 	}
+#ifdef TEAMVS_BYTE
+	/* (1.2, GitHub #26) TEAM VERSUS: START after the match = a rematch, as MvC's quick continue.  The stock VERSUS flow
+	   goes straight from the battle (scene 8) to the select (scene 4); on the select's first frame (START still latched)
+	   the battle scene starts again: same teams (the battle load re-reads them; the select's first-frame load is
+	   harmless).  Without START the select comes up as before. */
+	U16(SCENE) = scene << (V.latch & (U8(TEAMVS_BYTE) != 0));   /* 4 -> 8; branch-free (the slot is full);
+	                                 only VERSUS goes 8 -> 4 directly, mt_vsmode is 0 in every other mode */
+#endif
 	V.latch = 0;
 }
 

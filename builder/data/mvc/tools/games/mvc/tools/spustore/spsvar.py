@@ -80,8 +80,15 @@ def variant(c, tier, data):
     magic, size, mend, st = M.split_part(y)
     relax = os.environ.get("SPS_RELAX") == "1"            # --assist builds (assists lead, rc4.4): sec0 padded past the part
     trail = y.sec[0][size:] if relax else b""            # (1-3 B) or tiles stored after it (War Machine hover, Shadow
-    if magic != DSH1 or (not relax and (any(t.off >= size for t in y.tiles) or size != len(y.sec[0]))):   # Lady): the tail
-        r = None                                          # stays warm, right after the warm streams
+    # (MvC 1.1, issue #25 War Destroyer freeze) NO variant when tiles are stored after the part (War Machine / Gold WM /
+    # Shadow Lady: --chk checker-tile RLE streams + records, --wmhover tiles).  Those streams must lie PAST the part's size
+    # word: the decoder entry (common/dsp/dsmdec.S dec_entry) sends a source inside [section, section + size) to the
+    # DSH1 decoder and only a source past it to the byte RLE.  A variant's size word covers the whole sec0 (cold tiles
+    # that stay in RAM decode as DSH1), so the moved trail went to the DSH1 decoder -> garbage / RI, and the CHK entries
+    # were also shifted by a non-multiple of 4 (AdEL in chkrt 0x8000945c).  These characters keep their plain tier
+    # (never a store owner).  work/freeze/wm: NOTES.md, chkroute.py.
+    if magic != DSH1 or any(t.off >= size for t in y.tiles) or (not relax and size != len(y.sec[0])):   # (relax: the
+        r = None                                          # trail is then only the 1-3 B pad after the part, kept warm)
     else:
         order = _order(c, tier, y, size, st)
         NCUT = int(os.environ.get("SPS_NCUT", "32")) if relax else globals()["NCUT"]   # --assist: up to 64 KB per character

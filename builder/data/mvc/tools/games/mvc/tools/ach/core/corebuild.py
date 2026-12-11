@@ -185,6 +185,7 @@ def build_module(csym, ovl=None):
     D = ["-DC_DONE=0x%08x" % csym["c_done"], "-DC_DIRTY=0x%08x" % csym["c_dirty"], "-DC_PAGE=0x%08x" % csym["c_page"],
          "-DMOD_AT=0x%08x" % MOD_AT, "-DNACH_CORE=%d" % len(SET.ACHS), "-DACH_BASE=0"]
     if "--vscpu" in sys.argv and "--mtap" not in sys.argv: D.append("-DVSMENU=1")   # (rc4.15) 8-line menu: VERSUS CPU
+    if "--teamvs" in sys.argv: D.append("-DTEAMVS=1")   # (MvC 1.1) the row is TEAM VERSUS
     objs = []
     for src, o in ((os.path.join(HERE, "module.c"), "module.o"), (os.path.join(gen, "set.c"), "mset.o"),
                    (os.path.join(gen, "icon.c"), "micon.o"), (os.path.join(gen, "ovl.c"), "movl.o")):

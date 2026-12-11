@@ -1,5 +1,55 @@
 # Marvel vs. Capcom Tag Team Hack: changelog
 
+## 1.1 (2026)
+
+TEAM VERSUS with up to four players, much faster loading on 8 MB, the music fixed, and fixes for the bugs reported on
+1.0.
+
+- Main menu: **TEAM VERSUS** replaces VERSUS CPU (same row). Entered and played with one pad, it is the old VERSUS
+  CPU: the player who confirms it picks both teams, the CPU plays the other side at the OPTION difficulty.
+  - **L2** on the character select opens **TEAM SETUP**: four seats (1ST and 2ND of each team), each taken by a
+    controller or left to the CPU. Every pad has its own cursor and takes or leaves a seat with CROSS; L2 closes the
+    panel. A multitap in port 1 is found by itself (up to four players); without one, two pads work.
+  - In the fight the controller follows the character on point (tag, KO hand-over, Variable Cross). The waiting
+    player tags in with R1 + R2; a 1P-4P marker shows who controls the character on screen.
+  - When the last human leaves their seat, all four seats are CPU: pick the four characters and watch an AI-vs-AI
+    match. START on any pad pauses.
+  - START after a match (quick continue) keeps both teams' assists (#25).
+  - Achievements do not count in TEAM VERSUS. ARCADE and VERSUS are unchanged.
+- **RANDOM stage**: on the VERSUS stage select, one step past the last stage. It picks a new stage for every fight and
+  stays selected. **Random character**: hold START on the character select; the cursor cycles through the characters
+  while you hold it, release to stop, then confirm as usual.
+- **Faster loading.** 2 MB: each character is one disc read instead of several: about 17.2 s per VERSUS load instead
+  of 21.1 s. 8 MB: the select music plays from memory, so the drive reads your characters while you are still on the
+  select screen, and the files every fight needs stay in memory: a first VERSUS fight in about 13.0 s instead of
+  28.5 s, a rematch in 6.1 s instead of 13.3 s. (SwanStation, real CD timing.)
+- **Music**: Variable Cross plays its own theme, then the joining partner's theme (#25); a match always ends on the
+  winner's theme (it was silent or the loser's partner's theme when the last KO came during the KO music fade).
+- **Assists**: ASSISTS NORMAL shows the SPECIAL PARTNER picker before every ARCADE fight, starting on your current
+  assist (#25); ROULETTE runs before every ARCADE fight. Shadow and Sentinel can be picked by pressing DOWN on Iceman
+  and Colossus, as in the EX Edition. TRAINING: assists are unlimited again, as in the original game, and pad 1 picks
+  the dummy's assist too.
+- **ARCADE BALANCE ON**: the arcade's yellow life bars, and in-fight transformations (Mech-Zangief, Onslaught, ...) no
+  longer carry into the next match (#21). **ARCADE BALANCE OFF**: the PlayStation's hyper-into-hyper (EX super) cancels
+  work again.
+- **INFINITE SUPER METER** works like the game's own option: the meter drains as you use it, then refills to full.
+- Fixed: War Machine's War Destroyer freeze in some assist battles (#25).
+- Fixed: Onslaught's first form freezing after the KO with SHORT CUT (#25).
+- Fixed: playable Onslaught's hyper showing a white background on normal stages (#13).
+- Fixed: the VERSUS stage select locked to Onslaught's stage with a playable Onslaught (#14).
+- Fixed: a CPU Onslaught knocked out away from his own stage (VERSUS CPU / TEAM VERSUS) shook on the spot forever; he
+  now goes down and the match ends (#28).
+- Fixed: the Arcade card tree showed the wrong faces for some CPU teams (#20).
+- SHORT CUT shows the opponent's loading art again.
+- PS2 / PS3: TEAM VERSUS shows on the main menu (#18); on the PS2 / PS3 BIOS assists are off and EX OPTIONS hides
+  ASSISTS (#17). PS2 (OPL / POPStarter): fixed the freeze at the fight intro; achievements switch themselves off, EX
+  OPTIONS hides INFINITE SUPER METER and ACHIEVEMENT POPUP and keeps ASSISTS.
+- Boot card: the new pepasoft logo; START or X skips it.
+- One or two players in ARCADE and VERSUS, as in the original game; up to four in TEAM VERSUS with a multitap.
+- Version line TAG HACK 1.1.
+- 8 MB (with the arcade set `mvsc`): every 1.1 feature, plus the faster loading above. On a 2 MB console the same
+  image plays exactly like the 2 MB image.
+
 ## 1.0 (2026)
 
 First release.

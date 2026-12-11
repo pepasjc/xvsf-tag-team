@@ -30,6 +30,8 @@ C_A0CAP = 0x32000
 HLPCAP = 0x6000
 NCSMAX = 16
 S8_CODE, S8_CODEMAX = 0x807f0000, 0x3000         # s8/s8.h: engine code, state above it (to 0x80800000)
+S8_FAR, S8_FARMAX = 0x807f5800, 0xa000           # s8/s8.h: COMMON.SN8 far part (1.2; a 2 KB margin below 0x80800000)
+FAR = b""                                         # its bytes (main: sn8build.far_split)
 # 1.1 8 MB (--exopt): ARCADE FRAMES ON / OFF is the last EX OPTIONS row (--afrow, exopt.py: option byte OPTB + 9 =
 # AFOPT, 0 = ON; shown only on an 8 MB console).  (Before 2026-11-24 the slack had no room: FRAME SKIP / SPEED METER rows
 # were removed since.)  OPTB is the meter's flag word (tools/speed/meter.py), fixed: exopt.screen asserts optb == AFOPT_OPTB.  --l2g is 2 MB only: its EXE gate is the 8 MB menu's span
@@ -56,9 +58,9 @@ def lock(timeout=3600):
 
 def link(GCC, pad):
     subprocess.check_call([GCC + "ld", "-T", os.path.join(HERE, "link8.ld"), "--defsym", "PAD=%d" % pad,
-                           "entry8.o", "glue.o", "tagload.o", "snd.o", "ap8.o", "-o", "ap8.elf"], cwd=OBJ)
+                           "entry8.o", "glue.o", "tagload.o", "snd.o", "rdz.o", "ap8.o", "-o", "ap8.elf"], cwd=OBJ)
     out = {}
-    for sec in (".glue", ".heapcap", ".blob"):
+    for sec in (".glue", ".heapcap", ".blob", ".rdloop", ".rdent"):
         p = os.path.join(OBJ, "ap8" + sec + ".bin")
         subprocess.check_call([GCC + "objcopy", "-O", "binary", "-j", sec, "ap8.elf", p], cwd=OBJ)
         out[sec] = open(p, "rb").read()
@@ -92,8 +94,9 @@ def build_blob8():
     cc = lambda args: subprocess.check_call([GCC + "gcc"] + CF + args, cwd=OBJ)
     # the 2 MB loader inside (no 8 MB / not a tag fight) gets mktag.build_blob's defines: the same 2 MB behaviour
     shrink = next((int(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--testshrink=")), 0)
-    xdef = ["-DREGION_SHRINK=%d" % shrink] + (["-DMCFIX"] if "--mcfix" in sys.argv else []) + (
-        ["-DPSTALL=1"] if "--pstall" in sys.argv else [])
+    xdef = ["-DREGION_SHRINK=%d" % shrink] + (["-DMCFIX"] if "--mcfix" in sys.argv else []) + ([] if "--noa0copy" in sys.argv else ["-DA0COPY"]) + (
+        ["-DPSTALL=1"] if "--pstall" in sys.argv else []) + (
+        ["-DHERO"] if "--hero" in sys.argv else [])           # (1.2) HERO BATTLE (mode 5) is a tag fight: both loaders (mktag build_blob)
     gdef = []
     if mktag.L2G:
         xdef += ["-DL2G", "-DG2AT=0x%xu" % mktag.L2IMG[0], "-DL2WORDS=%d" % (len(mktag.L2IMG[1]) // 4)]
@@ -101,11 +104,12 @@ def build_blob8():
     cc(["-Os", "-ffreestanding", "-msoft-float", "-Wall"] + xdef + ["-c", os.path.join(TL, "tagload.c"), "-o", "tagload.o"])
     import re
     nt = int(re.search(r"(?m)^#define NT (\d+)", open(os.path.join(TL, "tagload.c")).read()).group(1))
-    cc(["-Os", "-ffreestanding", "-msoft-float", "-Wall", "-DNT=%d" % nt] + (["-DAFOPT=0x%xu" % (OPTB + 9)] if EXOPT else []) +
+    cc(["-Os", "-ffreestanding", "-msoft-float", "-Wall", "-DNT=%d" % nt] + (["-DHERO"] if "--hero" in sys.argv else []) + (["-DAFOPT=0x%xu" % (OPTB + 9)] if EXOPT else []) +
        (["-DWORK2=0x80140000u"] if "--work2" in sys.argv else []) +       # GitHub #23: code copies in the 2 MB area
        ["-c", os.path.join(HERE, "ap8.c"), "-o", "ap8.o"])
     cc(gdef + ["-c", os.path.join(TL, "glue.S"), "-o", "glue.o"])
     mktag.sndbuild.objects(GCC, CF, OBJ)                       # tools/snd/snd.c (full sound banks, v10)
+    mktag.rdz_object(GCC, CF, OBJ)                             # (1.2 load time) compressed stock files, tools/tagload/rdz.c
     cc(["-c", os.path.join(HERE, "entry8.S"), "-o", "entry8.o"])
     build_s8()
     assert mktag.sndbank.NL == 36, "ap8.c struct schr_ assumes SND_NL 36"
@@ -119,13 +123,13 @@ def build_blob8():
     blob = out[".blob"]
     assert -(-(len(blob) + 4) // 2048) * 2048 >= len(blob) + strong + 4
     assert sym["heapcap"] == 0x80010df8 and sym["heapcap_end"] <= 0x80010e90
-    assert sym["glue"] == 0x80013580 and sym["glue_end"] <= 0x80013748, "glue outside its range"
+    assert sym["glue"] == 0x80013580 and sym["glue_end"] <= 0x800136e0, "glue outside its range"
     assert blob[:4] == struct.pack("<I", 0x08000000 | ((sym["ap8_main"] >> 2) & 0x3FFFFFF))
     assert mktag.ARENA + len(blob) + strong < 0x80091e00, "blob too big for the arena"
     # the resident part must be the 2 MB build's (same source, same flags): compare with the 2 MB link script
     ref = os.path.join(OBJ, "ref.elf")
-    subprocess.check_call([GCC + "ld", "-T", os.path.join(TL, "link.ld"), "glue.o", "tagload.o", "snd.o", "-o", ref], cwd=OBJ)
-    for sec in (".glue", ".heapcap"):
+    subprocess.check_call([GCC + "ld", "-T", os.path.join(TL, "link.ld"), "glue.o", "tagload.o", "snd.o", "rdz.o", "-o", ref], cwd=OBJ)
+    for sec in (".glue", ".heapcap", ".rdloop", ".rdent"):
         p = os.path.join(OBJ, "ref" + sec + ".bin")
         subprocess.check_call([GCC + "objcopy", "-O", "binary", "-j", sec, ref, p], cwd=OBJ)
         assert open(p, "rb").read() == out[sec], "resident %s differs from the 2 MB build" % sec
@@ -136,6 +140,7 @@ def build_blob8():
         sys.path.insert(0, os.path.join(GAME, "tools", "gameplay")); import exopt
         exopt.TLDBG = sym["tl_dbg"]                                      # EX OPTIONS row ARCADE FRAMES: shown if tl_dbg[15]
     build_blob8.sym = sym
+    build_blob8.rd = mktag.rd_sections(sym, lambda sec: out[sec])
     return out[".glue"], blob, sym, out[".heapcap"]
 
 
@@ -182,7 +187,7 @@ def geometry(content, sn8=None):
             amax = max(amax, os.path.getsize(os.path.join(content, "PL%02X.AP8" % c)))
         assert 0x1c + 8 + span + 8 + o3 + 8 + 4 * nf <= WA, ("work area", c)
         assert r2k(len(a0)) <= C_A0CAP, ("a0", c)
-        dmax = max(dmax, os.path.getsize(os.path.join(mktag.FILES, f"SP_PL{c:02X}.DSP")))
+        dmax = max(dmax, len(mktag.stock_dsp(c)))
         if content and os.path.exists(os.path.join(content, "SP_PL%02X.DSP" % c)):
             dmax = max(dmax, os.path.getsize(os.path.join(content, "SP_PL%02X.DSP" % c)))
         h = os.path.join(mktag.FILES, f"HLP{c:02X}.SE")
@@ -195,11 +200,12 @@ def geometry(content, sn8=None):
         # biggest records of a battle (list ids 0x17-0x19 are separate records of the files of 2 / 8 / 7) must fit
         import sn8build
         geometry.comat = top = S8_CODE - r2k(len(sn8[sn8build.S.COMMON]))
+        sn8[sn8build.S.COMMON] = sn8build.far_patch(sn8[sn8build.S.COMMON], top, S8_FAR)
         rec = {}
         for c in range(0x1a):
             f = {0x17: 2, 0x18: 8, 0x19: 7}.get(c, c)
             a0 = mktag.a0_file(f)[0]
-            d = os.path.getsize(os.path.join(mktag.FILES, f"SP_PL{f:02X}.DSP"))
+            d = len(mktag.stock_dsp(f))
             ap = 0
             if content and os.path.exists(os.path.join(content, "SP_PL%02X.DSP" % f)):
                 d = max(d, os.path.getsize(os.path.join(content, "SP_PL%02X.DSP" % f)))
@@ -216,49 +222,72 @@ def geometry(content, sn8=None):
 
 def add_content(name, content, blob, sym, geo, sn8=None):
     """append the content files (and the .SN8 voice streaming files) after the end of the built image, fill tl8_dir
-    and tl8_snd in the blob on the disc"""
+    and tl8_snd in the blob on the disc.
+    (1.2 load time, docs/LOADTIME12.md) voice streaming discs: a character with restored content gets one BLOCK laid
+    out exactly like its cache record (ap8.c layout(): [A0 + table][sprites][animation patch][.SN8], each part in
+    whole sectors): a cache miss reads the block in one go.  The directory entries of its sprite file, patch and .SN8
+    point into the block (the per-part path reads the same bytes); the A0 is a copy of the one the 2 MB loader reads."""
     import mktag
     out = os.path.join(mktag.BUILD, name + ".bin")
     files = []
     for c in range(0x17 if content else 0):
         d = os.path.join(content, "SP_PL%02X.DSP" % c); a = os.path.join(content, "PL%02X.AP8" % c)
         files.append((open(d, "rb").read(), open(a, "rb").read()) if os.path.exists(d) and os.path.exists(a) else None)
+    files += [None] * (0x17 - len(files))
+    sec = lambda b: (len(b) + 2047) // 2048
+    blk = {c: mktag.a0_file(c)[0] for c in range(0x17) if files[c] and sn8 and "--noblk" not in sys.argv}
     end = os.path.getsize(out) // 2352
     img = mktag.Img(out)
-    n = sum((len(x[0]) + 2047) // 2048 + (len(x[1]) + 2047) // 2048 for x in files if x)
-    nsn = sum((len(b) + 2047) // 2048 for b in sn8.values()) + 4 if sn8 else 0
+    n = sum(sec(x[0]) + sec(x[1]) for x in files if x) + sum(sec(a0) for a0 in blk.values())
+    nsn = sum(sec(b) for b in sn8.values()) + sec(FAR) + 4 if sn8 else 0
     if n + nsn: img.extend(end, n + nsn + 150)
-    lba = end; ents = b""
-    for x in files:
-        if not x: ents += bytes(16); continue
+    lba = end; ents = b""; bents = b""; snpos = {}
+    for c, x in enumerate(files):
+        if not x: ents += bytes(16); bents += bytes(8); continue
+        b0 = lba
+        if c in blk:
+            img.wsectors(lba, blk[c]); lba += sec(blk[c])
         e = b""
         for data in x:
-            img.wsectors(lba, data); e += mktag.msf(lba) + struct.pack("<I", len(data)); lba += (len(data) + 2047) // 2048
+            img.wsectors(lba, data); e += mktag.msf(lba) + struct.pack("<I", len(data)); lba += sec(data)
         ents += e
+        if c in blk:
+            snpos[c] = mktag.msf(lba) + struct.pack("<I", len(sn8[c]))
+            img.wsectors(lba, sn8[c]); lba += sec(sn8[c])
+            bents += mktag.msf(b0) + struct.pack("<I", (lba - b0) * 2048)
+        else:
+            bents += bytes(8)
     d8 = sym["tl8_dir"] - mktag.ARENA
     assert blob[d8:d8 + 4] == b"AP8D"
-    dirb = b"AP8D" + struct.pack("<6I", *geo, 1 if n else 0) + ents
+    dirb = b"AP8D" + struct.pack("<6I", *geo, 1 if n else 0) + ents + bents
+    assert len(dirb) == 28 + 0x17 * 24, "struct dir8 size (ap8.c)"
     blob = bytearray(blob[:-4])
     blob[d8:d8 + len(dirb)] = dirb
     if sn8:
         import sn8build
-        pos = {}
+        pos = dict(snpos)
         for c in [sn8build.S.COMMON] + list(range(0x17)):
+            if c in pos: continue
             pos[c] = mktag.msf(lba) + struct.pack("<I", len(sn8[c]))
-            img.wsectors(lba, sn8[c]); lba += (len(sn8[c]) + 2047) // 2048
+            img.wsectors(lba, sn8[c]); lba += sec(sn8[c])
         ds = sym["tl8_snd"] - mktag.ARENA
         assert blob[ds:ds + 4] == b"SN8D"
         code = build_s8()
         cpos = mktag.msf(lba) + struct.pack("<I", len(code)); img.wsectors(lba, code); lba += (len(code) + 2047) // 2048
         csum = (0x5a17 + sum(struct.unpack("<%dI" % (len(code) // 4), code))) & 0xffffffff
-        sdb = b"SN8D" + struct.pack("<3I", 1, csum, geometry.comat) + cpos + pos[sn8build.S.COMMON] + b"".join(pos[c] for c in range(0x17))
+        fpos = bytes(8)
+        if FAR:
+            fpos = mktag.msf(lba) + struct.pack("<I", len(FAR)); img.wsectors(lba, FAR); lba += sec(FAR)
+        sdb = b"SN8D" + struct.pack("<3I", 1, csum, geometry.comat) + cpos + pos[sn8build.S.COMMON] + b"".join(pos[c] for c in range(0x17)) + fpos
         blob[ds:ds + len(sdb)] = sdb
-        print("sn8: %d sectors (COMMON at %#x, slot part %#x)" % (nsn, geometry.comat, geometry.c_sn8))
+        print("sn8: %d sectors (COMMON at %#x, slot part %#x, far part %d bytes at %#x)" % (nsn, geometry.comat, geometry.c_sn8, len(FAR), S8_FAR))
+    assert lba <= end + n + nsn
     blob += struct.pack("<I", -sum(struct.unpack(f"<{len(blob) // 4}I", blob)) & 0xFFFFFFFF)
     dmy_lba, dmy_size = mktag.LBA["DMY.DAT"]
     img.wsectors(dmy_lba, bytes(blob))
     img.fix()
-    print("content: %d characters, %d sectors appended at %d; cache slot %#x x %d" % (sum(1 for x in files if x), n, end, geo[0], geo[4]))
+    print("content: %d characters, %d sectors appended at %d; cache slot %#x x %d; %d one-read blocks" % (
+        sum(1 for x in files if x), n, end, geo[0], geo[4], len(blk)))
     return bytes(blob)
 
 
@@ -277,9 +306,10 @@ def main(argv):
         import build8
         prg, roms, desc = build8.read_arcade(arc)
         content = os.path.join(GAME, "work", "ap", "b8", "set_" + hashlib.sha1(json.dumps(desc, sort_keys=True).encode()).hexdigest()[:10]
-                               + ("_introfx" if "--introfx" in argv else ""))
+                               + ("_introfx" if "--introfx" in argv else "") + ("_norijp" if "--norijp" in argv else ""))
         # --introfx: Blackheart's intro pool animations (build8.INTRO_FX_SET) restored too (8 MB content only)
-        build8.main(["build8", "--arcade"] + arc + ["--out", content] + (["--introfx"] if "--introfx" in argv else []))
+        build8.main(["build8", "--arcade"] + arc + ["--out", content] + (["--introfx"] if "--introfx" in argv else [])
+                    + (["--norijp"] if "--norijp" in argv else []))
     # --sn8arc ZIP [ZIP]: the sound ROMs for the arcade voices when the frames come from --content (release builder)
     snarc = []
     if "--sn8arc" in argv:
@@ -294,6 +324,23 @@ def main(argv):
     sn8 = None if "--nosn8" in argv else sn8build.all_files(None if "--sn8stock" in argv else (arc or snarc or None),
                                                             full="--sn8full" in argv)
     args = [a for a in args if a not in ("--nosn8", "--sn8stock", "--sn8full", "--work2")]
+    global FAR
+    FAR = b""
+    if sn8:     # (1.2) COMMON's hyper-finish calls + more voice items above the engine state (s8.h S8_FAR): arena room
+        sn8 = dict(sn8)
+        sn8[sn8build.S.COMMON], FAR = sn8build.far_split(sn8[sn8build.S.COMMON], S8_FARMAX,
+                                                         {i for i in range(sn8build.S.FINISH, 0x640)})
+    if "--a0copy" not in argv:               # (1.2) no A0 copies: 8 MB fights never read tier files (dual image size)
+        args.append("--noa0copy"); sys.argv.append("--noa0copy")
+    args = [a for a in args if a != "--a0copy"]
+    if "--norijp" in args and (arc or snarc) and not any(a.startswith("--noriarc=") for a in args):
+        args.append("--noriarc=" + "|".join(arc or snarc))       # (1.2) Norimaro's English balloon / hyper text: the same set
+    mktag.NORI_ARGV = [argv[0]] + args
+    if content and "--norijp" in args:       # the restored SP_PL11 must start with the --noriarc frames (build8.py --norijp)
+        on, ext = mktag.nori_cfg()
+        cf = os.path.join(content, "SP_PL11.DSP")
+        if os.path.exists(cf):
+            assert ext and ext.check(open(cf, "rb").read()), "content SP_PL11.DSP was built without build8.py --norijp (or another arcade set)"
     with lock():
         geo = geometry(content, sn8)
         mktag.build_blob = build_blob8

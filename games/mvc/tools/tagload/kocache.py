@@ -34,7 +34,7 @@ MRAM, STRONG_AT = 0x801fdc00, 0x801fd400
 MAGIC = 0x314f434b                 # 'KCO1'
 TLDBG, DSHPTR, DSAPTR, FLUSH = 0x8001b4e0, 0x8001b4f0, 0x8001b4f4, 0x8001b454
 RDF = 0x80024800                   # file loader RD(index, dst); entry words below
-RDW = (0x~~~~~~~~, 0x~~~~~~~~)
+RDW = (0x27bdffe0, 0xafb00010)
 SPARE = 0x1ab
 FTAB_SPARE = 0x800255e4 + 8 * SPARE
 PHASE, SLOTS = 0x8007b828, 0x80092b30
@@ -409,7 +409,7 @@ miss:   sw    $ra, 8($t6)
         nop
 
         .align 2
-OBJT:   .word 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~
+OBJT:   .word 0x8007be90, 0x8007c2a0, 0x8007c6f0, 0x8007caf8
 /* data: cnt[4] +0, done +16, slot +20, B +24, fent[4] {msf, size} +28 (tl_main writes it) */
 KD:     .word 0, 0, 0, 0, 0, 0, 0
 KF:     .word 0, 0, 0, 0, 0, 0, 0, 0

@@ -557,14 +557,14 @@ def sound_put(name, data):
     open(os.path.join(sb.CACHE, str(name)), "wb").write(d)
 
 
-def build(disc, arcade_json, name, sha1, size, progress, log):
+def build(disc, arcade_json, name, sha1, size, progress, log, pops=False):
     xweb._result.clear()
     arcade = json.loads(arcade_json)
     prof = None
     if os.environ.get("MVCB_PROFILE"):                  # (developer) cProfile of the build -> the given file
         import cProfile; prof = cProfile.Profile(); prof.enable()
     try:
-        info = pipeline.run(disc, WORK, variant="8mb" if arcade else "2mb", arcade=arcade, root=ROOT, name=name or None,
+        info = pipeline.run(disc, WORK, variant="8mb" if arcade else "2mb_pops" if pops else "2mb", arcade=arcade, root=ROOT, name=name or None,
                             progress=lambda s, f, t="": progress(s, float(f), t), log=log, known_sha1=(sha1, int(size)) if sha1 else None, jobs=1)
         if prof:
             prof.disable(); import pstats, io; out = io.StringIO()

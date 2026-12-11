@@ -25,6 +25,22 @@ def use_js_kernels(msk, xvk):
     kernels.use_js(msk, xvk)
 
 
+def use_c_kernels(jscall):
+    """the C kernels compiled to WebAssembly (builder/xvb/ckernels: xvk.c + msk.c; jscall = patcher/src/xvk_wasm.js
+    call()): the sprite encoders (mshb and xvb kernels), the sound cores, the LZ4 packer"""
+    from xvb import ckernels as CK, web as xweb
+    xweb.use_c_kernels(jscall)
+    CK.install_msh(CK.wasm_raw(jscall))
+    T = pipeline.Tools
+    if not hasattr(T, "_purge_py"):                   # the pipeline forgets the tool modules before a build: put the C
+        T._purge_py = T.purge                         # lzb (disc step) and aplib / nsp (arcade frames) back in after it
+
+        def purge(self):
+            T._purge_py(self)
+            if xweb.C_TOOLS[0]: xweb.C_TOOLS[0]()
+        T.purge = purge
+
+
 def options_available():
     """-> JSON: the options whose code is in the blob cache (there is no compiler in a browser)"""
     calls = pipeline.manifest().get("calls", {})
@@ -59,6 +75,41 @@ def sound_plan(flags_json):
     for key, (x, prm) in jobs.items():
         meta.append([key, o, len(x)] + prm); parts.append(x); o += len(x)
     return json.dumps(meta), (np.concatenate(parts) if parts else np.zeros(0, np.int32))
+
+
+def sound_plan_begin():
+    """sound_plan in steps (the page yields between them, so its sub-workers keep getting jobs): begin, bank(c) for
+    every bank, end -> as sound_plan"""
+    sb = pipeline._import_sndbank(ROOT)
+    _plan["real"] = sb.CACHE; sb.CACHE = "/tmp/sndplan"
+    shutil.rmtree(sb.CACHE, ignore_errors=True)
+    xweb._snd["plan"] = {}; _plan["seen"] = 0
+    return pipeline.NBANK
+
+
+def sound_plan_bank(c):
+    """-> (JSON meta, int32 inputs) of the encoder jobs bank c adds (as sound_plan, offsets into these inputs): the page
+    hands them to its encoder sub-workers while it plans the next bank"""
+    pipeline._import_sndbank(ROOT).levels(int(c))
+    items = list(xweb._snd["plan"].items())[_plan.get("seen", 0):]
+    _plan["seen"] = _plan.get("seen", 0) + len(items)
+    meta, parts, o = [], [], 0
+    for key, (x, prm) in items:
+        meta.append([key, o, len(x)] + prm); parts.append(x); o += len(x)
+    return json.dumps(meta), (np.concatenate(parts) if parts else np.zeros(0, np.int32))
+
+
+def sound_plan_end():
+    sb = pipeline._import_sndbank(ROOT)
+    jobs = xweb._snd["plan"]
+    xweb._snd["plan"] = None; shutil.rmtree(sb.CACHE, ignore_errors=True); sb.CACHE = _plan.pop("real")
+    meta, parts, o = [], [], 0
+    for key, (x, prm) in jobs.items():
+        meta.append([key, o, len(x)] + prm); parts.append(x); o += len(x)
+    return json.dumps(meta), (np.concatenate(parts) if parts else np.zeros(0, np.int32))
+
+
+_plan = {}
 
 
 def sound_results(meta_json, data):
@@ -109,11 +160,14 @@ def sound_put(name, data):
 
 
 # ---------------------------------------------------------------- sprites
-def sprite_jobs():
-    """-> JSON [[tier, char], ...] (longest first: the strong tiers)"""
+def sprite_jobs(ram8=False):
+    """-> JSON [[tier, char], ...] of the build's variant (ram8: the 8 MB image, DSM1 tiers; else the 2 MB image, DSM2
+    tiers), the DSM2 jobs (the longest) first"""
     from . import sprites
     files = pipeline.gdir(ROOT, "work", "dsp", "files")
-    return json.dumps([list(j) for j in sprites.jobs(files)])
+    js = [list(j) for j in sprites.jobs(files, "8mb" if ram8 else "2mb")]
+    js.sort(key=lambda j: not j[0].startswith("dsm2"))
+    return json.dumps(js)
 
 
 def stock_dsp(char):
@@ -133,14 +187,18 @@ def sprite_put(tier, char, data):
     open(os.path.join(p, "SP_PL%02X.DSP" % int(char)), "wb").write(d)
 
 
-def sprites_done():
-    """all jobs are in: mark the tiers current, so that the build's sprite stage takes them (pipeline.stage_sprites)"""
-    open(os.path.join(pipeline.gdir(ROOT, "work", "dsp"), "tiers.stamp"), "w").write(pipeline.sprite_key(ROOT))
+def sprites_done(ram8=False):
+    """all jobs are in: the derived tiers (2 MB: H8, DSM2 stats), then mark the tiers current, so that the build's sprite
+    stage takes them (pipeline.stage_sprites)"""
+    from . import sprites
+    v = "8mb" if ram8 else "2mb"
+    sprites.derive(pipeline.gdir(ROOT, "work", "dsp"), v)
+    open(os.path.join(pipeline.gdir(ROOT, "work", "dsp"), "tiers.stamp"), "w").write(pipeline.sprite_key(ROOT, v))
 
 
 def sprites_here(progress, log):
     """the sprite stage in this worker (no sub-workers)"""
-    return json.dumps(pipeline.stage_sprites(ROOT, 1, lambda f, t="": progress("sprites", float(f), t), log))
+    return json.dumps(pipeline.stage_sprites(ROOT, 1, lambda f, t="": progress("sprites", float(f), t), log))     # (the 8 MB tiers)
 
 
 # ---------------------------------------------------------------- arcade set, build, result
@@ -152,8 +210,8 @@ def check_arcade(paths_json):
         return json.dumps(dict(status="bad", message=str(ex)))
 
 
-def expected(variant, setname, flags_json):
-    e = pipeline.expected(variant, setname or None, json.loads(flags_json))
+def expected(variant, setname, flags_json, pops=False):
+    e = pipeline.expected(variant, setname or None, json.loads(flags_json) + ([pipeline.POPS_MARK] if pops else []))
     return e["sha1"] if e else ""
 
 
@@ -164,13 +222,14 @@ def tool_flags(logo, meter, ap8=False):
 _arc = {}
 
 
-def arcade_sub(arcade_json, disc, log):
-    """in a sub-worker: the 8 MB arcade frames (tools/ap/build8.py) -> JSON ok + the names of the content files"""
+def arcade_sub(arcade_json, disc, log, flags_json="[]"):
+    """in a sub-worker: the 8 MB arcade frames (tools/ap/build8.py) -> JSON ok + the names of the content files.
+    flags_json: the build's tool flags (1.2 --norijp: Norimaro's English frames; without it mkap8 refuses the content)"""
     import contextlib
     out = "/tmp/ap8content"
     try:
         with contextlib.redirect_stdout(pipeline._LineLog(log)):
-            pipeline.stage_arcade(ROOT, json.loads(arcade_json), disc, out, log)
+            pipeline.stage_arcade(ROOT, json.loads(arcade_json), disc, out, log, flags=json.loads(flags_json))
     except pipeline.BuildError as ex:
         return json.dumps(dict(ok=False, code=ex.code, message=str(ex)))
     _arc["dir"] = out
@@ -188,10 +247,11 @@ def arcade_put(name, data):
     open(os.path.join(p, str(name)), "wb").write(d)
 
 
-def build(disc, arcade_json, flags_json, name, sha1, size, progress, log, ap8=False):
+def build(disc, arcade_json, flags_json, name, sha1, size, progress, log, ap8=False, pops=False):
     xweb._result.clear()
     try:
         info = pipeline.run(disc, WORK, root=ROOT, arcade=json.loads(arcade_json), flags=json.loads(flags_json), name=name or None, jobs=1, arcade_built=bool(json.loads(arcade_json)), ap8=bool(ap8),
+                            pops=bool(pops),
                             progress=lambda s, f, t="": progress(s, float(f), t), log=log, known_sha1=(sha1, int(size)) if sha1 else None)
     except pipeline.BuildError as ex:
         return json.dumps(dict(ok=False, code=ex.code, message=str(ex)))

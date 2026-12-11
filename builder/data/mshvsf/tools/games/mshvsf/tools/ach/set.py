@@ -79,3 +79,36 @@ for i, c in [(561772, 0x32), (561773, 0x2a), (561774, 0x28), (561775, 0x30), (56
         f"{CLEAR_OK}_{team_has(c)}", "remap: as above (secret character)")
 
 TEXT = dict(title="MSHvSF (RA 16340, adapted)", title_cols=43, desc_cols=43, desc_lines=4, upper=True)
+
+# ---- (1.2 --achhero) HERO BATTLE (mode 5; games/mshvsf/tools/gameplay/hero.py).  A run ends with a boss and a GAME
+# OVER screen: Cyber-Akuma (team word 0x26) in the MARVEL SUPER HEROES and NORIMARO lines (NORIMARO: Apocalypse after
+# P1's 8th win, then Cyber-Akuma), Apocalypse (id 0) in the STREET FIGHTER line (the CPU side fields Marvel's roster and
+# its boss; seen in m12_r5a: Apocalypse beaten -> GAME OVER, tests/test_scenario_mshvsf12.py _sf_dan).  The clear is the
+# human side's win (WINS edge) over the line's last boss in mode 5.  The first screen's line is the stock byte 0x80025084
+# (0 MARVEL SUPER HEROES, 1 STREET FIGHTER, 2 NORIMARO), the CPU side's "Wins" the stock u16 0x8002509a.  No new derived
+# bytes.  Titles: the HERO BATTLE proposals (ra_inspiration.md 4.1, H1-H3, H5, H7-H9).
+CHOICE, CPUWINS = 0x025084, 0x02509a
+HERO_CLEAR = f"{H(MODE)}=5_{H(DIFF)}=1_{H(BOSS)}=38_{H(WINS)}>{D(WINS)}"        # the win over Cyber-Akuma
+HERO_WIN = f"{H(MODE)}=5_{H(DIFF)}=1_{H(WINS)}>{D(WINS)}"
+HERO_END = f"S{H(BOSS)}=38S{H(BOSS)}=0_0xH{CHOICE:06x}=1"     # alt groups: Cyber-Akuma, or Apocalypse in the SF line
+HERO = []
+
+
+def hero(i, pts, title, desc, mem, how):
+    HERO.append(dict(id=i, points=pts, title=title, desc=desc, memaddr=mem, how=how))
+
+
+hero(9000501, 10, "Heroes for Hire", "Clear HERO BATTLE (default or higher difficulty)", HERO_WIN + HERO_END,
+     "new: mode 5, the win over the line's last boss (Cyber-Akuma; STREET FIGHTER line: Apocalypse)")
+hero(9000502, 25, "Woof! I Didn't Know I Could Do That!", "Clear HERO BATTLE as NORIMARO (default or higher difficulty)",
+     f"{HERO_CLEAR}_0xH{CHOICE:06x}=2", "new: the clear with the NORIMARO line (his own win quote as the title)")
+hero(9000503, 25, "Not a Single Quarter", "Clear HERO BATTLE without losing a fight (default or higher difficulty)",
+     f"{HERO_WIN}_0x {CPUWINS:06x}=0{HERO_END}", "new: the clear with the CPU side's Wins still 0")
+hero(9000505, 5, "Clean Costume", "Win a HERO BATTLE fight without taking damage",
+     f"{H(MODE)}=5_{H(FULL)}=1_{H(WINS)}>{D(WINS)}", "new: mode 5, a win with both characters at full life")
+hero(9000507, 10, "Marvel Team-Up", "Clear HERO BATTLE as MARVEL SUPER HEROES (default or higher difficulty)",
+     f"{HERO_CLEAR}_0xH{CHOICE:06x}=0", "new: the clear with the MARVEL SUPER HEROES line")
+hero(9000508, 10, "World Warriors United", "Clear HERO BATTLE as STREET FIGHTER (default or higher difficulty)",
+     f"{HERO_WIN}_{H(BOSS)}=0_0xH{CHOICE:06x}=1", "new: the clear with the STREET FIGHTER line (its last boss: Apocalypse)")
+hero(9000509, 10, "The Saikyo Style Was Right All Along", "Clear HERO BATTLE with Dan on your team (default or higher difficulty)",
+     f"{HERO_WIN}_{team_has(0x24)}{HERO_END}", "new: the clear with Dan in the team that beats the last boss (SF line, or NORIMARO's partner)")

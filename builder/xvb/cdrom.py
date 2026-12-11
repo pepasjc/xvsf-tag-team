@@ -111,26 +111,33 @@ class Overlay:
             for j, s in enumerate(part): self.dirty[s] = bytearray(a[j].tobytes())
         return len(keys)
 
-    def runs(self):
-        """the patched image as a list of ("src", first sector, count) | ("new", first sector, bytes)"""
+    def spans(self, cap=2048):
+        """the patched image as ("src", first sector, count) | ("new", first sector, count), a "new" span at most cap
+        sectors: its bytes are joined only when asked for (new_bytes), so a big result (the MvC 8 MB image changes
+        380 MB) is never held twice in the Pyodide heap"""
         out = []; pos = 0
         keys = sorted(self.dirty)
         i = 0
         while i < len(keys):
             j = i
-            while j + 1 < len(keys) and keys[j + 1] == keys[j] + 1: j += 1
+            while j + 1 < len(keys) and keys[j + 1] == keys[j] + 1 and j + 1 - i < cap: j += 1
             if keys[i] > pos: out.append(("src", pos, keys[i] - pos))
-            out.append(("new", keys[i], b"".join(bytes(self.dirty[s]) for s in keys[i:j + 1])))
+            out.append(("new", keys[i], j + 1 - i))
             pos = keys[j] + 1; i = j + 1
         if pos < self.nsec:
             assert self.nsec <= self.src_sectors
             out.append(("src", pos, self.nsec - pos))
         return out
 
+    def new_bytes(self, first, count):
+        return b"".join(bytes(self.dirty[s]) for s in range(first, first + count))
+
+    runs = spans                  # (builder/mshb, builder/mvcb web.py: runs=ov.runs(), read by xvb/web.py result_run)
+
     def chunks(self, block=1 << 22):
         """the bytes of the patched image, in order"""
-        for kind, first, x in self.runs():
-            if kind == "new": yield x
+        for kind, first, x in self.spans():
+            if kind == "new": yield self.new_bytes(first, x)
             else:
                 self.src.seek(first * SECTOR); left = x * SECTOR
                 while left:

@@ -619,7 +619,8 @@ def test(ids=None):
 
 def cost(ids=(1, 0xc, 6, 0x10)):
     """Beetle R3000 cycle model (tools/speed/decode/cost.py) per hit / per miss (every group once, cold) / per part"""
-    import dsp as D, g2pack as G, cost as CM
+    import dsp as D, g2pack as G
+    from pepa.engines.capcom_dsp import cost as CM
     u = UC(); mu = u.mu
     rd = lambda a: struct.unpack("<I", bytes(mu.mem_read(a & 0x1fffff, 4)))[0]
     m = CM.Model()

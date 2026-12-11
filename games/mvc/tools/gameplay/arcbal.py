@@ -18,6 +18,12 @@ Group BAL (ON = arcade, OFF = the build's stock words):
   V3  versus-flag readers G1-G6 (+ the meter tick twin) -> `li rt, 0`: their flag-0 (arcade / Cross Over) rule in every
       battle.  Tag battles already read 0 (tagmode.py), so this only changes battles the stock loader runs
       (Onslaught): meter not doubled, no hyper chaining, bench-only regen, assist stock counted, team move 0x1414 cost.
+  V4  (MvC 1.1 #21) life-bar colour: HUD init 0x800425f4 `addiu a0,s1,0xa0` (VERSUS cyan) -> 0x60 (the stock EXE's
+      CROSS OVER yellow = the arcade's), uploaded at every battle's HUD init (work/i21/NOTES.md item 1).
+  OFF (MvC 1.1, user 2026-11-30, work/exsc/NOTES.md): the PS1 "EX super cancel" (hyper -> hyper chaining, gate G2) is
+      back with OFF: both G2 readers 0x80056c64 / 0x80056ea8 get `li v1, 1` (their flag-1 side; tag battles run at
+      versus flag 0, which refused it since 1.0).  Every other reader keeps its stock word with OFF.  The cold-boot EXE
+      keeps the stock `lb` (the hook runs at every select before a battle).
 Group SPD (ARCADE SPEED ON): TURBO SPEED period 10 -> 6 (0x8004b228 `li a0,10` -> `li a0,6`): the default 11/10
   logic frames per video frame becomes the arcade factory 7/6 (TURBO SPEED option 1 = the same).
 
@@ -44,8 +50,8 @@ READ = 0x80085ab0                                   # (the hook tail-jumps to th
 HOOK_AT, HOOK_END = 0x801ed98c, 0x801edcec         # SEL01 last-sector slack (= sa06.HOOK_AT / HOOK_END)
 
 V1_AT = 0x8003a8c0
-V1_STOCK = [0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~,
-            0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~]
+V1_STOCK = [0x90620010, 0x8c8400d8, 0x1440000c, 0x2402ff7f, 0x00051182, 0x30420001, 0x14400003, 0x00051102,
+            0x0800ea3e, 0x24050008, 0x30420001, 0x10400002, 0x2405000a, 0x80850299, 0x2402ff7f]
 V1_ARC = [0x90680010,   # lbu   t0, 0x10(v1)      value byte
           0x8c8400d8,   # lw    a0, 0xd8(a0)      attacker
           0x1500000a,   # bnez  t0, e             value != 0 -> value
@@ -62,8 +68,8 @@ V1_ARC = [0x90680010,   # lbu   t0, 0x10(v1)      value byte
           0x01002825,   # e: move a1, t0
           0x2402ff7f]   # li    v0, -0x81         (0x8003a8fc `and a1,a1,v0` and the rest stay stock)
 V2_AT = 0x8003ac28
-V2_STOCK = [0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~,
-            0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~, 0x~~~~~~~~]
+V2_STOCK = [0x00051040, 0x00451021, 0x000210c0, 0x9483029e, 0x00021143, 0x00621823, 0xa483029e, 0x00031c00,
+            0x04610002, 0x00000000, 0xa480029e, 0x03e00008, 0x00000000]
 V2_ARC = [0x00051040,   # sll   v0, a1, 1
           0x00451021,   # addu  v0, v0, a1        3 * dmg
           0x9483029e,   # lhu   v1, 0x29e(a0)     red life
@@ -90,15 +96,25 @@ GATES = {0x8003a970: 0x8042b75d,   # G1 meter x2 (meter add 0x8003a96c)
 SPD_SITE, SPD_STOCK, SPD_ARC = 0x8004b228, 0x2404000a, 0x24040006   # TURBO period 10 -> 6
 
 
-def gate_word(w):
-    return 0x24000000 | (w & 0x001F0000)            # addiu rt, zero, 0
+G2_OFF = (0x80056c64, 0x80056ea8)                  # (MvC 1.1, work/exsc/NOTES.md) OFF: `li v1,1` = the stock PS1 EX super cancel
+HUD_SITE, HUD_STOCK, HUD_ARC = 0x800425f4, 0x262400a0, 0x26240060   # V4 life-bar palette: cyan rows -> yellow rows
+
+# (MvC 1.1 #21 item 2, --formkeep) select-time forms: the hook copies the TEAM ids (low bytes of 0x8007b8aa..b0, TEAM
+# order) + their form bytes (0x8007b8e4 + slot) to SNAP at every pick; tagload.c FORMKEEP restores them by character id
+# at every battle when ARCADE BALANCE is ON.  SNAP = 8 B of EXE span 0x8002dd40 (gameplay/ps23.py, CODESPACE.md).
+FORMKEEP = "--formkeep" in sys.argv
+
+
+def gate_word(w, v=0):
+    return 0x24000000 | (w & 0x001F0000) | v        # addiu rt, zero, v
 
 
 def groups(speed=False):
     """[(byte, value_for_word_A, [(addr, word_A, word_B)])]: byte == value_for_word_A -> word_A else word_B"""
     bal = [(V1_AT + 4 * i, a, s) for i, (a, s) in enumerate(zip(V1_ARC, V1_STOCK)) if a != s]
     bal += [(V2_AT + 4 * i, a, s) for i, (a, s) in enumerate(zip(V2_ARC, V2_STOCK)) if a != s]
-    bal += [(a, gate_word(s), s) for a, s in sorted(GATES.items())]
+    bal += [(a, gate_word(s, 0), gate_word(s, 1) if a in G2_OFF else s) for a, s in sorted(GATES.items())]   # ON arcade
+    bal += [(HUD_SITE, HUD_ARC, HUD_STOCK)]
     g = [(BAL, 1, bal)]                                  # BAL byte 1 = ON -> arcade words (0 = OFF = default)
     if speed: g.append((SPD, 1, [(SPD_SITE, SPD_ARC, SPD_STOCK)]))   # SPD byte 1 = ON -> arcade period
     return g
@@ -106,7 +122,10 @@ def groups(speed=False):
 
 def stock_words(speed=False):
     """[(addr, word)] the build must have before --arcbal (asserted by mktag)"""
-    return [(a, s) for byte, v, ents in groups(speed) for a, _, s in ents]
+    st = dict(zip([V1_AT + 4 * i for i in range(len(V1_STOCK))], V1_STOCK))
+    st.update(zip([V2_AT + 4 * i for i in range(len(V2_STOCK))], V2_STOCK))
+    st.update(GATES); st[HUD_SITE] = HUD_STOCK; st[SPD_SITE] = SPD_STOCK
+    return [(a, st[a]) for byte, v, ents in groups(speed) for a, _, _ in ents]
 
 
 def exe_patches():
@@ -122,6 +141,7 @@ abhook: addiu $sp, $sp, -32
         sw    $ra, 24($sp)
         sw    $a0, 16($sp)
         sw    $a1, 20($sp)
+SNAPCODE
         lui   $t5, %hi(GTAB)
         addiu $t5, $t5, %lo(GTAB)
 1:      lw    $t6, 0($t5)                 /* group: option byte address (0 = end) */
@@ -158,6 +178,29 @@ GROUPS
 """
 
 
+SNAPSRC = r"""
+        lui   $t0, 0x8008                 /* (--formkeep) TEAM ids + forms at this pick -> SNAP (8 B, TEAM order) */
+        lui   $t1, %hi(SNAPAT)
+        addiu $t1, $t1, %lo(SNAPAT)
+        lbu   $t2, -0x4756($t0)           /* 0x8007b8aa P1 main   (id * 2) */
+        lbu   $t3, -0x4754($t0)           /* 0x8007b8ac P1 partner */
+        lbu   $t4, -0x4752($t0)           /* 0x8007b8ae P2 main */
+        lbu   $t5, -0x4750($t0)           /* 0x8007b8b0 P2 partner */
+        sb    $t2, 0($t1)
+        sb    $t3, 1($t1)
+        sb    $t4, 2($t1)
+        sb    $t5, 3($t1)
+        lbu   $t2, -0x471c($t0)           /* form slot 0 (P1 main)    0x8007b8e4 */
+        lbu   $t3, -0x471a($t0)           /* form slot 2 (P1 partner) */
+        lbu   $t4, -0x471b($t0)           /* form slot 1 (P2 main) */
+        lbu   $t5, -0x4719($t0)           /* form slot 3 (P2 partner) */
+        sb    $t2, 4($t1)
+        sb    $t3, 5($t1)
+        sb    $t4, 6($t1)
+        sb    $t5, 7($t1)
+"""
+
+
 def hook(speed=False):
     """-> (code bytes at HOOK_AT, (SITE, word))"""
     from gas import gas
@@ -165,7 +208,11 @@ def hook(speed=False):
     for byte, v, ents in groups(speed):
         tab += "        .word 0x%08x, %d, %d\n" % (byte, v, len(ents))
         tab += "".join("        .word 0x%08x, 0x%08x, 0x%08x\n" % e for e in ents)
-    code, sym = gas(SRC.replace("GROUPS", tab), HOOK_AT, {"READ": READ})
+    snap = ""
+    if FORMKEEP:
+        import ps23
+        snap = SNAPSRC.replace("SNAPAT", "0x%08x" % ps23.SNAP)
+    code, sym = gas(SRC.replace("GROUPS", tab).replace("SNAPCODE", snap), HOOK_AT, {"READ": READ})
     assert HOOK_AT + len(code) <= HOOK_END, "arcbal hook too big: %d B" % len(code)
     import hazard
     bad = hazard.hazards(code, HOOK_AT)

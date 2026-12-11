@@ -30,7 +30,7 @@ sys.path[:0] = [os.path.join(ROOT, "common", "dsp"), os.path.join(ROOT, "tools")
 os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(ROOT, "work", "nbcache"))
 import dsp as D
 import dsm as DM
-import dsx as DSX
+from pepa.engines.capcom_dsp import dsx as DSX
 import nsp_mid as XM
 
 FXW = os.environ.get("MVC_FXW") or os.path.join(GAME, "work", "fxhalf", "root_v4", "games", "mvc", "work", "dsp")
@@ -202,12 +202,14 @@ def unicorn_run():
     global _RUN
     if _RUN: return _RUN
     sys.path.insert(0, os.path.join(ROOT, "tools", "speed", "decode")); sys.path.insert(0, HERE)
-    import dsmtest as T, dsmpatch as P, fe, dlib as DL
+    import fe, dlib as DL
+    from pepa.engines.capcom_dsp import dsmtest as T
+    from pepa.engines.capcom_dsp import dsmpatch as P
     t = P.TEST["mvc"]
     code, dsa_off = fe.payload(t["dsh_at"])
     pokes = list(P.patches("mvc", dshptr=t["dshptr"], dsaptr=t["dsaptr"]))
     pokes += [(t["dsh_at"], code), (t["dshptr"], struct.pack("<2I", t["dsh_at"], t["dsh_at"] + dsa_off))]
-    m = bytearray(open(os.path.join(ROOT, T.RAM["mvc"]), "rb").read())
+    m = bytearray(open(os.path.join(ROOT, "games", "mvc", "work", T.RAM["mvc"]), "rb").read())
     for a, d in pokes: m[a & 0x1fffff:(a & 0x1fffff) + len(d)] = d
     run = T.Run.__new__(T.Run); run.g = "mvc"; run.uc = DL.UC(m); run.uc.mu.mem_map(0x1f800000, 0x1000)
     run.fn = P.GAMES["mvc"]["dec"][0]
@@ -220,12 +222,14 @@ def fe_code(at):
 
 def cmd_verify(name, ids):
     sys.path.insert(0, os.path.join(ROOT, "tools", "speed", "decode")); sys.path.insert(0, HERE)
-    import dsmtest as T, dsmpatch as P, fe
+    import fe
+    from pepa.engines.capcom_dsp import dsmtest as T
+    from pepa.engines.capcom_dsp import dsmpatch as P
     t = P.TEST["mvc"]
     code, dsa_off = fe.payload(t["dsh_at"])
     pokes = list(P.patches("mvc", dshptr=t["dshptr"], dsaptr=t["dsaptr"]))
     pokes += [(t["dsh_at"], code), (t["dshptr"], struct.pack("<2I", t["dsh_at"], t["dsh_at"] + dsa_off))]
-    m = bytearray(open(os.path.join(ROOT, T.RAM["mvc"]), "rb").read())
+    m = bytearray(open(os.path.join(ROOT, "games", "mvc", "work", T.RAM["mvc"]), "rb").read())
     for a, d in pokes: m[a & 0x1fffff:(a & 0x1fffff) + len(d)] = d
     import dlib as DL
     run = T.Run.__new__(T.Run); run.g = "mvc"; run.uc = DL.UC(m); run.uc.mu.mem_map(0x1f800000, 0x1000)
