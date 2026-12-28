@@ -1,5 +1,48 @@
 # Marvel vs. Capcom Tag Team Hack: changelog
 
+## 2.0 (2026)
+
+One disc image for 2 MB and 8 MB, one-on-one fights with arcade frames, a training mode, command lists, shorter loading, and
+fixes for the bugs reported on 1.1.
+
+- **One disc image.** The 2 MB and the 8 MB image are now one. EX OPTIONS has a row **8MB MODE** on a machine with 8 MB: OFF
+  plays the 2 MB game from the next fight on, without a reset.
+- **The arcade ROM set is required** to build the image, also for a console with 2 MB.
+- **TAG OFF** (EX OPTIONS): one fighter against one. The select screen asks the original question again, normal or special
+  partner. With a special partner on both sides the fighters have the arcade's animation, on 2 MB and 8 MB: 12,440 of the
+  14,442 animation steps the port cut are back. **ARCADE FRAMES** ON / OFF is in EX OPTIONS on 2 MB as well.
+- **TRAINING** has a new menu on START: dummy stance, CPU level, guard, throw escape and recovery roll, reversals with a chosen
+  move, five recording slots, health and power, input display, damage, frame data, hitboxes, and shortcuts with SELECT for the
+  position. [Overview](README.md#what-it-does). It earns no achievements any more; up to 1.1 the combo ones could be earned
+  there.
+- **Command list** of every fighter: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. SELECT in the
+  pause still opens the game's own choices.
+- **Loading** on 2 MB: 9.9 s instead of 17.2 s for a VERSUS fight. (SwanStation, real CD timing.)
+- **Fewer slowdowns** on 2 MB: every fighter uses the sprite codec DSM5. A scene with hypers from both sides runs at 58 frames
+  per second on average and 54 in its slowest second (1.1: 54 and 47). It is still not 60 everywhere.
+- Effects on 2 MB: a fighter's effects are at full resolution where the team leaves room, otherwise at half as before.
+- Voices on 2 MB: each sample has a sample rate of its own, instead of one limit for a whole sound level.
+- **Achievements**: a black strip under the life bars with a cup, the title and the points replaces the old popup. Titles have
+  only letters and digits now, so 21 of them changed: see [the list](achievements.md). Goals and points did not change, and
+  unlocks on the memory card are kept.
+<!-- BLOCK QR-SYNC begin -->
+- **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code that opens pepasoft.com on a phone, where the unlocks
+  can be added to an account.
+<!-- BLOCK QR-SYNC end -->
+<!-- BLOCK JP-MVC begin -->
+- **The Japanese disc** (EX Edition, SLPS-02368) works too, with its own win quotes and endings.
+<!-- BLOCK JP-MVC end -->
+- Fixed: unlocked achievements were lost after a failed card read, an interrupted write, a changed card, or when a mode was
+  started before the card had answered (#40).
+- Fixed: the console could stop in a fight or after START at the end of a match, and with 8 MB at NOW LOADING after START to
+  the next opponent (#40).
+- Fixed: with 8 MB the game stopped after a lost ARCADE fight, on the way back to the select screen (#38).
+- Fixed: the music of the win quote screen in ARCADE was wrong or silent when the match was not cut short with START (#31).
+- Fixed: wrong graphics in Chun-Li's air hyper, and wrong colours of stage 8 at sunset and after a rematch with START
+  (#37).
+- ARCADE BALANCE ON: Onslaught no longer wins back life while he fights, as on the arcade (#37).
+- Version line TAG HACK 2.0.
+
 ## 1.1 (2026)
 
 TEAM VERSUS with up to four players, much faster loading on 8 MB, the music fixed, and fixes for the bugs reported on

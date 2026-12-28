@@ -1,13 +1,13 @@
 # Marvel vs. Capcom: Tag Team Hack (PlayStation)
 
-**Version 1.1**, 2026, by pepa
+**Version 2.0**, 2026, by pepa
 
 [![Marvel vs. Capcom Tag Hack trailer](https://img.youtube.com/vi/Rak99vGtD7g/maxresdefault.jpg)](https://youtu.be/Rak99vGtD7g)
 
 The PlayStation port of Marvel vs. Capcom: Clash of Super Heroes only keeps the arcade's tag battles in CROSS OVER
 mode; in Arcade and Versus the partner is a special partner (assist) only. This hack makes every Arcade and Versus
 match a 2-on-2 tag battle with four different, complete characters plus a special partner, on a stock 2 MB
-PlayStation.
+PlayStation. The same disc image uses 8 MB of RAM where a machine has it.
 
 How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-team/> or the command line, see the
 [README](../../README.md#how-to-patch). Other pages: [changelog](CHANGELOG.md),
@@ -23,7 +23,7 @@ How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-t
   roulette, button codes included), **NORMAL** (pick from the grid) or **OFF** (fastest for heavy teams). In
   ARCADE, NORMAL shows the SPECIAL PARTNER picker before every fight, starting on your current assist, and ROULETTE
   runs before every fight. Shadow and Sentinel: press DOWN on Iceman or Colossus, as in the EX Edition. TRAINING:
-  unlimited assists, and pad 1 picks the dummy's assist too.
+  unlimited assists.
 - Onslaught is playable in Versus and Arcade, with his own ending. In Arcade you fight on the normal stage
   rotation, the select screen shows him on his secret cell, his damage is scaled for a playable fighter (the CPU
   boss is unchanged), and the stage music comes back after a knock-out.
@@ -42,51 +42,83 @@ How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-t
   - Achievements do not count in TEAM VERSUS. ARCADE and VERSUS are unchanged.
 - **RANDOM stage** on the VERSUS stage select, one step past the last stage: a new stage for every fight.
   **Random character**: hold START on the character select, release to stop, then confirm.
+- **TRAINING**: START opens a new menu. 1P has both fighters and a special partner, the dummy one fighter and a special
+  partner.
+  - The dummy stands, crouches, jumps, fights as the CPU at a chosen level or takes the second pad. It can guard, escape
+    throws, roll out of a fall and answer with a chosen move after a guard, a hit or a knockdown.
+  - Five recording slots. SELECT + SQUARE records, SELECT + CROSS plays back.
+  - Displays: inputs, damage, frame data, hitboxes; COCKPIT hides the life bars.
+  - SELECT + DOWN goes back to the start positions, SELECT + LEFT / RIGHT puts the dummy at the wall, SELECT + UP swaps
+    sides.
+  - The settings last until the console is reset. TRAINING earns no achievements.
+- **Command list**: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. LEFT and RIGHT go through the
+  fighters of the fight, UP and DOWN scroll.
 - **EX OPTIONS** in the main menu, saved with the game's memory card save:
-  - **STAGE ANIM** ON / OFF;
-  - **INTRO** SIMPLE / STOCK (SIMPLE skips the slow character intro animations; default on 2 MB);
+  - **STAGE ANIM** FULL / REDUCED / OFF;
+  - **INTRO** SIMPLE / STOCK (SIMPLE skips the slow character intro animations). The row is not there with 8 MB, where the
+    intros are always complete;
   - **ACHIEVEMENT POPUP** ON / OFF;
   - **ASSISTS** ROULETTE / NORMAL / OFF;
   - **ARCADE BALANCE** OFF / ON, default OFF: ON = the arcade's meter gain when blocking, its red-life minimum and
     its yellow life bars, and in-fight transformations (Mech-Zangief, Onslaught) no longer carry into the next
     match ([details](balance.md)); OFF keeps the PlayStation's hyper-into-hyper (EX super) cancels;
   - **INFINITE SUPER METER** OFF / ON (default OFF): the meter drains as you use it, then refills to full
-    (achievements do not unlock while it is ON).
+    (achievements do not unlock while it is ON);
+  - **TAG** ON / OFF: OFF is one fighter against one with a partner to call ([below](#tag-off));
+  - **ARCADE FRAMES** ON / OFF: OFF shows the disc's own animations;
+  - **8MB MODE** ON / OFF, only on a machine with 8 MB of RAM: OFF plays the 2 MB game from the next fight on, without a
+    reset. The "8MB" next to the version on the main menu follows it.
 - Achievements built in: 75 achievements adapted from the RetroAchievements set by SherryBirkin, an
-  ACHIEVEMENTS page in the main menu, popups, progress in a separate memory card file.
-- Voices: every partner and assist plays its sound bank; voices get a clarity and loudness correction where
-  four banks share the sound memory.
-- Speed: a rewritten sprite decoder, decode-ahead and a VRAM tile cache keep typical teams at full speed in
-  normal play.
-- **Faster loading** (2 MB): each character is one disc read instead of several, about 17.2 s per VERSUS load
-  instead of 21.1 s in 1.0 (SwanStation, real CD timing).
-- **Boot cards:** the pepasoft logo (START or X skips it), then a notice that this is a free fan patch. The main menu shows the version, "TAG HACK 1.1".
+  ACHIEVEMENTS page in the main menu, a strip under the life bars when one unlocks, progress in a separate memory card
+  file. [The list](achievements.md).
+<!-- BLOCK QR-SYNC begin -->
+- SQUARE on the ACHIEVEMENTS page shows a QR code. A phone that reads it opens pepasoft.com, where the unlocks can be added
+  to an account.
+<!-- BLOCK QR-SYNC end -->
+- Voices: every partner and assist plays its sound bank. To fit them into sound memory on 2 MB, each sample has a rate of its
+  own, chosen by how much of its sound a lower rate would lose.
+- Speed: a rewritten sprite decoder, decode-ahead and a VRAM tile cache. Every fighter uses the same sprite codec, DSM5. In a
+  scene where both sides fire hypers in turn, 2.0 runs at 58 frames per second on average and 54 in its slowest second; 1.1
+  and 1.0 ran at 54 and 47 (Beetle PSX, 2 MB, the same inputs in all three).
+- **Loading** (2 MB): a VERSUS fight in about 9.9 s instead of 17.2 s in 1.1, a rematch in 10.3 s (SwanStation, real CD
+  timing, from the last button press to the fight). The files are read compressed, partly while the VS screen shows, and
+  the partners' files during the fight's intro.
+- **Boot cards:** the pepasoft logo (START or X skips it), then a notice that this is a free fan patch. The main menu shows the version, "TAG HACK 2.0".
+
+## TAG OFF
+
+With EX OPTIONS > TAG OFF the character select asks the original game's question after each pick: normal partner or special
+partner. A normal partner is a second fighter who comes in for assists and team attacks, as on the original disc. There is no
+question with ASSISTS OFF or for Onslaught, and a CPU team in ARCADE always has a special partner.
+
+When both sides take a special partner there is room for the arcade's animation, on 2 MB too: 12,440 of the 14,442 animation
+steps the port cut are back. A fight with a normal partner on one side shows the disc's own animation.
+
+## Effects on 2 MB
+
+The 2 MB game stores some effects, such as Spider-Man's web, at half resolution to fit four fighters. 2.0 loads a fighter's
+effects at full resolution where a team leaves room; with most teams there is none. With 8 MB they always are at full
+resolution.
 
 ## 8 MB
 
-Give the patcher your arcade ROM set too (`mvsc`) and the image carries the 8 MB loader. On a machine with 8 MB
-of RAM (emulator option, MiSTer, modified console) it then uses the extra memory, with every 1.1 feature of the
-2 MB image:
+On a machine with 8 MB of RAM (emulator option, MiSTer, modified console) the image uses the extra memory:
 
-- arcade animation frames: frames the port cut, converted at build time from the ROM set and checked against
-  the arcade data animation by animation (EX OPTIONS > **ARCADE FRAMES** ON / OFF; the INTRO row becomes this row,
-  intros are always full on 8 MB);
-- full-resolution effects (the 2 MB image draws some, such as Spider-Man's web, at half resolution) and full
-  character intros; characters cached between fights;
-- arcade voices: voices are streamed from the extra memory, and where an arcade recording matches a PlayStation
-  sample, the arcade recording is used, converted at build time from the ROM set;
-- **faster loading**: the select music plays from memory, so the drive reads your characters while you are still
-  on the select screen, and the files every fight needs stay in memory: a first VERSUS fight in about 13.0 s
-  instead of 28.5 s, a rematch in 6.1 s instead of 13.3 s;
+- arcade animation frames in tag battles too, converted at build time from the ROM set and checked against the arcade data
+  animation by animation;
+- all effects at full resolution and complete character intros; characters kept loaded between fights;
+- voices streamed from the extra memory. Where an arcade recording matches a PlayStation sample, the arcade recording is
+  used;
+- the select music plays from memory, so the drive reads the characters while the select screen is still up: a first VERSUS
+  fight loads in about 12 s, a rematch in about 8 s;
 - "8MB" before the version line on the main menu.
-
-On a 2 MB console the same image plays exactly like the 2 MB image (it carries both; the 8 MB parts only switch on
-when 8 MB of RAM is found).
 
 Turning on 8 MB: "Enable 8MB RAM" in DuckStation or SwanStation, the 8 MB RAM option of the MiSTer PSX core, or a
 hardware RAM mod on a console. Beetle PSX has no 8 MB mode.
 
-## Input disc
+## Input files
+
+The arcade ROM set `mvsc`, or one of its clones together with `mvsc`. All of them give the same image.
 
 *Marvel vs. Capcom: Clash of Super Heroes (USA)* (SLUS-01059) as BIN/CUE, matching redump.org:
 
@@ -96,21 +128,34 @@ Size   428212176
 SHA1   b0301419874638bd86689cfbbde6a901585587d0
 ```
 
-CHD, PBP, ECM and ISO must be converted back to BIN/CUE first. Other regions are refused.
+<!-- BLOCK JP-MVC begin -->
+Or *Marvel vs. Capcom: Clash of Super Heroes: EX Edition (Japan)* (SLPS-02368), 428503824 bytes, SHA-1
+`354f2b5b074c306738fd407e9e7dff80e062fe92`. The menus confirm with CIRCLE, and the win quotes and endings stay in Japanese.
 
-The result is larger than the original disc (about 691 MB; about 764 MB with an arcade set): character data is
-appended after the original data. It still fits an 80-minute CD-R.
+<!-- BLOCK JP-MVC end -->
+CHD, PBP, ECM and ISO must be converted back to BIN/CUE first. Other versions of the disc are refused.
+
+The result is larger than the original disc (about 713 MB): character data is appended after the original data. It still
+fits an 80-minute CD-R.
 
 ## Expected results
 
-```
-Marvel vs. Capcom (USA) [Tag Hack 1.1].bin                    SHA1  9f239eedcb83f8ee13a9a28524a9ada37579bc87
-Marvel vs. Capcom (USA) [Tag Hack 1.1 8MB].bin   with mvsc   SHA1  87d31b1a399d5395b21cdb6f9108f02ee2eaadb1
-```
+One image for 2 MB and 8 MB, the same with every arcade set:
+
+| File | SHA-1 |
+|---|---|
+| `Marvel vs. Capcom - Clash of Super Heroes (USA) [Tag Hack 2.0].bin` | `@@SHA1_MVC@@` |
+| `Marvel vs. Capcom - Clash of Super Heroes - EX Edition (Japan) [Tag Hack 2.0].bin` | `@@SHA1_MVC_JP@@` | <!-- LINE JP-MVC -->
+
+Both the web patcher and the command line check the result.
 
 ## Compatibility
 
-Tested on a real PlayStation (PSIO), MiSTer and in emulators (Beetle PSX, SwanStation 2 MB and 8 MB). PS3 / PS2:
-achievements and assists switch off automatically and EX OPTIONS hides ASSISTS; TEAM VERSUS shows on the main
-menu. PS2 with OPL / POPStarter (tested): achievements switch off, EX OPTIONS hides INFINITE SUPER METER and
-ACHIEVEMENT POPUP and keeps ASSISTS. PS2 also tested in emulation with a PS2 BIOS.
+<!-- BLOCK HW-MVC begin -->
+2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB). 1.1 was also tested on a real
+PlayStation (PSIO), MiSTer, PS3 and a PS2 with OPL / POPStarter; those tests have not been repeated with 2.0.
+
+<!-- BLOCK HW-MVC end -->
+On a PS2 or PS3 the achievements switch off by themselves. On the PS1 BIOS of a PS2 or PS3 the assists are off too, and EX
+OPTIONS hides ASSISTS. With OPL / POPStarter the assists stay, and EX OPTIONS hides INFINITE SUPER METER and ACHIEVEMENT
+POPUP.

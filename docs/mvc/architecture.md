@@ -30,10 +30,11 @@ USA disc (SLUS-01059); the executable is loaded at 0x80010000. Engine facts the 
 - [Sound](#sound)
 - [Menus and options](#menus-and-options)
   - [EX OPTIONS and the card save](#ex-options-and-the-card-save)
-  - [VERSUS CPU](#versus-cpu)
+  - [TEAM VERSUS](#team-versus)
   - [ARCADE BALANCE](#arcade-balance)
   - [Achievements](#achievements)
 - [PS2 and PS3](#ps2-and-ps3)
+- [Version 2.0](#version-20)
 - [The disc](#the-disc)
 - [Reproducible builds](#reproducible-builds)
 
@@ -185,7 +186,7 @@ decoded at build time from the user's disc (`SP_SEL4.DSP` and the colours in `SE
 in the executable's zero area (`0x80100000`-`0x80140000`), which the game clears and uses later; the stub chains to
 the game's entry point.
 
-The version line "TAG HACK 1.0" is drawn on the main menu by a stub in the menu file's last-sector slack, hooked at
+The version line ("TAG HACK" and the number) is drawn on the main menu by a stub in the menu file's last-sector slack, hooked at
 the end of the menu routine.
 
 ## The 8 MB build
@@ -248,7 +249,7 @@ addresses, and the stock values it replaces; anything unexpected means the stock
 
 ### The ARCADE FRAMES option
 
-On 8 MB the version line reads "TAG HACK 1.0 8MB" and the EX OPTIONS INTRO row becomes **ARCADE FRAMES ON / OFF**
+On 8 MB the version line has "8MB" beside it and the EX OPTIONS INTRO row becomes **ARCADE FRAMES ON / OFF**
 (intros are always full on 8 MB). OFF loads the stock frames and the stock special-partner tables. A 2 MB machine
 keeps the INTRO row.
 
@@ -335,9 +336,9 @@ with a marker and read them back at boot, and the game's checksum covers them.
 INFINITE SUPER METER holds every fighter, the CPU too, at level 3 (`+0x298`) every frame; achievements are not
 evaluated while it is on.
 
-### VERSUS CPU
+### TEAM VERSUS
 
-A main-menu line below VERSUS. The player who confirms it picks both teams; the other side's objects are marked as
+A main-menu line below VERSUS (VERSUS CPU in 1.0). With one pad, the player who confirms it picks both teams; the other side's objects are marked as
 CPU (`+3` = 0), so the game's AI fights, at the OPTION difficulty. The mode stays VERSUS, which is why
 achievements do not count. The code sits in executable space the game does not use, and the menu line is added by
 the main-menu module of the achievements (below).
@@ -361,7 +362,7 @@ Arcade clear and whether any of the player's characters fell.
   start of the main frame (`0x80022fe8`), runs the evaluation and the popup.
 - **Menu module.** The ACHIEVEMENTS page and the memory card code ride at the end of a copy of `OPDEMO.ARC` (the
   game's file table points at the copy), so the game loads them with the main menu. The core calls them when the
-  main menu is up: the page, the menu lines (with ACHIEVEMENTS and VERSUS CPU added) and the card. When the attract
+  main menu is up: the page, the menu lines (with ACHIEVEMENTS and TEAM VERSUS added) and the card. When the attract
   sequence's second intro loads over the module, the core reads it again before the menu uses it.
 - **Memory card.** A separate file (`BASLUS-01059ACH`), written only while the main menu is idle.
 
@@ -372,11 +373,44 @@ The evaluation costs about one scan line per frame in fights; the popup about th
 The PS1 BIOS of a PS2 or PS3 keeps tables in kernel RAM (`0x8000A8D0`-`0x8000AD60`, `0x8000B1A0`-
 `0x8000B7A8`). The boot stub reads the BIOS date (`0xbfc00100`); on a PS2 or PS3 BIOS:
 
-- the achievements core is not installed, so the menu has no ACHIEVEMENTS or VERSUS CPU line;
+- the achievements core is not installed, so the menu has no ACHIEVEMENTS line;
 - the loader leaves the special partners out, and with them the SPU sprite storage, whose DMA into the RAM mirror
   the PS3's emulator does not handle.
 
 Everything else, the tag battles included, is the same.
+
+## Version 2.0
+
+The sections above describe the patch up to 1.1. What 2.0 changes:
+
+**One image.** 8MB MODE in EX OPTIONS decides whether the 2 MB or the 8 MB loader works. It is applied when EX OPTIONS is left.
+EX OPTIONS has the rows TAG, ARCADE FRAMES and 8MB MODE in addition.
+
+**Sprite codec.** DSM5 replaces the earlier packed formats. Measured on Ryu of Marvel vs. Capcom: his sprite pixels take
+211 KB instead of 404 KB on the disc, and decoding all of them takes 14.7 million cycles instead of 21.0 million with DSM1
+(cycle model of the CPU, not a console). A few often used tiles stay in the disc's RLE format where RAM allows.
+The sprite lists are packed too (format G4, 11 KB instead of 22 KB for Ryu).
+
+**Loading on 2 MB.** The stage file is an LZ4 copy on the disc, whose first sector is the code that decodes it. A character's
+code and tables are LZ4 too and are decoded while the sprite pixels behind them arrive. The partners' sprites are read in
+the fight's intro, before a tag or an assist can start. The VS picture shows for about 80 frames after the last press
+instead of 238; the jingle plays to its end over NOW LOADING.
+
+**Effects on 2 MB.** A fighter has all effects at full resolution or none. The files with full effects only take RAM that is left
+once the sprites and the voice level are settled, so they cost neither speed nor sound.
+
+**TAG OFF.** The select asks for a normal or a special partner. With a special partner on both sides, the tag loader loads one
+block per fighter; the arcade frames that the intro does not show are read during it. With a normal partner the original loader
+runs with the disc's own files.
+
+**Task stacks.** The fight runs in a task that had 512 bytes of stack. In some fights it grew into the code that swaps sound
+lists. The stacks are 1 KB now.
+
+**Achievements on the card.** The module reads the card and merges it before every write, and keeps two copies of the block.
+Older versions read the first one.
+
+**TRAINING and the command list** are modules read from the disc. TRAINING's comes while the fight is announced, the list's when it
+is opened in a pause.
 
 ## The disc
 
@@ -384,12 +418,10 @@ The game reads files through a file table in the executable (`0x800255e4`, 8 byt
 directory. The build appends new or grown data after the end of the original image (character tiers, the loader,
 the directory, the special partners' files, the menu copy, sound levels), with fresh sector headers and EDC/ECC
 (mode 2 form 1), and points the file table at it where needed. The image stays a single MODE2/2352 track, about
-636 MB (a little more with an arcade set).
+713 MB.
 
 ## Reproducible builds
 
-`builder/` (`builder/mvcb`) regenerates every intermediate file from the user's inputs and checks the result against
-SHA-1 references: the same inputs give the same image on any machine, in the command line and in the browser. The
-sprite tiers are rebuilt from the user's disc with the encoders' recorded choices (no model search runs), and every
-command of the MIPS toolchain is stored prebaked, so a build needs no compiler. See
-[builder/README.md](../../builder/README.md) and [BUILDING.md](../../BUILDING.md).
+The builder makes every intermediate file from the user's inputs and compares the image with a recorded SHA-1: the same
+inputs give the same image on any machine, in the command line and in the browser. The results of the MIPS compiler are
+recorded, so a build needs none. See [builder/README.md](../../builder/README.md) and [BUILDING.md](../../BUILDING.md).
