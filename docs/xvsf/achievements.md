@@ -1,7 +1,7 @@
 # X-Men vs. Street Fighter Tag Hack: achievements
 
-Built into the image (since 1.3): an **ACHIEVEMENTS** page in the main menu (above OPTION MODE), a popup when one
-unlocks, and progress saved in a separate memory card file. Nothing is sent anywhere; the set runs on the console.
+Built into the image (since 1.3): an **ACHIEVEMENTS** page in the main menu (above OPTION MODE), a notice when one
+unlocks, and progress saved in a separate memory card file. The set runs on the console, and the console sends nothing.
 
 RetroAchievements has no set for X-Men vs. Street Fighter on the PlayStation, so this set was written for the
 tag hack: 28 achievements, 205 points.
@@ -29,7 +29,7 @@ tag hack: 28 achievements, 205 points.
 | 19 | Flawless Crossover | 25 | Arcade clear, no fight lost |
 | 20 | Apocalypse Averted | 10 | Beat Apocalypse, both standing |
 | 21 | Dream Team | 10 | Arcade clear: X-Man + SF team |
-| 22 | Tag, You're It | 5 | KO a foe with your 2nd pick |
+| 22 | Tag You Are It | 5 | KO a foe with your 2nd pick |
 | 23 | Perfect Partners | 10 | Win, both at full life |
 | 24 | Last One Standing | 5 | Win after losing your 1st pick |
 | 25 | Combo Rookie | 5 | 10-hit combo |
@@ -39,18 +39,34 @@ tag hack: 28 achievements, 205 points.
 
 - "Arcade clear with ..." counts when that character is on your team, as first or second pick.
 - Combos are read from the game's hit counter for the character on point.
-- Achievements count with ARCADE BALANCE on or off.
+- Achievements count with ARCADE BALANCE on or off. They do not count in TEAM VERSUS, in TRAINING, or while INFINITE SUPER
+  METER is ON.
+
+## When one unlocks
+
+A black strip under the life bars shows a gold cup, the title and the points for two seconds. Several unlocks wait for each
+other. EX OPTIONS > ACHIEVEMENT POPUP OFF hides the strip and its sound; unlocks are still recorded.
+
+2.0 changed the title of number 22 (it was "Tag, You're It"). Goals and points are those of 1.3, and unlocks on the
+memory card are kept.
+
+<!-- BLOCK QR-SYNC begin -->
+## Sync with pepasoft.com
+
+SQUARE on the ACHIEVEMENTS page shows a QR code with the unlocked achievements. SQUARE, TRIANGLE or CIRCLE goes back to the
+list. A phone that reads the code opens a page on pepasoft.com, where the unlocks can be added to an account. The code holds the
+game's number and one bit per achievement, nothing else.
+
+<!-- BLOCK QR-SYNC end -->
 
 ## Memory card
 
 - Progress goes into a separate save file on a memory card (slot 1 or 2). The page's first line shows where it is saved, or "NO MEMORY CARD" / "MEMORY CARD FULL".
-- Without a usable card the main menu shows "ACHIEVEMENTS NOT SAVED" once, and popups read "UNLOCKED (NOT SAVED)".
-  The unlocks wait: the menu checks the card again every few seconds and saves them as soon as it can.
+- Without a usable card the main menu shows a strip once: "ACHIEVEMENTS NOT SAVED", with "NO MEMORY CARD" or "MEMORY CARD
+  FULL". The unlocks wait: the menu checks the card again every few seconds and saves them as soon as it can.
 
 ## When they switch off
 
 The runtime lives in kernel RAM that the PlayStation BIOS leaves unused. At boot it checks that this memory stays
 untouched; if anything else writes there (a PS2 or PS3 in PS1 mode, some other loaders), the achievements stay off
 and the game runs normally. ARCADE BALANCE and the START shortcut do not depend on them.
-
-The command-line builder can leave them out: `--no-achievements` (see [BUILDING.md](../../BUILDING.md)).

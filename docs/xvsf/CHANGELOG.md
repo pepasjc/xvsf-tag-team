@@ -1,5 +1,50 @@
 # X-Men vs. Street Fighter Tag Team Hack: changelog
 
+## 2.0 (2026)
+
+One disc image for 2 MB and 8 MB, one-on-one fights with arcade frames, a training mode, command lists, shorter
+loading, and fixes for the bugs reported on 1.5.
+
+- **One disc image.** The 2 MB and the 8 MB image are now one. EX OPTIONS has a row **8MB MODE** on a machine with 8 MB: OFF
+  plays the 2 MB game from the next fight on, without a reset.
+- **The arcade ROM set is required** to build the image, also for a console with 2 MB.
+- **TAG OFF** (EX OPTIONS): one fighter against one without partners, with the arcade's animation frames on 2 MB and
+  8 MB. The eleven fighters the port cut show 6,432 of the arcade's 7,114 frames; the original disc has 2,907. Life
+  recovers as on the original disc. A match is one round.
+- **ARCADE FRAMES** ON / OFF is now in EX OPTIONS on 2 MB as well.
+- **TRAINING** has a new menu on START: dummy stance, guard, throw escape, recovery roll and stun, reversals with a chosen move,
+  five recording slots, health and power, input display, damage, frame data, stun gauges, hitboxes, and shortcuts with SELECT
+  for the position. [Overview](README.md#what-it-does).
+- **Command list** of every fighter: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. SELECT in the
+  pause still opens the game's own choices.
+- **Loading** on 2 MB: 7.9 s instead of 12.9 s for a VERSUS fight. With 8 MB: about 11 s for the first fight and 5 s for a
+  rematch, instead of 18.7 s and 8 s. (SwanStation, real CD timing.)
+- **Fewer slowdowns** on 2 MB: every fighter uses the sprite codec DSM5, and finished sprites go to the graphics chip while
+  the CPU works on the rest. A scene full of supers runs at 53 frames per second on average and 37 in its slowest second
+  (1.5: 47 and 25). It is still not 60 everywhere.
+- The effects of supers have the disc's full detail in 92 % of all team pairings on 2 MB (1.5: 58 %).
+- Voices on 2 MB: each sample has a sample rate of its own, instead of one limit for the whole sound bank.
+- **Achievements**: a black strip under the life bars with a cup, the title and the points replaces the old popup. Titles have
+  only letters and digits now, so number 22 is called "Tag You Are It". Goals and points did not change, and unlocks on the
+  memory card are kept.
+<!-- BLOCK QR-SYNC begin -->
+- **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code that opens pepasoft.com on a phone, where the unlocks
+  can be added to an account.
+<!-- BLOCK QR-SYNC end -->
+<!-- BLOCK JP-XVSF begin -->
+- **The Japanese disc** (EX Edition, SLPS-01284) works too, with its own win quotes and endings.
+<!-- BLOCK JP-XVSF end -->
+- All EX OPTIONS rows are saved on the memory card.
+- TEAM VERSUS: the win counter counts every match, also against the CPU, and START on the SHORT CUT notice gives a rematch with
+  the same teams on the same stage (#34).
+- Changed: a disc read that starts again no longer spoils the file it loads, and the wait before a sound bank has a limit
+  (#24). Several consoles stopped at NOW LOADING; that freeze could not be repeated for a test.
+- Fixed: Cyclops lost his Saturn colours during Optic Blast (#32).
+- Fixed: the sound of Akuma's Raging Demon repeated, and the game could stop (#33).
+- Fixed: Code Red's sky and Mall Mayhem's stand with STAGE ANIM OFF (#34).
+- Fixed: the bang of the NOW LOADING doors was cut off (#34).
+- Version line TAG HACK 2.0.
+
 ## 1.5 (2026)
 
 TEAM VERSUS with up to four players, faster loading, fewer slowdowns, the Sega Saturn's extra colours, and fixes for

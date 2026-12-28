@@ -30,6 +30,7 @@ USA disc (SLUS-00627); the executable is loaded at 0x80010000. Engine facts the 
   - [START skips the end of a match](#start-skips-the-end-of-a-match)
   - [ARCADE BALANCE](#arcade-balance)
   - [Achievements](#achievements)
+- [Version 2.0](#version-20)
 - [The disc](#the-disc)
 - [Reproducible builds](#reproducible-builds)
 
@@ -443,6 +444,40 @@ objects, so the main object is always the one on point), the combo counter, KOs,
 The cost is below one scan line per frame for the evaluation; the popup costs about 2 % of a frame while it is
 shown.
 
+## Version 2.0
+
+The sections above describe the patch up to 1.5. What 2.0 changes:
+
+**One image.** The disc carries the 2 MB game and the 8 MB module with its data. At the main menu 8MB MODE decides which of the
+two runs; OFF takes the module's hooks out and the 2 MB loader works as on a 2 MB console. The two modes read different
+files, so the file table has two sets of entries.
+
+**Sprite codec.** DSM5 replaces the earlier packed formats. Measured on Ryu of Marvel vs. Capcom: his sprite pixels take
+211 KB instead of 404 KB on the disc, and decoding all of them takes 14.7 million cycles instead of 21.0 million with DSM1
+(cycle model of the CPU, not a console). A few often used tiles stay in the disc's RLE format where RAM allows.
+The sprite lists are packed too (format G4, 11 KB instead of 22 KB for Ryu).
+
+**Loading on 2 MB.** While the VS animation plays, a sector callback reads the stage, effects, sound and character code in one
+run that lies in this order on the disc. The jingle plays from sound memory, so the drive is free. The partners' samples and
+sprites are read in the fight's intro: no tag or assist can start before the fight phase, 224 to 246 frames after the load.
+Any other request to the drive waits for these reads.
+
+**Loading on 8 MB.** The same idea with one list of reads from the VS screen on. The parts of a partner that the pre-decode does
+not reach come in the intro.
+
+**Reads that start again.** The game's library repeats a disc read by itself after an error. Compressed files are decoded in the
+place they are read to, so a repeat could hit input that was already overwritten. The loader now notices the repeat and
+starts the decoder again. The wait before a sound bank is loaded ends after 480 frames at the latest.
+
+**TAG OFF.** The loader takes one fighter a side and a sprite file with the restored arcade frames. Decoded tiles stay in the
+RAM that the partners leave free. Life recovery follows the disc's rule.
+
+**Arcade frames in tag battles on 2 MB.** The planner first finds the cheapest plan to decode for the four fighters. It adds a
+file with restored animations only when the plan gets at most 5.4 cycles per byte dearer. In 4 % of all cases it does.
+
+**TRAINING and the command list** are modules read from the disc when they are needed. Other modes run no instruction of
+TRAINING.
+
 ## The disc
 
 The game reads files through a file table in the executable (`0x8003d91c`, 8 bytes per file),
@@ -454,7 +489,6 @@ shortens seeks. The image stays a single MODE2/2352 track.
 ## Reproducible builds
 
 `builder/` regenerates every intermediate file from the user's inputs and checks the result against
-SHA-1 references (`builder/data/known.json`): the same inputs give the same image on any machine, in
-the command line and in the browser. The MIPS code (the loader, decoders, speed modules, stage patches,
-8 MB module, boot cards, version line) comes prebaked from `builder/data/blobs/` (see
-[Speed (1.1)](#speed-11)); changing a source needs the compiler again. See [BUILDING.md](../../BUILDING.md).
+SHA-1 references: the same inputs give the same image on any machine, in the command line and in the browser. The results
+of the MIPS compiler are recorded, so a build needs none. See [builder/README.md](../../builder/README.md) and
+[BUILDING.md](../../BUILDING.md).
