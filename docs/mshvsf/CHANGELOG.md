@@ -1,5 +1,52 @@
 # Marvel Super Heroes vs. Street Fighter Tag Team Hack: changelog
 
+## 2.0 (2026)
+
+One disc image for 2 MB and 8 MB, one-on-one fights with arcade frames, a training mode, command lists, shorter loading, and
+fixes for the bugs reported on 1.2.
+
+- **One disc image.** The 2 MB and the 8 MB image are now one. EX OPTIONS has a row **8MB MODE** on a machine with 8 MB: OFF
+  plays the 2 MB game from the next fight on, without a reset.
+- **The arcade ROM set is required** to build the image, also for a console with 2 MB.
+- **TAG OFF** (EX OPTIONS): one fighter against one, with the arcade's animation frames on 2 MB and 8 MB: 9,126 of the
+  arcade's 9,890 frames over 23 fighters, where the original disc has 6,675. A match is one round.
+- **Arcade frames on 2 MB in tag battles**, where a team leaves room: about half of the fighters that have restored animations
+  get a part of them. **ARCADE FRAMES** ON / OFF is in EX OPTIONS on 2 MB as well.
+<!-- BLOCK MSH-TRAINING begin -->
+- **TRAINING** has a new menu on START: dummy stance, guard, throw escape and recovery roll, reversals with a chosen move, five
+  recording slots, health and power, input display, damage, frame data, hitboxes, and shortcuts with SELECT for the position.
+  [Overview](README.md#what-it-does). It earns no achievements any more; up to 1.2 the combo ones could be earned there. The dummy
+  has no partner, so the second pick, whose cursor was missing (#36), is gone.
+- **Command list** of every fighter: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. SELECT in the
+  pause still opens the game's own choices.
+<!-- BLOCK MSH-TRAINING end -->
+<!-- BLOCK MSH-CALLS begin -->
+- **Hyper-finish name calls on 2 MB**: after a KO by a hyper combo the announcer calls the hyper's name again. Silent on 2 MB
+  since 1.0. Exceptions are listed in the [README](README.md#what-it-does).
+<!-- BLOCK MSH-CALLS end -->
+- **Loading** on 2 MB: 8.3 s instead of 14.4 s for a VERSUS fight, 7.3 s instead of 13.5 s for a rematch. (SwanStation, real CD
+  timing.)
+- **Fewer slowdowns** on 2 MB: every fighter uses the sprite codec DSM5, and finished sprites go to the graphics chip while
+  the CPU works on the rest. Two team hypers at once run at 56 frames per second on average and 38 in the slowest second (1.2:
+  53 and 29). It is still not 60 everywhere.
+- Voices on 2 MB: each sample has a sample rate of its own, instead of one limit for the whole sound bank.
+- **Achievements**: a black strip under the life bars with a cup, the title and the points replaces the old popup. Titles have
+  only letters and digits now, so many changed: see [the list](achievements.md). Goals and points did not change, and unlocks
+  on the memory card are kept.
+<!-- BLOCK QR-SYNC begin -->
+- **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code that opens pepasoft.com on a phone, where the unlocks
+  can be added to an account.
+<!-- BLOCK QR-SYNC end -->
+<!-- BLOCK JP-MSHVSF begin -->
+- **The Japanese disc** (EX Edition, SLPS-01915) works too, with its own win quotes and endings.
+<!-- BLOCK JP-MSHVSF end -->
+- All EX OPTIONS rows are saved on the memory card.
+- Changed: a disc read that starts again no longer spoils the file it loads.
+- Fixed: with STAGE ANIM OFF the hit flashes of three level 3 supers (Dark Sakura, Cyber-Akuma, Shadow) stayed on the screen
+  for the rest of the round (#35).
+- Fixed: after a battle and a return to the main menu, the closing sound of NOW LOADING was noise or silent (#36).
+- Version line TAG HACK 2.0.
+
 ## 1.2 (2026)
 
 TEAM VERSUS with up to four players, EX super cancels back, HERO BATTLE as tag battles, Norimaro's hyper and three

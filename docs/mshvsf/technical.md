@@ -1,6 +1,6 @@
 # Marvel Super Heroes vs. Street Fighter Tag Hack: how it works
 
-Technical notes on the 1.0 patch. Addresses are RAM addresses of the USA disc (SLUS-00793). Much of the method is
+Technical notes on the patch. Addresses are RAM addresses of the USA disc (SLUS-00793). Much of the method is
 shared with the X-Men vs. Street Fighter hack ([docs/xvsf/architecture.md](../xvsf/architecture.md)); this page
 covers what is different in this game.
 
@@ -14,6 +14,7 @@ covers what is different in this game.
 - [Secret characters, training and menus](#secret-characters-training-and-menus)
 - [START skip and achievements](#start-skip-and-achievements)
 - [8 MB](#8-mb)
+- [Version 2.0](#version-20)
 - [The builder](#the-builder)
 
 ## The tag rules: one flag
@@ -110,7 +111,7 @@ check that switches it off when something else uses that memory. The set: [achie
 
 ## 8 MB
 
-Images built with an arcade ROM set (or `--ram8`) carry the 8 MB loader. At the first main-menu frame a probe
+The image carries the 8 MB loader. At the first main-menu frame a probe
 checks for 8 MB: first a read-only mirror test (a 2 MB console mirrors its
 RAM, so nothing above 2 MB is ever written there), then a write and read-back. Without 8 MB the 2 MB loader runs
 unchanged. With 8 MB:
@@ -123,10 +124,47 @@ unchanged. With 8 MB:
   arcade sprite get a new frame converted from the arcade graphics at build time; the loader points the game at
   the extended frame table. ARCADE FRAMES OFF in OPTION MODE loads the stock files instead (from the next fight).
 
+## Version 2.0
+
+The sections above describe the patch up to 1.2. What 2.0 changes:
+
+**One image.** The disc carries the 2 MB game and the 8 MB loader with its data. 8MB MODE in EX OPTIONS decides which of the two
+loads the next fight.
+
+**Sprite codec.** DSM5 replaces the earlier packed formats. Measured on Ryu of Marvel vs. Capcom: his sprite pixels take
+211 KB instead of 404 KB on the disc, and decoding all of them takes 14.7 million cycles instead of 21.0 million with DSM1
+(cycle model of the CPU, not a console). A few often used tiles stay in the disc's RLE format where RAM allows.
+The sprite lists are packed too (format G4, 11 KB instead of 22 KB for Ryu).
+
+**Loading on 2 MB.** The VS jingle plays from sound memory, so the drive reads the stage and the characters' code while the VS
+animation runs. The partners' samples and sprites are read in the fight's intro, before a tag or an assist can start.
+
+**TAG OFF.** One fighter a side, with a sprite file that holds the restored arcade frames. The partner's slot points to the same
+fighter. Decoded tiles stay in the RAM that is left.
+
+**Arcade frames in tag battles on 2 MB.** There are three sizes of files with restored animations, 8, 16 and 32 KB more. A
+fighter gets one when the team fits with it and decoding does not cost more than in 1.2. In 1,200 random battles 54 % of the
+fighters that have restored animations got one.
+
+**Voices on 2 MB.** The builder measures for every sample how much of its sound is lost at each sample rate, and spends the
+sound memory where it saves most.
+
+<!-- BLOCK MSH-CALLS begin -->
+**Hyper-finish name calls on 2 MB.** Four sound banks leave no room for the announcer's calls. After a KO hand-over the old music
+fades and the drive stops for a moment; in that gap the calls of the three remaining fighters are read into the RAM of the
+loser's sprites. The call that is needed goes to sound memory after the last KO. The files lie in empty sectors between the
+music tracks. No call is read when the first KO falls in the last ten counts of the timer, because the hurry-up music does not
+stop there.
+
+<!-- BLOCK MSH-CALLS end -->
+<!-- BLOCK MSH-TRAINING begin -->
+**TRAINING and the command list.** The training module takes the place of the game's own training code in the stage file. The list
+is read from the disc when it is opened in a pause; the music then goes on from where it stopped.
+
+<!-- BLOCK MSH-TRAINING end -->
 ## The builder
 
-`builder/build.py` recognises the game from the files on the disc (`builder/games.py`) and hands MSHvSF to
-`builder/mshb`. As for X-Men vs. Street Fighter, the input is checked by SHA-1, all of the patch's MIPS code is stored
-compiled in `builder/data/mshvsf/blobs/` with the game's instructions stored as references filled in from the
-user's disc, the sprite tiers and sound levels are encoded at build time, and the result is checked against the
-reference SHA-1 (`builder/data/mshvsf/known.json`). See [BUILDING.md](../../BUILDING.md).
+`builder/build.py` recognises the game from the files on the disc. As for X-Men vs. Street Fighter, the disc is checked by SHA-1,
+the results of the MIPS compiler are recorded, instructions of the game are references filled in from the user's disc,
+sprites and sound are encoded at build time, and the image is compared with the recorded SHA-1. See
+[builder/README.md](../../builder/README.md) and [BUILDING.md](../../BUILDING.md).
