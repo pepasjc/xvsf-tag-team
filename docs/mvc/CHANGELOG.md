@@ -10,7 +10,7 @@ fixes for the bugs reported on 1.1.
 - **The arcade ROM set is required** to build the image, also for a console with 2 MB.
 - **TAG OFF** (EX OPTIONS): one fighter against one. The select screen asks the original question again, normal or special
   partner. With a special partner on both sides the fighters have the arcade's animation, on 2 MB and 8 MB: 12,440 of the
-  14,442 animation steps the port cut are back. **ARCADE FRAMES** ON / OFF is in EX OPTIONS on 2 MB as well.
+  14,442 animation steps the port cut are back. **ARCADE FRAMES** ON / OFF is in EX OPTIONS on 2 MB as well, with TAG OFF.
 - **TRAINING** has a new menu on START: dummy stance, CPU level, guard, throw escape and recovery roll, reversals with a chosen
   move, five recording slots, health and power, input display, damage, frame data, hitboxes, and shortcuts with SELECT for the
   position. [Overview](README.md#what-it-does). It earns no achievements any more; up to 1.1 the combo ones could be earned

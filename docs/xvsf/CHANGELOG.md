@@ -11,7 +11,7 @@ loading, and fixes for the bugs reported on 1.5.
 - **TAG OFF** (EX OPTIONS): one fighter against one without partners, with the arcade's animation frames on 2 MB and
   8 MB. The eleven fighters the port cut show 6,432 of the arcade's 7,114 frames; the original disc has 2,907. Life
   recovers as on the original disc. A match is one round.
-- **ARCADE FRAMES** ON / OFF is now in EX OPTIONS on 2 MB as well.
+- **ARCADE FRAMES** ON / OFF is now in EX OPTIONS on 2 MB as well, with TAG OFF.
 - **TRAINING** has a new menu on START: dummy stance, guard, throw escape, recovery roll and stun, reversals with a chosen move,
   five recording slots, health and power, input display, damage, frame data, stun gauges, hitboxes, and shortcuts with SELECT
   for the position. [Overview](README.md#what-it-does).

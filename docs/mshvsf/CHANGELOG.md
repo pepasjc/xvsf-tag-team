@@ -11,7 +11,7 @@ fixes for the bugs reported on 1.2.
 - **TAG OFF** (EX OPTIONS): one fighter against one, with the arcade's animation frames on 2 MB and 8 MB: 9,126 of the
   arcade's 9,890 frames over 23 fighters, where the original disc has 6,675. A match is one round.
 - **Arcade frames on 2 MB in tag battles**, where a team leaves room: about half of the fighters that have restored animations
-  get a part of them. **ARCADE FRAMES** ON / OFF is in EX OPTIONS on 2 MB as well.
+  get a part of them. **ARCADE FRAMES** ON / OFF is in EX OPTIONS on 2 MB as well, with TAG OFF.
 <!-- BLOCK MSH-TRAINING begin -->
 - **TRAINING** has a new menu on START: dummy stance, guard, throw escape and recovery roll, reversals with a chosen move, five
   recording slots, health and power, input display, damage, frame data, hitboxes, and shortcuts with SELECT for the position.

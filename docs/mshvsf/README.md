@@ -88,7 +88,7 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
   - **INFINITE SUPER METER** OFF / ON (default OFF): the meter drains as you use it, then refills to full (achievements do
     not unlock while it is ON);
   - **TAG** ON / OFF: OFF is one fighter against one ([below](#tag-off));
-  - **ARCADE FRAMES** ON / OFF: OFF shows the disc's own animations;
+  - **ARCADE FRAMES** ON / OFF: OFF shows the disc's own animations. On 2 MB the row is there with TAG OFF;
   - **8MB MODE** ON / OFF, only on a machine with 8 MB of RAM: OFF plays the 2 MB game from the next fight on, without a
     reset. The "8MB" next to the version on the main menu follows it.
 - **Norimaro** is selectable (he is complete on the US disc; only the links into his select-screen cell were cut),
