@@ -82,9 +82,16 @@ other. EX OPTIONS > ACHIEVEMENT POPUP OFF hides the strip and its sound; unlocks
 <!-- BLOCK QR-SYNC begin -->
 ## Sync with pepasoft.com
 
-SQUARE on the ACHIEVEMENTS page shows a QR code with the unlocked achievements. SQUARE, TRIANGLE or CIRCLE goes back to the
-list. A phone that reads the code opens a page on pepasoft.com, where the unlocks can be added to an account. The code holds the
-game's number and one bit per achievement, nothing else.
+SQUARE on the ACHIEVEMENTS page shows a QR code with the unlocked achievements. A phone that reads the code opens a page on
+pepasoft.com, where the unlocks can be added to an account.
+
+The first time, the game asks for the ID of that account: eight digits, shown on pepasoft.com after logging in. Up and down
+change a digit, left and right move, SQUARE confirms. A mistyped digit is refused. The ID is kept on the memory card with the
+unlocks, so it has to be entered once per card and game. While the code is shown, SQUARE changes the ID and TRIANGLE goes back
+to the list.
+
+The code holds the game's number, the ID and one bit per achievement. The site adds the unlocks only to the account with that
+ID, so a picture of somebody else's code is of no use.
 
 <!-- BLOCK QR-SYNC end -->
 

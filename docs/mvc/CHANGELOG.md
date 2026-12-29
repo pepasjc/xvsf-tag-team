@@ -27,7 +27,7 @@ fixes for the bugs reported on 1.1.
   unlocks on the memory card are kept.
 <!-- BLOCK QR-SYNC begin -->
 - **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code that opens pepasoft.com on a phone, where the unlocks
-  can be added to an account.
+  can be added to an account. The game asks once for the ID of the account and keeps it on the memory card.
 <!-- BLOCK QR-SYNC end -->
 <!-- BLOCK JP-MVC begin -->
 - **The Japanese disc** (EX Edition, SLPS-02368) works too, with its own win quotes and endings.

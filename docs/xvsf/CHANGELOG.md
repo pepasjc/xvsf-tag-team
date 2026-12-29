@@ -29,7 +29,7 @@ loading, and fixes for the bugs reported on 1.5.
   memory card are kept.
 <!-- BLOCK QR-SYNC begin -->
 - **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code that opens pepasoft.com on a phone, where the unlocks
-  can be added to an account.
+  can be added to an account. The game asks once for the ID of the account and keeps it on the memory card.
 <!-- BLOCK QR-SYNC end -->
 <!-- BLOCK JP-XVSF begin -->
 - **The Japanese disc** (EX Edition, SLPS-01284) works too, with its own win quotes and endings.
@@ -43,6 +43,8 @@ loading, and fixes for the bugs reported on 1.5.
 - Fixed: the sound of Akuma's Raging Demon repeated, and the game could stop (#33).
 - Fixed: Code Red's sky and Mall Mayhem's stand with STAGE ANIM OFF (#34).
 - Fixed: the bang of the NOW LOADING doors was cut off (#34).
+- Fixed: a memory card with achievements that was put in after power-on was not read, and the next unlock replaced the
+  unlocks on it. The main menu now finds such a card within about 8 seconds and joins both.
 - Version line TAG HACK 2.0.
 
 ## 1.5 (2026)
