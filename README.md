@@ -16,8 +16,8 @@ How it was made (memory layout, speed work and the hardest bugs): **[Making of t
 
 - **One disc image per game**, for consoles with 2 MB and with 8 MB of RAM. With 8 MB, EX OPTIONS has a row **8MB MODE**:
   OFF plays the 2 MB game from the next fight on, without a reset.
-- **TAG OFF** in EX OPTIONS: one fighter against one, with animation frames of the arcade game that the original discs
-  lack, on 2 MB too.
+- **TAG OFF** in EX OPTIONS: the rules of the original games, with an assist partner, and animation frames of the arcade
+  games that the original discs lack, on 2 MB too.
 - **TRAINING** has a new menu on START: dummy behaviour, reversals, five recording slots, input display, damage, frame
   data and hitboxes.
 - **Command list** of every fighter: TRIANGLE while a fight is paused, or the first row of the TRAINING menu.

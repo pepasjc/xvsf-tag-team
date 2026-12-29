@@ -8,9 +8,9 @@ loading, and fixes for the bugs reported on 1.5.
 - **One disc image.** The 2 MB and the 8 MB image are now one. EX OPTIONS has a row **8MB MODE** on a machine with 8 MB: OFF
   plays the 2 MB game from the next fight on, without a reset.
 - **The arcade ROM set is required** to build the image, also for a console with 2 MB.
-- **TAG OFF** (EX OPTIONS): one fighter against one without partners, with the arcade's animation frames on 2 MB and
-  8 MB. The eleven fighters the port cut show 6,432 of the arcade's 7,114 frames; the original disc has 2,907. Life
-  recovers as on the original disc. A match is one round.
+- **TAG OFF** (EX OPTIONS): the rules of the original disc. Each side picks two fighters, the second one only assists, and a
+  match has the rounds set in OPTION. The fighters on point have the arcade's animation frames on 2 MB and 8 MB: the eleven
+  the port cut show 6,432 of the arcade's 7,114; the original disc has 2,907. On 2 MB a few teams have room for fewer.
 - **ARCADE FRAMES** ON / OFF is now in EX OPTIONS on 2 MB as well, with TAG OFF.
 - **TRAINING** has a new menu on START: dummy stance, guard, throw escape, recovery roll and stun, reversals with a chosen move,
   five recording slots, health and power, input display, damage, frame data, stun gauges, hitboxes, and shortcuts with SELECT

@@ -87,7 +87,7 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
     per-character defence, and Cyber-Akuma without the PlayStation's extra 1.5x damage;
   - **INFINITE SUPER METER** OFF / ON (default OFF): the meter drains as you use it, then refills to full (achievements do
     not unlock while it is ON);
-  - **TAG** ON / OFF: OFF is one fighter against one ([below](#tag-off));
+  - **TAG** ON / OFF: OFF plays by the original game's rules ([below](#tag-off));
   - **ARCADE FRAMES** ON / OFF: OFF shows the disc's own animations. On 2 MB the row is there with TAG OFF;
   - **8MB MODE** ON / OFF, only on a machine with 8 MB of RAM: OFF plays the 2 MB game from the next fight on, without a
     reset. The "8MB" next to the version on the main menu follows it.
@@ -102,11 +102,12 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
 
 ## TAG OFF
 
-With EX OPTIONS > TAG OFF each side picks one fighter. There is no tag; the Variable Counter and the team hyper bring in the
-same fighter a second time. A match is one round.
+With EX OPTIONS > TAG OFF the game plays by the rules of the original disc. Each side picks two fighters; the second one comes in
+for the assist, the Variable Counter and the team hyper, and cannot be tagged in. A match has the rounds set in OPTION.
 
-Two fighters leave room for the arcade's animation, on 2 MB too. Over the 23 fighters compared, the original disc has 6,675 of
-the arcade's 9,890 frames and TAG OFF 9,126.
+The fighters on point have the arcade's animation, on 2 MB too. Over the 23 fighters compared, the original disc has 6,675 of
+the arcade's 9,890 frames and TAG OFF 9,126. On 2 MB a few teams with large files have room for fewer. The assist partners show
+the frames of the disc on 2 MB.
 
 ## Arcade frames in tag battles
 

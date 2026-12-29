@@ -74,7 +74,7 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
   - **ACHIEVEMENT POPUP** ON / OFF.
   - **INFINITE SUPER METER** OFF / ON (default OFF): the meter drains as you use it, then refills to full (not
     in TRAINING); achievements do not unlock while it is ON.
-  - **TAG** ON / OFF: OFF is one fighter against one ([below](#tag-off)).
+  - **TAG** ON / OFF: OFF plays by the original game's rules ([below](#tag-off)).
   - **ARCADE FRAMES** ON / OFF: OFF shows the disc's own animations. On 2 MB the row is there with TAG OFF.
   - **8MB MODE** ON / OFF, only on a machine with 8 MB of RAM: OFF plays the 2 MB game from the next fight on, without a
     reset. The "8MB" next to the version on the main menu follows it.
@@ -92,13 +92,14 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
 
 ## TAG OFF
 
-With EX OPTIONS > TAG OFF each side picks one fighter and fights alone: no tag, no Variable Counter, no team super. Life
-recovers as on the original disc, and a match is one round.
+With EX OPTIONS > TAG OFF the game plays by the rules of the original disc. Each side picks two fighters; the second one comes in
+for the Variable Counter and the team super, and cannot be tagged in. Life recovers as on the original disc, and a match has the
+rounds set in OPTION.
 
-Two fighters leave room for the arcade's animation, on 2 MB too. The port cut frames of eleven fighters: Wolverine, Cyclops,
+The fighters on point have the arcade's animation, on 2 MB too. The port cut frames of eleven fighters: Wolverine, Cyclops,
 Storm, Rogue, Gambit, Sabretooth, Juggernaut, Magneto, Dhalsim, Zangief and Cammy. The original disc has 2,907 of the
 arcade's 7,114 frames for them, TAG OFF shows 6,432. Juggernaut is complete (559 frames instead of 113), Magneto has 671
-of 989.
+of 989. On 2 MB about one team in twenty has room for fewer. The partners show the frames of the disc on 2 MB.
 
 ## Arcade frames in tag battles
 

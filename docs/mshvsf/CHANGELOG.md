@@ -8,8 +8,9 @@ fixes for the bugs reported on 1.2.
 - **One disc image.** The 2 MB and the 8 MB image are now one. EX OPTIONS has a row **8MB MODE** on a machine with 8 MB: OFF
   plays the 2 MB game from the next fight on, without a reset.
 - **The arcade ROM set is required** to build the image, also for a console with 2 MB.
-- **TAG OFF** (EX OPTIONS): one fighter against one, with the arcade's animation frames on 2 MB and 8 MB: 9,126 of the
-  arcade's 9,890 frames over 23 fighters, where the original disc has 6,675. A match is one round.
+- **TAG OFF** (EX OPTIONS): the rules of the original disc. Each side picks two fighters, the second one assists, and a match
+  has the rounds set in OPTION. The fighters on point have the arcade's animation frames on 2 MB and 8 MB: 9,126 of the
+  arcade's 9,890 over 23 fighters, where the original disc has 6,675. On 2 MB a few teams have room for fewer.
 - **Arcade frames on 2 MB in tag battles**, where a team leaves room: about half of the fighters that have restored animations
   get a part of them. **ARCADE FRAMES** ON / OFF is in EX OPTIONS on 2 MB as well, with TAG OFF.
 <!-- BLOCK MSH-TRAINING begin -->

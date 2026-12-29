@@ -139,8 +139,9 @@ The sprite lists are packed too (format G4, 11 KB instead of 22 KB for Ryu).
 **Loading on 2 MB.** The VS jingle plays from sound memory, so the drive reads the stage and the characters' code while the VS
 animation runs. The partners' samples and sprites are read in the fight's intro, before a tag or an assist can start.
 
-**TAG OFF.** One fighter a side, with a sprite file that holds the restored arcade frames. The partner's slot points to the same
-fighter. Decoded tiles stay in the RAM that is left.
+**TAG OFF.** The game still has the original rules, a flag chooses them. The fighter on point has a sprite file that holds the
+restored arcade frames. On 2 MB the assist partner is loaded from the disc's own short file and helper sound bank. Decoded tiles
+stay in the RAM that is left.
 
 **Arcade frames in tag battles on 2 MB.** There are three sizes of files with restored animations, 8, 16 and 32 KB more. A
 fighter gets one when the team fits with it and decoding does not cost more than in 1.2. In 1,200 random battles 54 % of the

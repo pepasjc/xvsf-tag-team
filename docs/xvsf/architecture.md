@@ -469,8 +469,9 @@ not reach come in the intro.
 place they are read to, so a repeat could hit input that was already overwritten. The loader now notices the repeat and
 starts the decoder again. The wait before a sound bank is loaded ends after 480 frames at the latest.
 
-**TAG OFF.** The loader takes one fighter a side and a sprite file with the restored arcade frames. Decoded tiles stay in the
-RAM that the partners leave free. Life recovery follows the disc's rule.
+**TAG OFF.** The game's own rules for rounds, assists and life recovery run again. The fighter on point has a sprite file with the
+restored arcade frames. On 2 MB the partner is loaded as on the disc, with its short code and sprite files. Decoded tiles stay in
+the RAM that is left.
 
 **Arcade frames in tag battles on 2 MB.** The planner first finds the cheapest plan to decode for the four fighters. It adds a
 file with restored animations only when the plan gets at most 5.4 cycles per byte dearer. In 4 % of all cases it does.
