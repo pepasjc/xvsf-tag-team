@@ -64,7 +64,7 @@ How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-t
     match ([details](balance.md)); OFF keeps the PlayStation's hyper-into-hyper (EX super) cancels;
   - **INFINITE SUPER METER** OFF / ON (default OFF): the meter drains as you use it, then refills to full
     (achievements do not unlock while it is ON);
-  - **TAG** ON / OFF: OFF is one fighter against one with a partner to call ([below](#tag-off));
+  - **TAG** ON / OFF: OFF plays by the original disc's rules, with a partner to call ([below](#tag-off));
   - **ARCADE FRAMES** ON / OFF: OFF shows the disc's own animations. On 2 MB the row is there with TAG OFF;
   - **8MB MODE** ON / OFF, only on a machine with 8 MB of RAM: OFF plays the 2 MB game from the next fight on, without a
     reset. The "8MB" next to the version on the main menu follows it.
@@ -89,10 +89,18 @@ How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-t
 
 With EX OPTIONS > TAG OFF the character select asks the original game's question after each pick: normal partner or special
 partner. A normal partner is a second fighter who comes in for assists and team attacks, as on the original disc. There is no
-question with ASSISTS OFF or for Onslaught, and a CPU team in ARCADE always has a special partner.
+question with ASSISTS OFF or for Onslaught. A CPU team in ARCADE has either kind, chosen as on the disc.
 
-When both sides take a special partner there is room for the arcade's animation, on 2 MB too: 12,440 of the 14,442 animation
-steps the port cut are back. A fight with a normal partner on one side shows the disc's own animation.
+The two fighters on point have animation of the arcade game that the port cut, 14,442 steps in all:
+
+| Battle | Steps back |
+|---|---|
+| 8 MB | 12,440 |
+| 2 MB, special partner on both sides | 12,440 |
+| 2 MB, a second fighter on either side | 4,648 or 1,291, depending on the team |
+
+A normal partner shows the disc's own animation, and so does a fight against Onslaught with a second fighter on 2 MB. The
+camera zoom on throws and strong hits (OPTION, DYNAMIC MODE) stays off, as in tag battles.
 
 ## Effects on 2 MB
 

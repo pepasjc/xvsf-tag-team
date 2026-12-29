@@ -399,9 +399,10 @@ instead of 238; the jingle plays to its end over NOW LOADING.
 **Effects on 2 MB.** A fighter has all effects at full resolution or none. The files with full effects only take RAM that is left
 once the sprites and the voice level are settled, so they cost neither speed nor sound.
 
-**TAG OFF.** The select asks for a normal or a special partner. With a special partner on both sides, the tag loader loads one
-block per fighter; the arcade frames that the intro does not show are read during it. With a normal partner the original loader
-runs with the disc's own files.
+**TAG OFF.** The select asks for a normal or a special partner. The tag loader loads one block per fighter on point; the arcade
+frames that the intro does not show are read during it. A second fighter keeps the disc's code, moves, frames and sounds. On
+2 MB the fighters on point then use one of two smaller sets of arcade frames, whichever the team has room for. Onslaught with a
+second fighter on 2 MB is loaded by the original loader from the disc's own files.
 
 **Task stacks.** The fight runs in a task that had 512 bytes of stack. In some fights it grew into the code that swaps sound
 lists. The stacks are 1 KB now.
