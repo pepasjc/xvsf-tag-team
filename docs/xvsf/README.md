@@ -84,10 +84,8 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
 - Achievements built in: 28 achievements written for the tag hack, an ACHIEVEMENTS page in the main menu,
   a strip under the life bars when one unlocks, progress in a separate memory card file, and a notice when there is no
   usable card. [The list](achievements.md).
-<!-- BLOCK QR-SYNC begin -->
 - SQUARE on the ACHIEVEMENTS page shows a QR code. A phone that reads it opens pepasoft.com, where the unlocks can be added
   to an account.
-<!-- BLOCK QR-SYNC end -->
 - **Boot cards**: the pepasoft logo (START or X skips it), then a notice that this is a free fan patch. The main menu shows the version, "TAG HACK 2.0".
 
 ## TAG OFF

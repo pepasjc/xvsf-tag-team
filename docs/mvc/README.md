@@ -73,10 +73,8 @@ How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-t
 - Achievements built in: 75 achievements adapted from the RetroAchievements set by SherryBirkin, an
   ACHIEVEMENTS page in the main menu, a strip under the life bars when one unlocks, progress in a separate memory card
   file. [The list](achievements.md).
-<!-- BLOCK QR-SYNC begin -->
 - SQUARE on the ACHIEVEMENTS page shows a QR code. A phone that reads it opens pepasoft.com, where the unlocks can be added
   to an account.
-<!-- BLOCK QR-SYNC end -->
 - Voices: every partner and assist plays its sound bank. To fit them into sound memory on 2 MB, each sample has a rate of its
   own, chosen by how much of its sound a lower rate would lose.
 - Speed: a rewritten sprite decoder, decode-ahead and a VRAM tile cache. Every fighter uses the same sprite codec, DSM5. In a

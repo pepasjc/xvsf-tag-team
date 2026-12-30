@@ -122,7 +122,6 @@ Notes:
 A black strip under the life bars shows a gold cup, the title and the points for two seconds. Several unlocks wait for each
 other. EX OPTIONS > ACHIEVEMENT POPUP OFF hides the strip and its sound; unlocks are still recorded and saved.
 
-<!-- BLOCK QR-SYNC begin -->
 ## Sync with pepasoft.com
 
 SQUARE on the ACHIEVEMENTS page shows a QR code with the unlocked achievements. A phone that reads the code opens a page on
@@ -136,7 +135,6 @@ to the list.
 The code holds the game's number, the ID and one bit per achievement. The site adds the unlocks only to the account with that
 ID, so a picture of somebody else's code is of no use.
 
-<!-- BLOCK QR-SYNC end -->
 
 ## When they don't count
 

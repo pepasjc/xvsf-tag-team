@@ -27,10 +27,8 @@ loading, and fixes for the bugs reported on 1.5.
 - **Achievements**: a black strip under the life bars with a cup, the title and the points replaces the old popup. Titles have
   only letters and digits now, so number 22 is called "Tag You Are It". Goals and points did not change, and unlocks on the
   memory card are kept.
-<!-- BLOCK QR-SYNC begin -->
 - **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code that opens pepasoft.com on a phone, where the unlocks
   can be added to an account. The game asks once for the ID of the account and keeps it on the memory card.
-<!-- BLOCK QR-SYNC end -->
 - **The Japanese disc** (EX Edition, SLPS-01284) works too, with its own win quotes and endings.
 - All EX OPTIONS rows are saved on the memory card.
 - TEAM VERSUS: the win counter counts every match, also against the CPU, and START on the SHORT CUT notice gives a rematch with

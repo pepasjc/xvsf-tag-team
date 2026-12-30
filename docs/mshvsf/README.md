@@ -57,10 +57,8 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
 - **Achievements** built in: 53 achievements adapted from the RetroAchievements set by Lowsun, an ACHIEVEMENTS
   page in the main menu, a strip under the life bars when one unlocks, progress in its own memory card file.
   [The list](achievements.md).
-<!-- BLOCK QR-SYNC begin -->
 - SQUARE on the ACHIEVEMENTS page shows a QR code. A phone that reads it opens pepasoft.com, where the unlocks can be added
   to an account.
-<!-- BLOCK QR-SYNC end -->
 - **TEAM VERSUS** in the main menu, below VERSUS (it replaces VERSUS CPU). With one pad it plays like VERSUS CPU:
   the player who confirms it picks both teams and fights the CPU, at the OPTION difficulty.
   - **L2** on the character select opens **TEAM SETUP**: four seats (1ST and 2ND of each team), each taken by a

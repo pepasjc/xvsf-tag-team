@@ -50,7 +50,6 @@ other. EX OPTIONS > ACHIEVEMENT POPUP OFF hides the strip and its sound; unlocks
 2.0 changed the title of number 22 (it was "Tag, You're It"). Goals and points are those of 1.3, and unlocks on the
 memory card are kept.
 
-<!-- BLOCK QR-SYNC begin -->
 ## Sync with pepasoft.com
 
 SQUARE on the ACHIEVEMENTS page shows a QR code with the unlocked achievements. A phone that reads the code opens a page on
@@ -64,7 +63,6 @@ to the list.
 The code holds the game's number, the ID and one bit per achievement. The site adds the unlocks only to the account with that
 ID, so a picture of somebody else's code is of no use.
 
-<!-- BLOCK QR-SYNC end -->
 
 ## Memory card
 

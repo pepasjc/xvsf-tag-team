@@ -23,10 +23,8 @@ How it was made (memory layout, speed work and the hardest bugs): **[Making of t
 - **Command list** of every fighter: a new row in the pause menu (START, then SELECT), and the first row of the TRAINING
   menu.
 - **Achievements** show as one strip under the life bars: a cup, the title and the points.
-<!-- BLOCK QR-SYNC begin -->
 - **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code. A phone that reads it opens pepasoft.com, where
   the unlocks can be added to an account. The console itself sends nothing.
-<!-- BLOCK QR-SYNC end -->
 - **Shorter loading and fewer slowdowns** on 2 MB (table below). Every fighter uses the same sprite codec, DSM5.
 - Every EX OPTIONS row is saved on the memory card.
 - Fixes for the bugs reported on the last versions: see the changelogs.

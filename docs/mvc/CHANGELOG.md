@@ -30,10 +30,8 @@ fixes for the bugs reported on 1.1.
 - **Achievements**: a black strip under the life bars with a cup, the title and the points replaces the old popup. Titles have
   only letters and digits now, so 21 of them changed: see [the list](achievements.md). Goals and points did not change, and
   unlocks on the memory card are kept.
-<!-- BLOCK QR-SYNC begin -->
 - **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code that opens pepasoft.com on a phone, where the unlocks
   can be added to an account. The game asks once for the ID of the account and keeps it on the memory card.
-<!-- BLOCK QR-SYNC end -->
 - **The Japanese disc** (EX Edition, SLPS-02368) works too, with its own win quotes and endings.
 - Fixed: unlocked achievements were lost after a failed card read, an interrupted write, a changed card, or when a mode was
   started before the card had answered (#40).
