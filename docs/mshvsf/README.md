@@ -27,11 +27,9 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
 - Sound for every character. Partners play their complete sound bank (in the original they only had a few assist
   sounds, so a tagged-in character was mostly silent). To fit four banks into sound memory on 2 MB, each sample has a rate
   of its own, chosen by how much of its sound a lower rate would lose.
-<!-- BLOCK MSH-CALLS begin -->
 - **Hyper-finish name calls**: after a KO by a hyper combo the announcer calls the hyper's name, on 2 MB too (1.2: only on
   8 MB). The call can stay silent when a team has a fighter who is also on the other side, or when the first KO falls in the last
   ten counts of the timer.
-<!-- BLOCK MSH-CALLS end -->
 - Speed. A rewritten sprite decoder and memory routines, plus decode-ahead: the next animation frames are
   unpacked while the game waits for the video frame. Every fighter uses the same sprite codec, DSM5. In a scene where both
   sides start their team hyper at once, 2.0 runs at 56 frames per second on average and 38 in its slowest second; 1.2 ran at 53
@@ -43,7 +41,6 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
   arcade), and Blackheart, Hulk, Dhalsim, Bison, Omega Red and Spider-Man become Mech-Zangief, Dark Sakura,
   Shadow, U.S. Agent, Mephisto and Armored Spider-Man, as main or partner. Apocalypse: tap SELECT six times on
   Akuma, then confirm. No memory-card unlock needed.
-<!-- BLOCK MSH-TRAINING begin -->
 - **TRAINING**: START opens a new menu. 1P has both fighters, the dummy is alone.
   - The dummy stands, crouches, jumps, fights as the CPU or takes the second pad. It can guard, escape throws, roll out of a
     fall and answer with a chosen move after a guard, a hit or a knockdown.
@@ -54,7 +51,6 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
   - The settings last until the console is reset. TRAINING earns no achievements.
 - **Command list**: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. LEFT and RIGHT go through the
   fighters of the fight, UP and DOWN scroll.
-<!-- BLOCK MSH-TRAINING end -->
 - **START after a won match** skips the win quote and the map and loads the next fight (Arcade), or goes back to
   the select screen sooner (Versus). Opponents, stages, scores and the ending are the same as without it. "PRESS
   START BUTTON TO SHORT CUT" blinks after a win.
@@ -144,12 +140,10 @@ Size   552894048
 SHA1   6e50ac0d4dfc5eaf2ddd0da3cabde19e0ec3721a
 ```
 
-<!-- BLOCK JP-MSHVSF begin -->
 Or *Marvel Super Heroes vs. Street Fighter: EX Edition (Japan)* (SLPS-01915), 552910512 bytes, SHA-1
 `e1860afd5b4eea3041fd4ae7764586f5e5b8962d`. The menus confirm with CIRCLE, and the win quotes and endings stay in Japanese.
 Norimaro is the disc's own. Both versions use the same achievements file on the memory card.
 
-<!-- BLOCK JP-MSHVSF end -->
 CHD, PBP, ECM and ISO must be converted back to BIN/CUE first. Other versions of the disc are refused.
 
 The result is larger than the original disc (about 735 MB): character data is appended after the original data. It still
@@ -161,8 +155,8 @@ One image for 2 MB and 8 MB, the same with every arcade set:
 
 | File | SHA-1 |
 |---|---|
-| `Marvel Super Heroes vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `@@SHA1_MSHVSF@@` |
-| `Marvel Super Heroes vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `@@SHA1_MSHVSF_JP@@` | <!-- LINE JP-MSHVSF -->
+| `Marvel Super Heroes vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `775a5dfb3729121f4b5cbb9233af0d7eec86d6dd` |
+| `Marvel Super Heroes vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `4f5e9f9dcacb3e63b8d10cd33d680fb8923bd145` |
 
 Both the web patcher and the command line check the result.
 
@@ -176,6 +170,4 @@ not been repeated with 2.0.
 <!-- BLOCK HW-MSHVSF end -->
 On a PS2 or PS3 the achievements switch off by themselves, and EX OPTIONS hides INFINITE SUPER METER and ACHIEVEMENT POPUP on
 a PS2.
-<!-- BLOCK MSH-CALLS begin -->
 There the announcer's calls that are read during the fight stay silent.
-<!-- BLOCK MSH-CALLS end -->

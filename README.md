@@ -72,9 +72,7 @@ Features and hashes: **[docs/xvsf](docs/xvsf/README.md)** ·
   character, secret characters without unlocking, 53 achievements.
 - Norimaro selectable, with his Japanese hyper and taunt balloon, and the Japanese endings of Mech-Zangief, Shadow and
   Dark Sakura, in English.
-<!-- BLOCK MSH-CALLS begin -->
 - The announcer calls the hyper's name after a KO by a hyper combo, now on 2 MB too.
-<!-- BLOCK MSH-CALLS end -->
 - EX OPTIONS: STAGE ANIM, ACHIEVEMENT POPUP, ARCADE BALANCE, INFINITE SUPER METER, TAG, ARCADE FRAMES, 8MB MODE.
 - With 8 MB of RAM: more arcade animation frames in tag battles, characters kept loaded between fights, and about two
   thirds of the voices from the arcade's recordings (12 kHz instead of 3 to 9 kHz).
@@ -121,9 +119,9 @@ all versions works too.
 | X-Men vs. Street Fighter (USA), SLUS-00627 | `X-Men vs. Street Fighter (USA).bin`, 392,393,568 bytes | `c04bf74422c7e1cbb3b961528c38cd67b656856a` |
 | Marvel Super Heroes vs. Street Fighter (USA), SLUS-00793 | `Marvel Super Heroes vs. Street Fighter (USA).bin`, 552,894,048 bytes | `6e50ac0d4dfc5eaf2ddd0da3cabde19e0ec3721a` |
 | Marvel vs. Capcom: Clash of Super Heroes (USA), SLUS-01059 | `Marvel vs. Capcom - Clash of Super Heroes (USA).bin`, 428,212,176 bytes | `b0301419874638bd86689cfbbde6a901585587d0` |
-| X-Men vs. Street Fighter: EX Edition (Japan), SLPS-01284 | 392,762,832 bytes | `3a5d5503a9a92a01fddb7be55b8e3aee0b636692` | <!-- LINE JP-XVSF -->
-| Marvel Super Heroes vs. Street Fighter: EX Edition (Japan), SLPS-01915 | 552,910,512 bytes | `e1860afd5b4eea3041fd4ae7764586f5e5b8962d` | <!-- LINE JP-MSHVSF -->
-| Marvel vs. Capcom: EX Edition (Japan), SLPS-02368 | 428,503,824 bytes | `354f2b5b074c306738fd407e9e7dff80e062fe92` | <!-- LINE JP-MVC -->
+| X-Men vs. Street Fighter: EX Edition (Japan), SLPS-01284 | 392,762,832 bytes | `3a5d5503a9a92a01fddb7be55b8e3aee0b636692` |
+| Marvel Super Heroes vs. Street Fighter: EX Edition (Japan), SLPS-01915 | 552,910,512 bytes | `e1860afd5b4eea3041fd4ae7764586f5e5b8962d` |
+| Marvel vs. Capcom: EX Edition (Japan), SLPS-02368 | 428,503,824 bytes | `354f2b5b074c306738fd407e9e7dff80e062fe92` |
 
 Convert a `.chd` back first: `chdman extractcd -i game.chd -o game.cue`. Other versions of the discs are not supported.
 

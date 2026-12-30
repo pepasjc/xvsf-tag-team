@@ -138,11 +138,9 @@ Size   428212176
 SHA1   b0301419874638bd86689cfbbde6a901585587d0
 ```
 
-<!-- BLOCK JP-MVC begin -->
 Or *Marvel vs. Capcom: Clash of Super Heroes: EX Edition (Japan)* (SLPS-02368), 428503824 bytes, SHA-1
 `354f2b5b074c306738fd407e9e7dff80e062fe92`. The menus confirm with CIRCLE, and the win quotes and endings stay in Japanese.
 
-<!-- BLOCK JP-MVC end -->
 CHD, PBP, ECM and ISO must be converted back to BIN/CUE first. Other versions of the disc are refused.
 
 The result is larger than the original disc (about 766 MB): character data is appended after the original data. It still
@@ -154,8 +152,8 @@ One image for 2 MB and 8 MB, the same with every arcade set:
 
 | File | SHA-1 |
 |---|---|
-| `Marvel vs. Capcom - Clash of Super Heroes (USA) [Tag Hack 2.0].bin` | `@@SHA1_MVC@@` |
-| `Marvel vs. Capcom - Clash of Super Heroes - EX Edition (Japan) [Tag Hack 2.0].bin` | `@@SHA1_MVC_JP@@` | <!-- LINE JP-MVC -->
+| `Marvel vs. Capcom - Clash of Super Heroes (USA) [Tag Hack 2.0].bin` | `50148879a3632712965dae763f023d9e4fc5925e` |
+| `Marvel vs. Capcom - Clash of Super Heroes - EX Edition (Japan) [Tag Hack 2.0].bin` | `9c120d3e9296374f18ed3790c06b11cfbf684a36` |
 
 Both the web patcher and the command line check the result.
 

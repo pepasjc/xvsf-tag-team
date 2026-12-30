@@ -133,24 +133,23 @@ Size   392393568
 SHA1   c04bf74422c7e1cbb3b961528c38cd67b656856a
 ```
 
-<!-- BLOCK JP-XVSF begin -->
 Or *X-Men vs. Street Fighter: EX Edition (Japan)* (SLPS-01284), 392762832 bytes, SHA-1
 `3a5d5503a9a92a01fddb7be55b8e3aee0b636692`. The menus confirm with CIRCLE, and the win quotes and endings stay in Japanese. The
 CPU is easier than in the US version, as in the Japanese arcade game. Both versions use the same achievements file on the
 memory card.
 
-<!-- BLOCK JP-XVSF end -->
 Convert a `.chd` back first: `chdman extractcd -i game.chd -o game.cue`. Other versions of the disc are not supported.
 
 ## Expected results
 
-One image for 2 MB and 8 MB, about 501 MB. The arcade sets differ a little, so there are two results:
+One image for 2 MB and 8 MB, about 501 MB. The arcade sets differ a little, so there are two results for each disc:
 
 | File | Arcade set | SHA-1 |
 |---|---|---|
-| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsfu` | `@@SHA1_XVSF_XMVSFU@@` |
-| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `@@SHA1_XVSF_XMVSF@@` |
-| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `@@ARCADE_SET_JP_XVSF@@` | `@@SHA1_XVSF_JP@@` | <!-- LINE JP-XVSF -->
+| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsfu` | `80fa76b516bfb03546f67fad8cc2e0aeb9b771fc` |
+| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `d555046dd9e684933a4aba083f5061ef7f328c85` |
+| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsfu` | `fd1232a32dd79b6f4c49137de2d684ee94f9e253` |
+| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `afc807695257d8675abdf869f2d6d1aab6d2d391` |
 
 Both the web patcher and the command line check the result.
 

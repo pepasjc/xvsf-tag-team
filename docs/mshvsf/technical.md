@@ -150,19 +150,15 @@ fighters that have restored animations got one.
 **Voices on 2 MB.** The builder measures for every sample how much of its sound is lost at each sample rate, and spends the
 sound memory where it saves most.
 
-<!-- BLOCK MSH-CALLS begin -->
 **Hyper-finish name calls on 2 MB.** Four sound banks leave no room for the announcer's calls. After a KO hand-over the old music
 fades and the drive stops for a moment; in that gap the calls of the three remaining fighters are read into the RAM of the
 loser's sprites. The call that is needed goes to sound memory after the last KO. The files lie in empty sectors between the
 music tracks. No call is read when the first KO falls in the last ten counts of the timer, because the hurry-up music does not
 stop there.
 
-<!-- BLOCK MSH-CALLS end -->
-<!-- BLOCK MSH-TRAINING begin -->
 **TRAINING and the command list.** The training module takes the place of the game's own training code in the stage file. The list
 is read from the disc when it is opened in a pause; the music then goes on from where it stopped.
 
-<!-- BLOCK MSH-TRAINING end -->
 ## The builder
 
 `builder/build.py` recognises the game from the files on the disc. As for X-Men vs. Street Fighter, the disc is checked by SHA-1,

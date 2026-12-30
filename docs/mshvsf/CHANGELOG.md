@@ -13,18 +13,14 @@ fixes for the bugs reported on 1.2.
   arcade's 9,890 over 23 fighters, where the original disc has 6,675. On 2 MB a few teams have room for fewer.
 - **Arcade frames on 2 MB in tag battles**, where a team leaves room: about half of the fighters that have restored animations
   get a part of them. **ARCADE FRAMES** ON / OFF is in EX OPTIONS on 2 MB as well, with TAG OFF.
-<!-- BLOCK MSH-TRAINING begin -->
 - **TRAINING** has a new menu on START: dummy stance, guard, throw escape and recovery roll, reversals with a chosen move, five
   recording slots, health and power, input display, damage, frame data, hitboxes, and shortcuts with SELECT for the position.
   [Overview](README.md#what-it-does). It earns no achievements any more; up to 1.2 the combo ones could be earned there. The dummy
   has no partner, so the second pick, whose cursor was missing (#36), is gone.
 - **Command list** of every fighter: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. SELECT in the
   pause still opens the game's own choices.
-<!-- BLOCK MSH-TRAINING end -->
-<!-- BLOCK MSH-CALLS begin -->
 - **Hyper-finish name calls on 2 MB**: after a KO by a hyper combo the announcer calls the hyper's name again. Silent on 2 MB
   since 1.0. Exceptions are listed in the [README](README.md#what-it-does).
-<!-- BLOCK MSH-CALLS end -->
 - **Loading** on 2 MB: 8.3 s instead of 14.4 s for a VERSUS fight, 7.3 s instead of 13.5 s for a rematch. (SwanStation, real CD
   timing.)
 - **Fewer slowdowns** on 2 MB: every fighter uses the sprite codec DSM5, and finished sprites go to the graphics chip while
@@ -38,9 +34,7 @@ fixes for the bugs reported on 1.2.
 - **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code that opens pepasoft.com on a phone, where the unlocks
   can be added to an account. The game asks once for the ID of the account and keeps it on the memory card.
 <!-- BLOCK QR-SYNC end -->
-<!-- BLOCK JP-MSHVSF begin -->
 - **The Japanese disc** (EX Edition, SLPS-01915) works too, with its own win quotes and endings.
-<!-- BLOCK JP-MSHVSF end -->
 - All EX OPTIONS rows are saved on the memory card.
 - Changed: a disc read that starts again no longer spoils the file it loads.
 - Fixed: with STAGE ANIM OFF the hit flashes of three level 3 supers (Dark Sakura, Cyber-Akuma, Shadow) stayed on the screen

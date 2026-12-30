@@ -31,9 +31,7 @@ loading, and fixes for the bugs reported on 1.5.
 - **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code that opens pepasoft.com on a phone, where the unlocks
   can be added to an account. The game asks once for the ID of the account and keeps it on the memory card.
 <!-- BLOCK QR-SYNC end -->
-<!-- BLOCK JP-XVSF begin -->
 - **The Japanese disc** (EX Edition, SLPS-01284) works too, with its own win quotes and endings.
-<!-- BLOCK JP-XVSF end -->
 - All EX OPTIONS rows are saved on the memory card.
 - TEAM VERSUS: the win counter counts every match, also against the CPU, and START on the SHORT CUT notice gives a rematch with
   the same teams on the same stage (#34).

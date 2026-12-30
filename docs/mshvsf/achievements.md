@@ -70,9 +70,7 @@ unlocks on the memory card are kept.
 - "Finish Arcade mode with ... on your team" counts that character as first or second pick.
 - "Default or higher difficulty" is a condition of the RetroAchievements set: the game's default difficulty setting or a harder one.
 - Achievements do not count in TEAM VERSUS or while INFINITE SUPER METER is ON.
-<!-- BLOCK MSH-TRAINING begin -->
 - They do not count in TRAINING. Up to 1.2 the combo achievements could be earned there.
-<!-- BLOCK MSH-TRAINING end -->
 
 ## When one unlocks
 
