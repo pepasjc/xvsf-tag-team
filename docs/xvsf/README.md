@@ -144,7 +144,7 @@ Convert a `.chd` back first: `chdman extractcd -i game.chd -o game.cue`. Other v
 
 ## Expected results
 
-One image for 2 MB and 8 MB, about 495 MB. The arcade sets differ a little, so there are two results:
+One image for 2 MB and 8 MB, about 501 MB. The arcade sets differ a little, so there are two results:
 
 | File | Arcade set | SHA-1 |
 |---|---|---|
@@ -157,8 +157,8 @@ Both the web patcher and the command line check the result.
 ## Compatibility
 
 <!-- BLOCK HW-XVSF begin -->
-2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB). 1.5 was also tested on a real
-PlayStation (PSIO), MiSTer (2 MB and 8 MB), PSP / PS Vita (Adrenaline), PS3 and a PS2 with OPL / POPStarter; those tests have
+2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB) and on MiSTer (2 MB and 8 MB). 1.5 was
+also tested on a real PlayStation (PSIO), PSP / PS Vita (Adrenaline), PS3 and a PS2 with OPL / POPStarter; those tests have
 not been repeated with 2.0.
 
 <!-- BLOCK HW-XVSF end -->

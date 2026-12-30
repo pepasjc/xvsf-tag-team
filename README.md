@@ -169,9 +169,9 @@ compared with every file of the original discs.
 ## Compatibility
 
 <!-- BLOCK HW-ALL begin -->
-2.0 was tested in emulators: Beetle PSX, and SwanStation with 2 MB and 8 MB of RAM. The last versions (1.5, 1.2, 1.1) were
-also tested on a real PlayStation (PSIO), MiSTer, PSP / PS Vita (Adrenaline), PS3, and a PS2 with OPL / POPStarter. Those
-tests have not been repeated with 2.0.
+2.0 was tested in emulators (Beetle PSX, and SwanStation with 2 MB and 8 MB of RAM) and on MiSTer (2 MB and 8 MB). The last
+versions (1.5, 1.2, 1.1) were also tested on a real PlayStation (PSIO), PSP / PS Vita (Adrenaline), PS3, and a PS2 with OPL /
+POPStarter. Those tests have not been repeated with 2.0.
 <!-- BLOCK HW-ALL end -->
 
 On a PS2 or PS3 the achievements switch off by themselves (Marvel vs. Capcom on a PS3: also its assists). Details per game:

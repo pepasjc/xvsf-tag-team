@@ -419,7 +419,7 @@ The game reads files through a file table in the executable (`0x800255e4`, 8 byt
 directory. The build appends new or grown data after the end of the original image (character tiers, the loader,
 the directory, the special partners' files, the menu copy, sound levels), with fresh sector headers and EDC/ECC
 (mode 2 form 1), and points the file table at it where needed. The image stays a single MODE2/2352 track, about
-713 MB.
+766 MB.
 
 ## Reproducible builds
 

@@ -145,7 +145,7 @@ Or *Marvel vs. Capcom: Clash of Super Heroes: EX Edition (Japan)* (SLPS-02368), 
 <!-- BLOCK JP-MVC end -->
 CHD, PBP, ECM and ISO must be converted back to BIN/CUE first. Other versions of the disc are refused.
 
-The result is larger than the original disc (about 713 MB): character data is appended after the original data. It still
+The result is larger than the original disc (about 766 MB): character data is appended after the original data. It still
 fits an 80-minute CD-R.
 
 ## Expected results
@@ -162,8 +162,8 @@ Both the web patcher and the command line check the result.
 ## Compatibility
 
 <!-- BLOCK HW-MVC begin -->
-2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB). 1.1 was also tested on a real
-PlayStation (PSIO), MiSTer, PS3 and a PS2 with OPL / POPStarter; those tests have not been repeated with 2.0.
+2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB) and on MiSTer (2 MB and 8 MB). 1.1 was
+also tested on a real PlayStation (PSIO), PS3 and a PS2 with OPL / POPStarter; those tests have not been repeated with 2.0.
 
 <!-- BLOCK HW-MVC end -->
 On a PS2 or PS3 the achievements switch off by themselves. On the PS1 BIOS of a PS2 or PS3 the assists are off too, and EX
