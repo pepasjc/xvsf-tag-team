@@ -120,7 +120,7 @@ On a machine with 8 MB of RAM (emulator option, MiSTer, modified console) the im
 - voices streamed from the extra memory. Where an arcade recording matches a PlayStation sample, the arcade recording is
   used;
 - the select music plays from memory, so the drive reads the characters while the select screen is still up: a first VERSUS
-  fight loads in about 12 s, a rematch in about 8 s;
+  fight loads in about 10 s, a rematch in about 5.5 s;
 - "8MB" before the version line on the main menu.
 
 Turning on 8 MB: "Enable 8MB RAM" in DuckStation or SwanStation, the 8 MB RAM option of the MiSTer PSX core, or a

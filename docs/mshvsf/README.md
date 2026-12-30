@@ -126,7 +126,7 @@ On a machine with 8 MB of RAM (emulator option, MiSTer, modified console) the im
 - voices streamed from the extra memory instead of sharing the sound chip's memory. About two thirds of them are the
   arcade's recordings (12 kHz instead of 3 to 9 kHz, at full length), converted at build time;
 - the announcer's hyper-finish name calls;
-- a rematch loads in about 6 s. A first fight takes 18 to 20 s, longer than on 2 MB, because more data is read;
+- a rematch loads in about 6 s. A first fight takes about 10.5 s, 2 s longer than on 2 MB, because more data is read;
 - "8MB" before the version line on the main menu.
 
 Turning on 8 MB: "Enable 8MB RAM" in DuckStation or SwanStation, the 8 MB RAM option of the MiSTer PSX core, or a

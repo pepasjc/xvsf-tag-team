@@ -17,8 +17,8 @@ loading, and fixes for the bugs reported on 1.5.
   for the position. [Overview](README.md#what-it-does).
 - **Command list** of every fighter: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. SELECT in the
   pause still opens the game's own choices.
-- **Loading** on 2 MB: 7.9 s instead of 12.9 s for a VERSUS fight. With 8 MB: about 11 s for the first fight and 5 s for a
-  rematch, instead of 18.7 s and 8 s. (SwanStation, real CD timing.)
+- **Loading** on 2 MB: 7.9 s instead of 12.9 s for a VERSUS fight. With 8 MB: about 12 s for the first fight and 5 to
+  6.5 s for a rematch, instead of 18.7 s and 8 s. (SwanStation, real CD timing.)
 - **Fewer slowdowns** on 2 MB: every fighter uses the sprite codec DSM5, and finished sprites go to the graphics chip while
   the CPU works on the rest. A scene full of supers runs at 53 frames per second on average and 37 in its slowest second
   (1.5: 47 and 25). It is still not 60 everywhere.

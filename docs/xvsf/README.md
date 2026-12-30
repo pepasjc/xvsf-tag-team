@@ -113,7 +113,7 @@ of 989. On 2 MB about one team in twenty has room for fewer. The partners show t
 
 - The arcade frames above, and sound at the disc's sample rates for almost every team, plus Wolverine's tag voice from the
   arcade set.
-- The files every fight needs stay in memory: a first fight loads in about 11 s and a rematch in about 5 s. The 8 MB
+- The files every fight needs stay in memory: a first fight loads in about 12 s and a rematch in 5 to 6.5 s. The 8 MB
   image of 1.5 took about 18.7 s and 8 s (SwanStation).
 - The main menu shows "8MB".
 
