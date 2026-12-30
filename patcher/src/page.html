@@ -39,14 +39,14 @@
       <label class="drop" id="drop-disc" tabindex="0">
         <input type="file" id="in-disc" multiple accept=".bin,.cue,.img,application/octet-stream">
         <span class="drop-title" data-i18n="disc.drop"></span>
-        <span class="drop-hint" data-i18n="disc.hint"></span>
+        <span class="drop-hint" id="disc-hint"></span>
       </label>
       <div class="status" id="st-disc" hidden></div>
     </article>
 
-    <!-- 2. the optional arcade set -->
+    <!-- 2. the arcade set -->
     <article class="card" id="card-arcade">
-      <h2><span class="n">2</span><span data-i18n="arc.h"></span> <span class="opt" data-i18n="arc.opt"></span></h2>
+      <h2><span class="n">2</span><span data-i18n="arc.h"></span></h2>
       <p class="note" data-i18n="arc.note"></p>
       <label class="drop small" id="drop-arcade" tabindex="0">
         <input type="file" id="in-arcade" multiple accept=".zip,application/zip">
@@ -56,13 +56,9 @@
       <div class="status" id="st-arcade" hidden></div>
     </article>
 
-    <!-- 3. what will be built (always the release image: no options) -->
+    <!-- 3. what will be built: one image per game, no options -->
     <article class="card" id="card-build">
       <h2><span class="n">3</span><span data-i18n="build.h"></span></h2>
-      <div class="targets" id="targets" role="radiogroup">
-        <label><input type="radio" name="target" value="2mb"> <span data-i18n="tgt.2mb"></span></label>
-        <label><input type="radio" name="target" value="8mb"> <span data-i18n="tgt.8mb"></span></label>
-      </div>
       <ul class="plan" id="plan"></ul>
       <div class="actions">
         <button id="go" class="primary" type="button" disabled></button>
@@ -86,7 +82,7 @@
         <button class="button" id="dl-zip" type="button" data-i18n="dl.zip"></button>
       </div>
       <p class="note" data-i18n="result.note"></p>
-      <p class="note" id="note-8mb" hidden data-i18n="result.note8"></p>
+      <p class="note" data-i18n="result.note8"></p>
     </article>
 
     <details class="log"><summary data-i18n="log"></summary><pre id="log"></pre></details>
@@ -106,7 +102,6 @@
 <script type="application/json" id="cfg">{{CONFIG}}</script>
 <script type="text/plain" id="worker-src">{{WORKER}}</script>
 <script type="text/plain" id="bundle">{{BUNDLE}}</script>
-<script type="application/json" id="zopfli">{{ZOPFLI}}</script>
 <script>
 /*{{APP}}*/
 </script>

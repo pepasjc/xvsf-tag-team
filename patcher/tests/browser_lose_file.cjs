@@ -3,7 +3,7 @@
  * ("Failed to execute 'readAsArrayBuffer' on 'FileReaderSync': A requested file or directory could not be found ...").
  * The page must still build the image from its own copy and hand back the expected one.
  *
- *   node patcher/tests/browser_lose_file.cjs --disc DISC.bin [--page PAGE.html] [--snap memory|opfs] [--headed]
+ *   node patcher/tests/browser_lose_file.cjs --disc DISC.bin --arcade SET.zip[,PARENT.zip] [--page PAGE.html] [--snap memory|opfs] [--headed]
  *
  * The disc is copied to a temporary folder first; that copy is what the page picks and what gets deleted.
  * Checks: disc verified; build done after the deletion; SHA-1 shown = expected; downloaded image SHA-1 = shown.
@@ -83,6 +83,8 @@ class CDP {
     let t = Date.now();
     await c.setFiles("#in-disc", [disc]);
     await c.until("document.getElementById('st-disc').classList.contains('ok') || document.getElementById('st-disc').classList.contains('bad')", 300000, "disc verified");
+    await c.setFiles("#in-arcade", String(arg("arcade")).split(",").map((f) => path.resolve(f)));
+    await c.until("!document.getElementById('go').disabled", 300000, "arcade set checked");
     console.log("disc check %ss: %s", ((Date.now() - t) / 1000).toFixed(1), (await c.eval("document.getElementById('st-disc').innerText")).replace(/\n/g, " | "));
     fs.rmSync(disc);
     console.log("picked file deleted:", !fs.existsSync(disc));

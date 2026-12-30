@@ -1,38 +1,34 @@
-# C kernels (XvSF proof of concept, branch `cpoc`)
+# C kernels
 
-The hot loops of the XvSF build, written once in C (`xvk.c`, no libc) and compiled twice:
+The slow loops of the build, written once in C (no libc, scratch memory from the caller) and compiled twice:
 
 | build | compiler | used by |
 |---|---|---|
-| native `work/ckernels/xvk.dll` (`libxvk.so`) | gcc (`C:/w64devkit`, or `gcc` on PATH); built on first use | command line: `builder/build.py`, `builder/record` (via `kernels.auto_backend`) |
-| `patcher/src/xvk.wasm` (~25 KB) | `clang --target=wasm32 -O2 -mbulk-memory -nostdlib` (wasi-sdk, `C:/tools/wasi-sdk`) | the patcher page and `patcher/tests/node_build.cjs CK=1` (through `patcher/src/xvk_wasm.js`) |
+| `work/ckernels/xvk.dll` or `libxvk.so` | `gcc` (`XVK_GCC`, `C:/w64devkit`, PATH), on first use and after a change of a source | `builder/build.py` |
+| `patcher/src/xvk.wasm` | `clang --target=wasm32 -O2 -mbulk-memory -msimd128 -nostdlib` (`XVK_CLANG`, wasi-sdk) | the patcher page; `builder/build.py` without a C compiler, through the `wasmtime` package |
 
-Rebuild both: `cd builder && uv run python -m xvb.ckernels` (writes `xvk.wasm.src` = the SHA-1 of the `xvk.c` it came from;
-`tests/test_ckernels.py` fails when the two disagree).
+`TAG20_KERNELS=wasm` makes the command line use the WebAssembly although a compiler is there.
 
-The Python code stays the reference and the fallback: `XVK_BACKEND=numba` / `python` turns the C off on the command
-line, `?ck=0` in the page URL does the same in the browser (JavaScript kernels and the plain Python loops).
-
-## What is in C
-
-| loop | Python reference | where it runs |
+| source | loops | replaces |
 |---|---|---|
-| sprite encoders: `rle_decode_all`, `xvm_parse_acc`, `xvm_emit`, `xvm_verify`, `xvh_*`, `hufflens_many`, `argsort_np`, `cost_argmin` | `builder/xvb/kernels.py` | sprites stage |
-| ADPCM encoder / decoder, resampler | `tools/snd/adpcm.py` `_encode_core` `_decode_core`, `tools/snd/resample.py` `_resample_core` | disc stage (1.2 sound banks); page: sound sub-workers |
-| LZ4 block encoder / decoders | `games/mshvsf/tools/tagload/lzb.py` `compress` `decompress` `decompress_n` | disc stage (2 MB stage copies, `tools/rdzpatch.py`) |
-| arcade frames: rectangle packer, sprite RLE encoder, CPS2 tile unshuffle, NSP tile decoder | `tools/ap/aplib.py` `pack` `rle_encode` `gfx_decode`, `tools/nsp.py` `NSP.decode_all` | 8 MB arcade stage |
+| `xvk.c` | sound encoder and decoder, resampler, LZ4, arcade frame packer, run length encoder, tile decoders | `tools/snd/adpcm.py`, `tools/snd/resample.py`, `games/mshvsf/tools/tagload/lzb.py`, `games/mvc/tools/ap8/lz4w.py`, `tools/ap/aplib.py`, `tools/nsp.py`, `common/dsp/dsp.py` |
+| `d5k.c` | DSM5 sprite encoder and decoder | `pepa.codec.sprite.dsm5` |
+| `g4k.c` | G4 frame lists | `pepa.codec.sprite.groups` |
+| `t20.c` | voice fit, the parts of scipy the voice tools use | `games/mvc/tools/snd/voicefit.py`, `sndhq.py`, `builder/tag20/scipy_lite.py` |
 
-The tool modules are not edited (their SHA-1s are part of the recorded data): `ckernels/__init__.py` replaces their
-functions in place at run time and keeps the originals as `_*_py`.
+The tools are not edited. `builder/tag20/kernels.py` (`PATCHES`) replaces their functions when a tool imports the module, and
+the Python code stays the reference. There is no fallback: without a library the build stops before it starts, and a numba
+function that no kernel replaces stops it with its name.
 
-## Bit-exact
+## After a change of a `.c` file
 
-* `tests/test_ckernels.py` (unit, ~40 s): every kernel against its Python / numba reference on test inputs and on one
-  character of the disc, the NSP files of the disc, the arcade unshuffle on random ROMs.
-* `builder/tests/check_ckernels.py 2mb|8mb`: a whole command-line build with `XVK_DUAL=1`: EVERY call runs in C and in the
-  reference and the outputs are compared byte for byte, then the image SHA-1 must be the release one.
+    cd builder && uv run python -m xvb.ckernels      # library + patcher/src/xvk.wasm + xvk.wasm.src (SHA-1 of the sources)
+    uv run python -m pytest tests/test_ckernels.py   # from the repository root: every kernel against its Python reference
+    uv run python patcher/make.py                    # the page carries the .wasm
 
-## Adding a game
+Commit the `.wasm` and `.wasm.src` together with the source. A test fails when they do not belong together.
 
-Port the loop to `xvk.c` (plain C, scratch memory passed in by the caller), add an adapter class in `__init__.py`
-(the dtype conversions and the `outs` list), install it from `install_native` / `install_dual` and `web.use_c_kernels`.
+## A new kernel
+
+Write the loop in one of the sources and mark it with `API`, add the function that calls it to `builder/tag20/kernels.py` and its
+module to `PATCHES`, and add a test that gives the same input to the module as it is and to the patched one.

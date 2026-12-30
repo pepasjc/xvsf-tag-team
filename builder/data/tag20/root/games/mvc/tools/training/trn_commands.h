@@ -1,0 +1,272 @@
+/* The command list: one string a fighter, by fighter number, then the rows every fighter has.
+ * The name comes first, then a move and its command in turn; an empty move ends the string.
+ *
+ * Move: '>' follows the row above without that mark; '+' uses the hyper gauge.
+ * Command: digits are directions on the numeric keypad for a fighter facing right, a to c the
+ * punches and d to f the kicks (light, medium, heavy), p and k any of them (pp any two), [ ] a
+ * direction to hold first, capitals the condition: CIRCLE is a full turn, TAP the button again and
+ * again, HOLD the button for a while, ANY any direction, TWO LEVELS a full
+ * second level of the gauge, PICKED WITH SELECT the button held at the character select.
+ * A normal move with a direction has a plain name for what it looks like.
+ * The motions are those of the command tables in the fighters' code (calls of 0x800566d0);
+ * tests/test_scenario_mvc_commands.py plays the rows on the pad. */
+
+static const char *const trn_commands[23] = {
+/* 0 */
+"NOBODY\0",
+/* 1 */
+"WAR MACHINE\0"
+"SHOULDER CANNON\0" "AIR OK 236p\0"
+"REPULSOR BLAST\0" "63214p\0"
+"SMART BOMBS\0" "AIR OK b+d\0"
+"MISSILES\0" "236k\0"
+"FLIGHT\0" "AIR OK 214k\0"
+"DIVING PUNCH\0" "AIR 2/3c\0"
+"KNEE DIVE\0" "AIR 2/3e\0"
+"+PROTON CANNON\0" "236pp\0"
+"+WAR DESTROYER\0" "236kk\0",
+/* 2 */
+"CAPTAIN AMERICA\0"
+"SHIELD SLASH\0" "AIR OK 236p\0"
+"STARS & STRIPES\0" "623p\0"
+"CHARGING STAR\0" "236k\0"
+"CARTWHEEL\0" "63214p\0"
+"DIVE KICK\0" "AIR 2/3f\0"
+"+FINAL JUSTICE\0" "236pp\0"
+"+HYPER CHARGING STAR\0" "236kk\0"
+"+HYPER STARS & STRIPES\0" "623pp\0",
+/* 3 */
+"HULK\0"
+"GAMMA SLAM\0" "236p\0"
+"GAMMA TORNADO\0" "63214p\0"
+"GAMMA CHARGE\0" "[4]6k\0"
+"GAMMA CHARGE UP\0" "[2]8k\0"
+"+GAMMA WAVE\0" "236pp\0"
+"+GAMMA CRUSH\0" "236kk\0"
+"+GAMMA QUAKE\0" "214pp\0",
+/* 4 */
+"WOLVERINE\0"
+"BERSERKER BARRAGE\0" "236p\0"
+"TORNADO CLAW\0" "623p\0"
+"BERSERKER SLASH\0" "214p\0"
+"DRILL CLAW\0" "6/8b+d\0"
+"AIR DRILL CLAW\0" "AIR ANY b+d\0"
+"SLIDING CLAW\0" "3c\0"
+"STOMP\0" "AIR 2/3f\0"
+"+BERSERKER BARRAGE X\0" "236pp\0"
+"+WEAPON X\0" "623pp\0"
+"+FATAL CLAW\0" "AIR OK 623kk\0"
+"+BERSERKER RAGE\0" "214pp\0",
+/* 5 */
+"GAMBIT\0"
+"KINETIC CARD\0" "AIR OK 236p\0"
+"TRICK CARD\0" "214p\0"
+"CAJUN SLASH\0" "623p\0"
+"CAJUN STRIKE\0" "[2]8k\0"
+"+ROYAL FLUSH\0" "236pp\0"
+"+CAJUN EXPLOSION\0" "236kk\0"
+"+CAJUN ESCAPE\0" "214kk\0",
+/* 6 */
+"VENOM\0"
+"VENOM RUSH\0" "236p\0"
+"WEB THROW\0" "63214p\0"
+"VENOM FANG\0" "236k\0"
+"+VENOM WEB\0" "236pp\0"
+"+DEATH BITE\0" "236kk\0",
+/* 7 */
+"SPIDER-MAN\0"
+"WEB BALL\0" "AIR OK 236p\0"
+"SPIDER STING\0" "623p\0"
+"WEB SWING\0" "AIR OK 214k\0"
+"WEB THROW\0" "63214p\0"
+"+MAXIMUM SPIDER\0" "AIR OK 236pp\0"
+"+CRAWLER ASSAULT\0" "236kk\0"
+"+ULTIMATE WEB THROW\0" "214pp\0",
+/* 8 */
+"ROLL\0"
+"ROLL BUSTER\0" "AIR OK 236p\0"
+"FLOWER\0" "AIR OK 214p\0"
+"ITEM\0" "236k\0"
+"CHANGE ITEM\0" "214k\0"
+"+HYPER ROLL\0" "236kk\0"
+"+RUSH DRILL\0" "AIR OK 214kk\0"
+"+BEAT PLANE\0" "AIR OK 236pp\0",
+/* 9 */
+"RYU\0"
+"HADOKEN\0" "AIR OK 236p\0"
+"SHORYUKEN\0" "623p\0"
+"TATSUMAKI SENPUKYAKU\0" "AIR OK 214k\0"
+"COLLARBONE BREAKER\0" "6b\0"
+"WHIRLWIND KICK\0" "6e\0"
+"+SHINKU HADOKEN\0" "AIR OK 236pp\0"
+"+SHINKU TATSUMAKI\0" "214kk\0"
+"+SHIN SHORYUKEN\0" "623pp\0"
+"+KEN MODE\0" "63214b\0"
+">SHORYUREPPA\0" "236pp\0"
+">SHINRYUKEN\0" "236kk\0"
+">SHIPPU JINRAIKYAKU\0" "214kk\0"
+">RYU MODE\0" "63214a\0"
+"+GOUKI MODE\0" "63214c\0"
+">ZANKUKYAKU\0" "AIR 236k\0"
+">ASHURA SENKU\0" "623ppp/kkk/421ppp/kkk\0"
+">MESSATSU GO HADO\0" "214pp\0"
+">MESSATSU GO SHORYU\0" "236pp\0"
+">TENMA GO ZANKU\0" "AIR 236pp\0"
+">RYU MODE\0" "63214a\0",
+/* 10 */
+"CAPTAIN COMMANDO\0"
+"CAPTAIN FIRE\0" "AIR OK 236p\0"
+"CAPTAIN CORRIDOR\0" "214p\0"
+"CAPTAIN KICK\0" "236k\0"
+"COMMANDO STRIKE\0" "214k\0"
+"+CAPTAIN SWORD\0" "236pp\0"
+"+CAPTAIN STORM\0" "236kk\0",
+/* 11 */
+"CHUN-LI\0"
+"KIKOKEN\0" "41236p\0"
+"TENSHO KYAKU\0" "623k\0"
+"HYAKURETSU KYAKU\0" "TAP k\0"
+"SEN'EN SHU\0" "63214k\0"
+"PALM BLAST\0" "6c\0"
+"FLIP KICK\0" "3f\0"
+"HEAD STOMP\0" "AIR 2/3e\0"
+"+KIKOSHO\0" "236pp\0"
+"+SENRETSU KYAKU\0" "236kk\0"
+"+HAZAN TENSHO KYAKU\0" "623kk\0"
+"+SHICHISEI SENKUKYAKU\0" "AIR 236kk\0",
+/* 12 */
+"JIN\0"
+"SAOTOME TYPHOON\0" "[4]6p\0"
+"SAOTOME DYNAMITE\0" "[2]8p\0"
+"SAOTOME CRUSH\0" "63214k\0"
+"DRILL KICK\0" "AIR 2/3f\0"
+"+BLODIA PUNCH\0" "236pp\0"
+"+BLODIA VULCAN\0" "214pp\0"
+"+SAOTOME CYCLONE\0" "236kk\0",
+/* 13 */
+"ZANGIEF\0"
+"SPINNING PILE DRIVER\0" "CLOSE CIRCLE p\0"
+"DOUBLE LARIAT\0" "ppp/kkk\0"
+"BANISHING FLAT\0" "623p\0"
+"FLYING POWER BOMB\0" "41236k\0"
+"AERIAL RUSSIAN SLAM\0" "623k\0"
+"DROP KICK\0" "6b\0"
+"AIR DROP KICK\0" "AIR 2/3b\0"
+"BODY PRESS\0" "AIR 2c\0"
+"HEADBUTT\0" "AIR 3/6c\0"
+"KNEE DROP\0" "AIR 2/3e\0"
+"+FINAL ATOMIC BUSTER\0" "CLOSE CIRCLE pp\0"
+"+IRON BODY\0" "421d\0"
+">VODKA FIRE\0" "236p\0",
+/* 14 */
+"STRIDER HIRYU\0"
+"AME NO MURAKUMO\0" "236p\0"
+"EXCALIBUR\0" "AIR 236p/k\0"
+"GRAM\0" "AIR OK 623p\0"
+"VAJRA\0" "623k\0"
+"WARP\0" "421p/k\0"
+"FORMATION A\0" "214p\0"
+"FORMATION B\0" "236k\0"
+"FORMATION C\0" "214k\0"
+"SLIDE\0" "3f\0"
+"+OUROBOROS\0" "236pp\0"
+"+LEGION\0" "236kk\0"
+"+RAGNAROK\0" "623pp\0",
+/* 15 */
+"MORRIGAN\0"
+"SOUL FIST\0" "AIR OK 236p\0"
+"SHADOW BLADE\0" "AIR OK 623p\0"
+"VECTOR DRAIN\0" "63214p\0"
+"FLIP KICK\0" "6f\0"
+"LOW WING ATTACK\0" "3c\0"
+"DRILL KICK\0" "AIR 2/3e\0"
+"SHELL PIERCE\0" "AIR 2/3f\0"
+"+SOUL ERASER\0" "236pp\0"
+"+SILHOUETTE BLADE\0" "AIR OK 236kk\0"
+"+DARKNESS ILLUSION\0" "623pp\0",
+/* 16 */
+"MEGA MAN\0"
+"MEGA BUSTER\0" "HOLD c\0"
+"MEGA UPPER\0" "623p\0"
+"ITEM\0" "236p\0"
+"CHANGE ITEM\0" "214k\0"
+"+HYPER MEGA MAN\0" "236kk\0"
+"+RUSH DRILL\0" "AIR OK 214kk\0"
+"+BEAT PLANE\0" "AIR OK 236pp\0"
+"+MAGNETIC SHOCKWAVE\0" "PICKED WITH SELECT 214pp\0",
+/* 17 */
+"ONSLAUGHT\0"
+"SENTINEL ARM\0" "p/k\0"
+"MAGNETIC TEMPEST\0" "236p\0"
+"HYPER GRAV\0" "623p\0"
+"HEADCRUSH\0" "236k\0"
+"TELEPORT\0" "214k\0"
+"+HYPER BEAM\0" "236pp\0"
+"+MAGNETIC SHOCKWAVE\0" "236kk\0"
+"+COPY THE OPPONENT\0" "214kk\0",
+/* 18 */
+"RED VENOM\0"
+"VENOM RUSH\0" "AIR OK 236p\0"
+"WEB THROW\0" "63214p\0"
+"VENOM FANG\0" "236k\0"
+"+VENOM WEB\0" "236pp\0"
+"+DEATH BITE\0" "236kk\0",
+/* 19 */
+"ORANGE HULK\0"
+"GAMMA SLAM\0" "236p\0"
+"GAMMA TORNADO\0" "63214p\0"
+"GAMMA CHARGE\0" "[4]6k\0"
+"GAMMA CHARGE UP\0" "[2]8k\0"
+"+GAMMA WAVE\0" "236pp\0"
+"+GAMMA CRUSH\0" "236kk\0"
+"+GAMMA QUAKE\0" "214pp\0",
+/* 20 */
+"GOLD WAR MACHINE\0"
+"SHOULDER CANNON\0" "AIR OK 236p\0"
+"SMART BOMBS\0" "AIR OK b+d\0"
+"MISSILES\0" "236k\0"
+"DIVING PUNCH\0" "AIR 2/3c\0"
+"+PROTON CANNON\0" "236pp\0"
+"+WAR DESTROYER\0" "236kk\0",
+/* 21 */
+"SHADOW LADY\0"
+"SOUL FIST\0" "236p\0"
+"BIG BANG LASER\0" "623p\0"
+"GALAXY MISSILE\0" "236k\0"
+"SEN'EN SHU\0" "63214k\0"
+"FLIP KICK\0" "3f\0"
+"HEAD STOMP\0" "AIR 2/3e\0"
+"+FINAL MISSION\0" "236pp\0"
+"+BIG BANG LASER\0" "236kk\0",
+/* 22 */
+"LILITH\0"
+"SOUL FIST\0" "AIR OK 236p\0"
+"SHADOW BLADE\0" "623p\0"
+"VECTOR DRAIN\0" "63214p\0"
+"FLIP KICK\0" "6f\0"
+"LOW WING ATTACK\0" "3c\0"
+"DRILL KICK\0" "AIR 2/3e\0"
+"SHELL PIERCE\0" "AIR 2/3f\0"
+"+SOUL ERASER\0" "236pp\0"
+"+SILHOUETTE BLADE\0" "AIR OK 236kk\0"
+"+DARKNESS ILLUSION\0" "623pp\0",
+};
+
+/* Rows for TAG ON, for TAG OFF with a second fighter, for TAG OFF with a special partner, for every
+ * fight (N_TAG, N_SECOND, N_SPECIAL in core.c) */
+static const char trn_common[] =
+"TAG\0" "c+f\0"
+"SPECIAL PARTNER\0" "b+e\0"
+"+VARIABLE COUNTER\0" "GUARDING 412c+f\0"
+"+TEAM HYPER\0" "TWO LEVELS 236c+f\0"
+"+DUO TEAM ATTACK\0" "TWO LEVELS 214c+f\0"
+"VARIABLE COUNTER\0" "GUARDING 412b+e\0"
+"+TEAM HYPER\0" "TWO LEVELS 236c+f\0"
+"+DUO TEAM ATTACK\0" "TWO LEVELS 214c+f\0"
+"SPECIAL PARTNER\0" "b+e\0"
+"VARIABLE COUNTER\0" "GUARDING 412b+e\0"
+"THROW\0" "CLOSE 4/6b/c/e/f\0"
+"RECOVERY ROLL\0" "FALLING 412p/k\0"
+"DASH\0" "66 OR ppp\0"
+"BACK DASH\0" "44\0"
+"SUPER JUMP\0" "28 OR kkk\0";

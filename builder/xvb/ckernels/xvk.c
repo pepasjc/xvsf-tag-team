@@ -1,9 +1,8 @@
-/* The sprite encoders' hot loops (builder/xvb/kernels.py) in C: one source, built twice -
+/* The sound encoders, LZ4 and the arcade frame tools in C: one source, built twice -
  *   native  (gcc, C:/w64devkit):        xvk.dll, called from Python with ctypes (builder/xvb/ckernels/__init__.py)
- *   browser (clang --target=wasm32):    xvk.wasm, called from patcher/src/kernels_wasm.js
- * Line by line the Python reference (kernels.py stays the fallback and the reference; tests/test_ckernels.py runs
- * every kernel through both and compares the bytes).  No libc: the scratch arrays the Python code allocates per tile
- * come from the caller (`tmp`, sized by the wrapper) so the WebAssembly module needs no allocator of its own.
+ *   browser (clang --target=wasm32):    xvk.wasm, called through patcher/src/xvk_wasm.js
+ * The Python functions named above each part are the reference (tests/test_ckernels.py compares the bytes).  No libc: the
+ * scratch arrays come from the caller, so the WebAssembly module needs no allocator of its own.
  *
  * Array types: u8 = uint8_t*, i32 = int32_t*, f64 = double*; every integer value fits 32 bits.
  */
@@ -18,486 +17,10 @@ typedef int32_t i32; typedef uint8_t u8; typedef int64_t i64; typedef uint32_t u
 #define EXPORT
 #endif
 
-#define NRMAX 64
-
-/* ---------------------------------------------------------------- game RLE */
-static i32 rle_decode(const u8 *mem, i64 pos, i32 n, u8 *out, i64 o) {
-    i64 p = pos; i32 k = 0;
-    while (k < n) {
-        i32 b = mem[p++];
-        if (b & 0xF0) {
-            i32 v = (b & 15) * 0x11, c = (b >> 4) + 1;
-            for (i32 j = 0; j < c; j++) { if (k < n) out[o + k] = (u8)v; k++; }
-        } else {
-            i32 c = (b & 15) + 1;
-            for (i32 j = 0; j < c; j++) { if (k < n) out[o + k] = mem[p + j]; k++; }
-            p += c;
-        }
-    }
-    return (i32)(p - pos);
-}
-
-EXPORT i32 rle_decode_all(const u8 *mem, i32 base, const i32 *toff, const i32 *tn, i32 count, u8 *out, const i32 *ooff, i32 *clen) {
-    for (i32 i = 0; i < count; i++) clen[i] = rle_decode(mem, (i64)base + toff[i], tn[i], out, ooff[i]);
-    return 0;
-}
-
-/* ---------------------------------------------------------------- XVM1 */
-/* tmp: 4 * (max tile + 1) int32 */
-EXPORT i32 xvm_parse_acc(const i32 *S, const i32 *offs, const i32 *Ws, i32 ntiles, const i32 *tab, const i32 *ctx, const i32 *lens,
-                         i32 NS, const i32 *RUNS, i32 NRr, i32 pen, i32 *choice, i32 *hist, i32 *tmp) {
-    i32 ESC = 256 + 2 * NRr;
-    for (i32 ti = 0; ti < ntiles; ti++) {
-        i32 b = offs[ti], n = offs[ti + 1] - b, W = Ws[ti];
-        i32 *up = tmp, *rep = tmp + (n + 1), *eq = tmp + 2 * (n + 1), *cost = tmp + 3 * (n + 1);
-        for (i32 i = 0; i <= n; i++) { up[i] = 0; rep[i] = 0; eq[i] = 0; cost[i] = 0; }
-        for (i32 i = n - 1; i >= 0; i--) {
-            i32 s = S[b + i];
-            i32 u = i >= W ? S[b + i - W] : 255;
-            if (s == u) up[i] = i != W - 1 ? up[i + 1] + 1 : 1;
-            else up[i] = 0;
-            eq[i] = (i + 1 < n && S[b + i + 1] == s && i != W - 1) ? eq[i + 1] + 1 : 1;
-        }
-        for (i32 i = 0; i < n; i++) {
-            i32 pv = i ? S[b + i - 1] : 255;
-            rep[i] = S[b + i] == pv ? eq[i] : 0;
-        }
-        for (i32 i = n - 1; i >= 0; i--) {
-            i32 t = tab[b + i] * NS;
-            i32 l = lens[t + S[b + i]];
-            if (l == 0) l = lens[t + ESC] + 8;
-            i32 best = cost[i + 1] + 4 * l, bc = 0;
-            i32 lim = up[i];
-            for (i32 r = 0; r < NRr; r++) {
-                if (RUNS[r] > lim) break;
-                l = lens[t + 256 + r];
-                if (l == 0) continue;
-                i32 c = cost[i + RUNS[r]] + 4 * l + pen;
-                if (c < best) { best = c; bc = 1 + r; }
-            }
-            lim = rep[i];
-            for (i32 r = 0; r < NRr; r++) {
-                if (RUNS[r] > lim) break;
-                l = lens[t + 256 + NRr + r];
-                if (l == 0) continue;
-                i32 c = cost[i + RUNS[r]] + 4 * l + pen;
-                if (c < best) { best = c; bc = 1 + NRr + r; }
-            }
-            cost[i] = best; choice[b + i] = bc;
-        }
-        i32 i = 0;
-        while (i < n) {
-            i32 c = choice[b + i];
-            if (c == 0) { hist[ctx[b + i] * NS + S[b + i]] += 1; i += 1; }
-            else { hist[ctx[b + i] * NS + 255 + c] += 1; i += RUNS[(c - 1) % NRr]; }
-        }
-    }
-    return 0;
-}
-
-EXPORT i32 xvm_emit(const i32 *S, const i32 *offs, const i32 *Ws, i32 ntiles, const i32 *tab, const i32 *choice, const i32 *RUNS, i32 NRr,
-                    const i32 *lens, i32 NS, const i32 *codes, u8 *out, i32 *ooffs) {
-    i32 ESC = 256 + 2 * NRr, p = 0;
-    for (i32 ti = 0; ti < ntiles; ti++) {
-        i32 b = offs[ti], n = offs[ti + 1] - b, W = Ws[ti];
-        ooffs[ti] = p;
-        i64 acc = (W >> 3) - 1; i32 nb = 4, i = 0;
-        while (i < n) {
-            i32 t = tab[b + i] * NS, c = choice[b + i], raw = -1, sym;
-            if (c == 0) {
-                sym = S[b + i]; i += 1;
-                if (lens[t + sym] == 0) { raw = sym; sym = ESC; }
-            } else { sym = 255 + c; i += RUNS[(c - 1) % NRr]; }
-            i32 l = lens[t + sym];
-            acc = (acc << l) | codes[t + sym]; nb += l;
-            if (raw >= 0) { acc = (acc << 8) | raw; nb += 8; }
-            while (nb >= 8) { out[p++] = (u8)((acc >> (nb - 8)) & 255); nb -= 8; }
-            acc &= ((i64)1 << nb) - 1;
-        }
-        if (nb) out[p++] = (u8)((acc << (8 - nb)) & 255);
-    }
-    return p;
-}
-
-static i32 xvm_ref_decode(const u8 *mem, i64 src, i32 n, i64 model, u8 *out) {
-    i64 fbo = model + ((i64)mem[model + 8] | ((i64)mem[model + 9] << 8));
-    i64 buf = (i64)mem[src] * 16777216 + (((i64)mem[src + 1] << 16) | ((i64)mem[src + 2] << 8) | (i64)mem[src + 3]);
-    i64 src0 = src; src += 4;
-    i64 W = ((buf >> 28) + 1) << 3;
-    buf = (buf << 4) & 0xFFFFFFFF;
-    i64 c = 12, P = 255, ph = 15 << 8;
-    i64 o = 0;
-    while (o < n) {
-        i64 U = o >= W ? (i64)out[o - W] : 255;
-        i64 t = mem[model + 76 + (ph | U)];
-        i64 a = model + 4172 + (t << 7) + ((buf >> 25) & 0x7e);
-        i64 e = (i64)mem[a] | ((i64)mem[a + 1] << 8);
-        if ((e & 0xC000) == 0xC000) {
-            i64 w = buf >> 20, p = fbo + (t << 5), sh = 5;
-            for (;;) {
-                i64 lim = (i64)mem[p] | ((i64)mem[p + 1] << 8);
-                if (w < lim) break;
-                p += 4; sh -= 1;
-            }
-            i64 adj = (i64)mem[p + 2] | ((i64)mem[p + 3] << 8);
-            if (adj & 0x8000) adj -= 0x10000;
-            a = model + adj + ((w >> sh) << 1);
-            e = (i64)mem[a] | ((i64)mem[a + 1] << 8);
-        }
-        i64 l = e & 15;
-        buf = (buf << l) & 0xFFFFFFFF; c -= l;
-        if (e & 0x8000) {
-            if (e & 0x1000) {
-                P = buf >> 24;
-                buf = (buf << 8) & 0xFFFFFFFF; c -= 8;
-                out[o++] = (u8)P;
-            } else {
-                a = model + 12 + ((e >> 3) & 0x3e);
-                i64 r = (i64)mem[a] | ((i64)mem[a + 1] << 8);
-                if (e & 0x2000) { for (i64 k = 0; k < r; k++) out[o++] = (u8)P; }
-                else {
-                    for (i64 k = 0; k < r; k++) { out[o] = o >= W ? out[o - W] : 255; o++; }
-                    P = out[o - 1];
-                }
-            }
-        } else {
-            P = (e >> 4) & 255;
-            out[o++] = (u8)P;
-        }
-        ph = (P >> 4) << 8;
-        if (c < 0) {
-            i64 v = ((i64)mem[src] << 8) | (i64)mem[src + 1];
-            buf = (buf | (v << (-c))) & 0xFFFFFFFF;
-            src += 2; c += 16;
-        }
-    }
-    return (i32)(src - src0);
-}
-
-EXPORT i32 xvm_verify(const u8 *mem, i32 o2, i32 o3, i32 xvm_end, const i32 *woff, const i32 *tn, i32 count, const u8 *raw, const i32 *roff, u8 *scratch) {
-    i32 bad = 0;
-    for (i32 i = 0; i < count; i++) {
-        i32 n = tn[i], used;
-        if (woff[i] >= xvm_end) {
-            used = rle_decode(mem, (i64)o2 + woff[i], n, scratch, 0);
-            if ((i64)o2 + woff[i] + used > o3) return -1 - i;
-        } else {
-            used = xvm_ref_decode(mem, (i64)o2 + woff[i], n, o2, scratch);
-            if ((i64)woff[i] + used > xvm_end) return -1 - i;
-        }
-        i32 r = roff[i];
-        for (i32 k = 0; k < n; k++) if (scratch[k] != raw[r + k]) { bad += 1; break; }
-    }
-    return bad;
-}
-
-/* ---------------------------------------------------------------- XVH1 */
-/* tmp: 2 * (max tile + 1) int32 */
-EXPORT i32 xvh_parse_acc(const i32 *S, const i32 *offs, const i32 *Ws, i32 ntiles, const i32 *tab, const i32 *cq, const i32 *lens,
-                         i32 NS, const i32 *RUNS, i32 NRr, i32 *choice, i32 *hist, i32 *tmp) {
-    for (i32 ti = 0; ti < ntiles; ti++) {
-        i32 b = offs[ti], n = offs[ti + 1] - b, W = Ws[ti];
-        i32 *runlen = tmp, *cost = tmp + (n + 1);
-        for (i32 i = 0; i <= n; i++) { runlen[i] = 0; cost[i] = 0; }
-        for (i32 i = n - 1; i >= 0; i--) {
-            i32 u = i >= W ? S[b + i - W] : 15;
-            runlen[i] = S[b + i] == u ? runlen[i + 1] + 1 : 0;
-        }
-        for (i32 i = n - 1; i >= 0; i--) {
-            i32 t = tab[b + i] * NS;
-            i32 l = lens[t + S[b + i]];
-            if (l == 0) l = 30;
-            i32 best = cost[i + 1] + l, bc = 0, rl = runlen[i];
-            for (i32 r = 0; r < NRr; r++) {
-                if (RUNS[r] > rl) break;
-                l = lens[t + 16 + r];
-                if (l == 0) l = 30;
-                i32 c = cost[i + RUNS[r]] + l;
-                if (c < best) { best = c; bc = r + 1; }
-            }
-            cost[i] = best; choice[b + i] = bc;
-        }
-        i32 i = 0;
-        while (i < n) {
-            i32 c = choice[b + i];
-            if (c == 0) { hist[cq[b + i] * NS + S[b + i]] += 1; i += 1; }
-            else { hist[cq[b + i] * NS + 15 + c] += 1; i += RUNS[c - 1]; }
-        }
-    }
-    return 0;
-}
-
-EXPORT i32 xvh_emit(const i32 *S, const i32 *offs, const i32 *Ws, i32 ntiles, const i32 *tab, const i32 *choice, const i32 *RUNS,
-                    const i32 *lens, i32 NS, const i32 *codes, u8 *out, i32 *ooffs) {
-    i32 p = 0;
-    for (i32 ti = 0; ti < ntiles; ti++) {
-        i32 b = offs[ti], n = offs[ti + 1] - b, W = Ws[ti];
-        ooffs[ti] = p;
-        i64 acc = (W >> 4) - 1; i32 nb = 4, i = 0;
-        while (i < n) {
-            i32 t = tab[b + i] * NS, c = choice[b + i], sym;
-            if (c == 0) { sym = S[b + i]; i += 1; }
-            else { sym = 15 + c; i += RUNS[c - 1]; }
-            i32 l = lens[t + sym];
-            acc = (acc << l) | codes[t + sym]; nb += l;
-            while (nb >= 8) { out[p++] = (u8)((acc >> (nb - 8)) & 255); nb -= 8; }
-            acc &= ((i64)1 << nb) - 1;
-        }
-        if (nb) out[p++] = (u8)((acc << (8 - nb)) & 255);
-    }
-    return p;
-}
-
-static i32 xvh_ref_decode(const u8 *mem, i64 src, i32 n, i64 model, const i32 *RUNS, u8 *out, i32 *rb) {
-    for (i32 i = 0; i < 258; i++) rb[i] = 15;
-    i64 src0 = src;
-    i64 map2 = model + (i64)mem[model + 8] + ((i64)mem[model + 9] << 8);
-    i64 tofs = model + (i64)mem[model + 10] + ((i64)mem[model + 11] << 8);
-    i64 buf = (i64)mem[src] * 16777216 + 0x800000; src += 1;
-    i64 W = ((buf >> 28) + 1) * 16;
-    buf = (buf << 4) & 0xFFFFFFFF;
-    i64 x = 0, L = 15 << 8, UL = 15, lo = 0, o = 0, run = 0;
-    while (o < n) {
-        i64 U = rb[x], p;
-        if (run == 0) {
-            i64 c1 = mem[model + 12 + (L | (U << 4) | UL)];
-            i64 t = mem[map2 + ((c1 << 4) | rb[x + 1])];
-            i64 rec = model + ((i64)mem[tofs + 2 * t] | ((i64)mem[tofs + 2 * t + 1] << 8));
-            i64 sp = rec + 12, d = 0;
-            for (;;) {
-                i64 tt = (buf << 1) & 0xFFFFFFFF;
-                if (tt == 0) {
-                    buf = (i64)mem[src] * 16777216 + 0x800000; src += 1;
-                    tt = (buf << 1) & 0xFFFFFFFF;
-                }
-                d = d * 2 + (buf >> 31);
-                buf = tt;
-                i64 c = mem[rec]; rec += 1;
-                if (d < c) break;
-                d -= c; sp += c;
-            }
-            i64 sym = mem[sp + d];
-            if (sym < 16) p = sym;
-            else { run = RUNS[sym - 16] - 1; p = U; }
-        } else { run -= 1; p = U; }
-        rb[x] = (i32)p;
-        if (x & 1) out[o++] = (u8)(lo | (p << 4));
-        else lo = p;
-        x += 1;
-        if (x == W) { x = 0; L = 15 << 8; UL = 15; }
-        else { L = p << 8; UL = U; }
-    }
-    return (i32)(src - src0);
-}
-
-EXPORT i32 xvh_verify(const u8 *mem, i32 o2, i32 o3, const i32 *woff, const i32 *tn, i32 count, const u8 *raw, const i32 *roff,
-                      const i32 *RUNS, u8 *scratch, i32 *rb) {
-    i32 bad = 0;
-    for (i32 i = 0; i < count; i++) {
-        i32 n = tn[i];
-        i32 used = xvh_ref_decode(mem, (i64)o2 + woff[i], n, o2, RUNS, scratch, rb);
-        if ((i64)o2 + woff[i] + used > o3) return -1 - i;
-        i32 r = roff[i];
-        for (i32 k = 0; k < n; k++) if (scratch[k] != raw[r + k]) { bad += 1; break; }
-    }
-    return bad;
-}
-
-/* ---------------------------------------------------------------- Huffman code lengths */
-#define LESS(ca, a, cb, b) ((ca) < (cb) || ((ca) == (cb) && (a) < (b)))
-EXPORT i32 hufflens_many(const i32 *counts, i32 NS, i32 K, i32 limit, i32 *lens, i32 *work) {
-    i32 C = 0, PAR = 2 * NS, AL = 4 * NS, ORD = 6 * NS;
-    for (i32 k = 0; k < K; k++) {
-        i32 base = k * NS, m = 0;
-        for (i32 s = 0; s < NS; s++) {
-            lens[base + s] = 0;
-            if (counts[base + s] != 0) { work[C + s] = counts[base + s]; work[AL + m] = s; m++; }
-        }
-        if (m == 0) continue;
-        if (m == 1) { lens[base + work[AL]] = 1; continue; }
-        i32 nidx = m;
-        for (i32 j = 0; j < m; j++) work[ORD + j] = work[AL + j];
-        for (i32 j = m / 2 - 1; j >= 0; j--) {
-            i32 q = j;
-            for (;;) {
-                i32 c1 = 2 * q + 1;
-                if (c1 >= m) break;
-                i32 c2 = c1 + 1, x = work[AL + c1];
-                if (c2 < m) { i32 y = work[AL + c2]; if (LESS(work[C + y], y, work[C + x], x)) { c1 = c2; x = y; } }
-                i32 y = work[AL + q];
-                if (LESS(work[C + x], x, work[C + y], y)) { work[AL + q] = x; work[AL + c1] = y; q = c1; }
-                else break;
-            }
-        }
-        i32 uid = NS, alive = m;
-        while (alive > 1) {
-            i32 a = 0, b = 0;
-            for (i32 rp = 0; rp < 2; rp++) {
-                i32 top = work[AL];
-                alive -= 1;
-                i32 last = work[AL + alive], q = 0;
-                for (;;) {
-                    i32 c1 = 2 * q + 1;
-                    if (c1 >= alive) break;
-                    i32 c2 = c1 + 1, x = work[AL + c1];
-                    if (c2 < alive) { i32 y = work[AL + c2]; if (LESS(work[C + y], y, work[C + x], x)) { c1 = c2; x = y; } }
-                    if (LESS(work[C + x], x, work[C + last], last)) { work[AL + q] = x; q = c1; }
-                    else break;
-                }
-                if (alive > 0) work[AL + q] = last;
-                if (rp == 0) a = top; else b = top;
-            }
-            work[C + uid] = work[C + a] + work[C + b];
-            work[PAR + a] = uid; work[PAR + b] = uid;
-            i32 q = alive; alive += 1;
-            while (q > 0) {
-                i32 par = (q - 1) / 2, y = work[AL + par];
-                if (LESS(work[C + uid], uid, work[C + y], y)) { work[AL + q] = y; q = par; }
-                else break;
-            }
-            work[AL + q] = uid;
-            uid += 1;
-        }
-        i32 root = uid - 1, mx = 0;
-        for (i32 j = 0; j < nidx; j++) {
-            i32 s = work[ORD + j], d = 0, x = s;
-            while (x != root) { x = work[PAR + x]; d += 1; }
-            lens[base + s] = d;
-            if (d > mx) mx = d;
-        }
-        if (mx > limit) {
-            i64 Kr = 0;
-            for (i32 j = 0; j < nidx; j++) {
-                i32 s = work[ORD + j];
-                if (lens[base + s] > limit) lens[base + s] = limit;
-                Kr += (i64)1 << (limit - lens[base + s]);
-            }
-            i64 full = (i64)1 << limit;
-            while (Kr > full) {
-                i32 done = 0;
-                for (i32 j = 0; j < nidx; j++) work[AL + j] = work[ORD + j];
-                for (i32 j = 1; j < nidx; j++) {
-                    i32 x = work[AL + j], q = j - 1;
-                    while (q >= 0) {
-                        i32 y = work[AL + q];
-                        if (lens[base + y] < lens[base + x] || (lens[base + y] == lens[base + x] && counts[base + y] > counts[base + x])) { work[AL + q + 1] = y; q--; }
-                        else break;
-                    }
-                    work[AL + q + 1] = x;
-                }
-                for (i32 j = 0; j < nidx; j++) {
-                    i32 s = work[AL + j];
-                    if (lens[base + s] < limit) {
-                        Kr -= (i64)1 << (limit - lens[base + s] - 1); lens[base + s] += 1;
-                        if (Kr <= full) { done = 1; break; }
-                    }
-                }
-                if (done) break;
-            }
-            for (i32 j = 0; j < nidx; j++) work[AL + j] = work[ORD + j];
-            for (i32 j = 1; j < nidx; j++) {
-                i32 x = work[AL + j], q = j - 1;
-                while (q >= 0) {
-                    i32 y = work[AL + q];
-                    if (counts[base + y] < counts[base + x]) { work[AL + q + 1] = y; q--; }
-                    else break;
-                }
-                work[AL + q + 1] = x;
-            }
-            for (i32 j = 0; j < nidx; j++) {
-                i32 s = work[AL + j];
-                while (lens[base + s] > 1 && Kr + ((i64)1 << (limit - lens[base + s])) <= full) { Kr += (i64)1 << (limit - lens[base + s]); lens[base + s] -= 1; }
-            }
-        }
-    }
-    return 0;
-}
-
-/* ---------------------------------------------------------------- numpy's introsort argsort (tie order) */
-EXPORT i32 argsort_np(const double *v, i32 num, i32 *idx, i32 *stack) {
-    for (i32 i = 0; i < num; i++) idx[i] = i;
-    if (num < 2) return 0;
-    i32 pl = 0, pr = num - 1, sp = 0, cdepth = 0, t = num, tmp;
-    while (t > 1) { t >>= 1; cdepth++; }
-    cdepth *= 2;
-    for (;;) {
-        if (cdepth < 0) {
-            i32 n = pr - pl + 1, a = pl - 1, l = n >> 1;
-            while (l > 0) {
-                tmp = idx[a + l]; i32 i = l, j = l << 1;
-                while (j <= n) {
-                    if (j < n && v[idx[a + j]] < v[idx[a + j + 1]]) j++;
-                    if (v[tmp] < v[idx[a + j]]) { idx[a + i] = idx[a + j]; i = j; j += j; }
-                    else break;
-                }
-                idx[a + i] = tmp;
-                l--;
-            }
-            while (n > 1) {
-                tmp = idx[a + n]; idx[a + n] = idx[a + 1]; n--;
-                i32 i = 1, j = 2;
-                while (j <= n) {
-                    if (j < n && v[idx[a + j]] < v[idx[a + j + 1]]) j++;
-                    if (v[tmp] < v[idx[a + j]]) { idx[a + i] = idx[a + j]; i = j; j += j; }
-                    else break;
-                }
-                idx[a + i] = tmp;
-            }
-        } else {
-            while (pr - pl > 15) {
-                i32 pm = pl + ((pr - pl) >> 1);
-                if (v[idx[pm]] < v[idx[pl]]) { tmp = idx[pm]; idx[pm] = idx[pl]; idx[pl] = tmp; }
-                if (v[idx[pr]] < v[idx[pm]]) { tmp = idx[pr]; idx[pr] = idx[pm]; idx[pm] = tmp; }
-                if (v[idx[pm]] < v[idx[pl]]) { tmp = idx[pm]; idx[pm] = idx[pl]; idx[pl] = tmp; }
-                double vp = v[idx[pm]];
-                i32 pi = pl, pj = pr - 1;
-                tmp = idx[pm]; idx[pm] = idx[pj]; idx[pj] = tmp;
-                for (;;) {
-                    pi++;
-                    while (v[idx[pi]] < vp) pi++;
-                    pj--;
-                    while (vp < v[idx[pj]]) pj--;
-                    if (pi >= pj) break;
-                    tmp = idx[pi]; idx[pi] = idx[pj]; idx[pj] = tmp;
-                }
-                i32 pk = pr - 1;
-                tmp = idx[pi]; idx[pi] = idx[pk]; idx[pk] = tmp;
-                cdepth--;
-                if (pi - pl < pr - pi) { stack[sp] = pi + 1; stack[sp + 1] = pr; stack[sp + 2] = cdepth; sp += 3; pr = pi - 1; }
-                else { stack[sp] = pl; stack[sp + 1] = pi - 1; stack[sp + 2] = cdepth; sp += 3; pl = pi + 1; }
-            }
-            for (i32 pi = pl + 1; pi <= pr; pi++) {
-                i32 vi = idx[pi]; double vp = v[vi]; i32 pj = pi;
-                while (pj > pl && vp < v[idx[pj - 1]]) { idx[pj] = idx[pj - 1]; pj--; }
-                idx[pj] = vi;
-            }
-        }
-        if (sp == 0) break;
-        sp -= 3;
-        pl = stack[sp]; pr = stack[sp + 1]; cdepth = stack[sp + 2];
-    }
-    return 0;
-}
-
-/* ---------------------------------------------------------------- clustering */
-EXPORT i32 cost_argmin(const i32 *indptr, i32 rows, const i32 *cols, const double *vals, const double *LT, i32 K, i32 *new_, double *cur, double *acc) {
-    for (i32 r = 0; r < rows; r++) {
-        for (i32 t = 0; t < K; t++) acc[t] = 0.0;
-        for (i32 j = indptr[r]; j < indptr[r + 1]; j++) {
-            i64 b = (i64)cols[j] * K; double v = vals[j];
-            for (i32 t = 0; t < K; t++) acc[t] += v * LT[b + t];
-        }
-        i32 best = 0;
-        for (i32 t = 1; t < K; t++) if (acc[t] < acc[best]) best = t;
-        new_[r] = best; cur[r] = acc[best];
-    }
-    return 0;
-}
-
 /* ---------------------------------------------------------------- 1.2 sound: ADPCM (tools/snd/adpcm.py) */
 /* The numba functions _decode_core, _encode_core (+ _greedy_err, _beam_block, _pack) and resample._resample_core,
- * in int64 like numba.  The beam and the pool keep their lists with the insert-as-you-go selection of
- * patcher/src/kernels.js (same result as the Python sort + dedupe; checked by tests/test_ckernels.py). */
+ * in int64 like numba.  The beam and the pool keep their lists sorted while they insert (same result as the Python sort +
+ * dedupe). */
 static const i64 SF0[5] = {0, 60, 115, 98, 122}, SF1[5] = {0, 0, -52, -55, -60};
 
 EXPORT i32 snd_decode(const u8 *b, i32 nblk, i32 s1_, i32 s2_, i32 *out) {
@@ -519,7 +42,7 @@ EXPORT i32 snd_decode(const u8 *b, i32 nblk, i32 s1_, i32 s2_, i32 *out) {
     return 0;
 }
 
-static i64 greedy_err(const i32 *x, i32 o, i64 s1, i64 s2, i64 f0, i64 f1, i64 sh) {
+static i64 greedy_err(const i32 *x, i32 o, i64 s1, i64 s2, i64 f0, i64 f1, i64 sh, i64 most) {
     i64 qs = 12 - sh, step = (i64)1 << qs, half = step >> 1, err = 0;
     for (i32 i = 0; i < 28; i++) {
         i64 xi = x[o + i], pred = (s1 * f0 + s2 * f1 + 32) >> 6;
@@ -529,6 +52,7 @@ static i64 greedy_err(const i32 *x, i32 o, i64 s1, i64 s2, i64 f0, i64 f1, i64 s
         if (s > 32767) s = 32767; else if (s < -32768) s = -32768;
         i64 e = xi - s;
         err += e * e;
+        if (err >= most) return err;
         s2 = s1; s1 = s;
     }
     return err;
@@ -539,7 +63,7 @@ typedef struct {
     i32 *cpar, *cnib, *ord, *bpar, *bnib, *fin_nib;
 } Beam;
 
-static i32 beam_block(const i32 *x, i32 o, i64 s1, i64 s2, i64 f0, i64 f1, i64 sh, i32 B, i32 R, i32 keep, Beam *W) {
+static i32 beam_block(const i32 *x, i32 o, i64 s1, i64 s2, i64 f0, i64 f1, i64 sh, i32 B, i32 R, i32 keep, i64 bound, Beam *W) {
     i64 qs = 12 - sh, step = (i64)1 << qs, half = step >> 1;
     i32 nb = 1;
     W->cs1[0] = s1; W->cs2[0] = s2; W->cerr[0] = 0;
@@ -560,7 +84,7 @@ static i32 beam_block(const i32 *x, i32 o, i64 s1, i64 s2, i64 f0, i64 f1, i64 s
                 i64 s = n * step + pred;
                 if (s > 32767) s = 32767; else if (s < -32768) s = -32768;
                 i64 e = xi - s, c = base + e * e;
-                if (k == B && c >= nerr[ord[B - 1]]) continue;
+                if (c >= bound || (k == B && c >= nerr[ord[B - 1]])) continue;
                 i32 d = -1, sl, j;
                 for (i32 q = 0; q < k; q++) if (ns1[q] == s && ns2[q] == p1) { d = q; break; }
                 if (d >= 0) {
@@ -582,6 +106,7 @@ static i32 beam_block(const i32 *x, i32 o, i64 s1, i64 s2, i64 f0, i64 f1, i64 s
             W->cs1[q] = ns1[sl]; W->cs2[q] = ns2[sl]; W->cerr[q] = nerr[sl];
         }
         nb = k;
+        if (!nb) return 0;
     }
     i32 nf = nb < keep ? nb : keep;
     for (i32 q = 0; q < nf; q++) {
@@ -625,12 +150,12 @@ EXPORT i32 snd_encode(const i32 *x, i32 nblk, i32 s1, i32 s2, i32 K, i32 M, i32 
     i32 nk = 1;
     ks1[0] = s1; ks2[0] = s2; kerr[0] = 0;
     for (i32 blk = 0; blk < nblk; blk++) {
-        i32 o = blk * 28, npool = 0;
+        i32 o = blk * 28, npool = 0, k = 0;        /* porder[0..k): the K best different end states so far */
         for (i32 p = 0; p < nk; p++) {
             i32 nm = 0;
             for (i32 combo = 0; combo < 65; combo++) {
                 i32 f = combo / 13, sh = combo - f * 13, j;
-                i64 e = greedy_err(x, o, ks1[p], ks2[p], SF0[f], SF1[f], sh);
+                i64 e = greedy_err(x, o, ks1[p], ks2[p], SF0[f], SF1[f], sh, nm < M ? INT64_MAX : cerr_c[M - 1]);
                 if (nm < M) { j = nm; nm++; }
                 else if (e < cerr_c[M - 1]) j = M - 1;
                 else continue;
@@ -639,30 +164,29 @@ EXPORT i32 snd_encode(const i32 *x, i32 nblk, i32 s1, i32 s2, i32 K, i32 M, i32 
             }
             for (i32 m = 0; m < nm; m++) {
                 i32 combo = cidx_c[m], f = combo / 13, sh = combo - f * 13;
-                i32 nf = beam_block(x, o, ks1[p], ks2[p], SF0[f], SF1[f], sh, B, R, K, &W);
+                /* costs only grow: what reaches the K-th best cannot come in any more */
+                i64 bound = k == K ? pcost[porder[K - 1]] - kerr[p] : INT64_MAX;
+                i32 nf = beam_block(x, o, ks1[p], ks2[p], SF0[f], SF1[f], sh, B, R, K, bound, &W);
                 for (i32 q = 0; q < nf; q++) {
                     pcost[npool] = kerr[p] + W.fin_err[q];
                     ps1_[npool] = W.fin_s1[q]; ps2_[npool] = W.fin_s2[q]; ppar[npool] = p; pcombo[npool] = combo;
                     for (i32 i = 0; i < 28; i++) pnib[npool * 28 + i] = W.fin_nib[q * 28 + i];
-                    npool++;
+                    i32 c = npool++;
+                    i64 v = pcost[c], a1 = ps1_[c], a2 = ps2_[c];
+                    if (k == K && v >= pcost[porder[K - 1]]) continue;
+                    i32 d = -1;
+                    for (i32 q = 0; q < k; q++) { i32 u = porder[q]; if (ps1_[u] == a1 && ps2_[u] == a2) { d = q; break; } }
+                    if (d >= 0) {
+                        if (pcost[porder[d]] <= v) continue;
+                        for (i32 q = d; q < k - 1; q++) porder[q] = porder[q + 1];
+                        k--;
+                    }
+                    if (k == K) k--;
+                    i32 j = k;
+                    while (j > 0 && pcost[porder[j - 1]] > v) { porder[j] = porder[j - 1]; j--; }
+                    porder[j] = c; k++;
                 }
             }
-        }
-        i32 k = 0;
-        for (i32 c = 0; c < npool; c++) {
-            i64 v = pcost[c], a1 = ps1_[c], a2 = ps2_[c];
-            if (k == K && v >= pcost[porder[K - 1]]) continue;
-            i32 d = -1;
-            for (i32 q = 0; q < k; q++) { i32 u = porder[q]; if (ps1_[u] == a1 && ps2_[u] == a2) { d = q; break; } }
-            if (d >= 0) {
-                if (pcost[porder[d]] <= v) continue;
-                for (i32 q = d; q < k - 1; q++) porder[q] = porder[q + 1];
-                k--;
-            }
-            if (k == K) k--;
-            i32 j = k;
-            while (j > 0 && pcost[porder[j - 1]] > v) { porder[j] = porder[j - 1]; j--; }
-            porder[j] = c; k++;
         }
         for (i32 q = 0; q < k; q++) {
             i32 c = porder[q];
@@ -772,13 +296,15 @@ static i32 lz_emit(u8 *out, i32 o, const u8 *lits, i32 ll, i32 ml, i32 off) {
     return o;
 }
 
-EXPORT i32 lzb_compress(const u8 *d, i32 n, i32 chain, u8 *out, u8 *work) {
+/* start: the stream begins at d[start], its matches may use the bytes before it */
+EXPORT i32 lzb_compress(const u8 *d, i32 n, i32 chain, u8 *out, u8 *work, i32 start) {
     LZ z; u32 bits = lz_bits(n);
     z.d = d; z.n = n; z.chain = chain; z.mask = ((u32)1 << bits) - 1;
     z.prev = carve(&work, 4 * (i64)n);
     z.hkey = carve(&work, 4 * ((i64)1 << bits)); z.hval = carve(&work, 4 * ((i64)1 << bits));
     for (u32 h = 0; h <= z.mask; h++) z.hval[h] = -1;
-    i32 o = 0, lit0 = 0, i = 0, lim = n - LZ_MINMATCH + 1;
+    i32 o = 0, lit0 = start, i = start, lim = n - LZ_MINMATCH + 1;
+    for (i32 p = 0; p < start && p < n - 4; p++) lz_insert(&z, p);
     while (i < lim) {
         i32 bl, bo; lz_best(&z, i, &bl, &bo);
         lz_insert(&z, i);
@@ -797,10 +323,110 @@ EXPORT i32 lzb_compress(const u8 *d, i32 n, i32 chain, u8 *out, u8 *work) {
     return o;
 }
 
-/* decompress(c, n) (mode 0: the whole stream, must give n bytes) / decompress_n(c, n) (mode 1: sequences until n bytes
- * are out, the stream must end there).  -> n, or -1 (the Python version's assertion fails) */
-EXPORT i32 lzb_decompress(const u8 *c, i32 clen, i32 n, i32 mode, u8 *out) {
+/* games/mvc/tools/ap8/lz4w.py compress(): the same chains with the end rules of the LZ4 format (no match starts in the last 12
+ * bytes or reaches the last 5) and always a last run of literals.  work: lzb_work(n) bytes */
+EXPORT i32 lz4w_compress(const u8 *d, i32 n, i32 depth, u8 *out, u8 *work) {
+    LZ z; u32 bits = lz_bits(n);
+    z.d = d; z.n = n - 5; z.chain = depth; z.mask = ((u32)1 << bits) - 1;
+    z.prev = carve(&work, 4 * (i64)n);
+    z.hkey = carve(&work, 4 * ((i64)1 << bits)); z.hval = carve(&work, 4 * ((i64)1 << bits));
+    for (u32 h = 0; h <= z.mask; h++) z.hval[h] = -1;
+    i32 o = 0, lit0 = 0, i = 0, in = 0, lim = n - 12;
+    while (i < lim) {
+        i32 bl, bo;
+        while (in < i) lz_insert(&z, in++);
+        lz_best(&z, i, &bl, &bo);
+        if (bl < LZ_MINMATCH) { i++; continue; }
+        if (i + 1 < lim) {
+            i32 bl2, bo2;
+            while (in < i + 1) lz_insert(&z, in++);
+            lz_best(&z, i + 1, &bl2, &bo2);
+            if (bl2 > bl + 1) { i++; bl = bl2; bo = bo2; }
+        }
+        o = lz_emit(out, o, d + lit0, i - lit0, bl, bo);
+        i += bl; lit0 = i;
+    }
+    return lz_emit(out, o, d + lit0, n - lit0, 0, 0);
+}
+
+/* cdrom.py seal(): EDC and ECC (P, Q) of n sectors of 2352 bytes, mode 2 form 1, in place */
+static void ecc_block(const u8 *b, i32 majors, i32 minors, i32 mult, i32 inc, const u8 *f, const u8 *r, u8 *out) {
+    i32 size = majors * minors;
+    for (i32 major = 0; major < majors; major++) {
+        i32 at = (major >> 1) * mult + (major & 1); u8 x = 0, y = 0;
+        for (i32 m = 0; m < minors; m++) { u8 t = b[at]; at += inc; if (at >= size) at -= size; x ^= t; y ^= t; x = f[x]; }
+        x = r[f[x] ^ y]; out[major] = x; out[major + majors] = x ^ y;
+    }
+}
+
+EXPORT i32 seal_sectors(u8 *secs, i32 n) {
+    u32 lut[256]; u8 f[256], r[256];
+    for (u32 i = 0; i < 256; i++) {
+        u32 e = i; for (i32 k = 0; k < 8; k++) e = (e >> 1) ^ (e & 1 ? 0xD8018001u : 0);
+        lut[i] = e; u8 j = (u8)((i << 1) ^ (i & 0x80 ? 0x11D : 0)); f[i] = j; r[i ^ j] = (u8)i;
+    }
+    for (i32 k = 0; k < n; k++) {
+        u8 *s = secs + (i64)k * 2352, h[4]; u32 e = 0;
+        for (i32 i = 16; i < 2072; i++) e = (e >> 8) ^ lut[(e ^ s[i]) & 255];
+        for (i32 i = 0; i < 4; i++) { s[2072 + i] = (u8)(e >> (8 * i)); h[i] = s[12 + i]; s[12 + i] = 0; }     /* the header counts as zero */
+        ecc_block(s + 12, 86, 24, 2, 86, f, r, s + 2076);
+        ecc_block(s + 12, 52, 43, 86, 88, f, r, s + 2248);
+        for (i32 i = 0; i < 4; i++) s[12 + i] = h[i];
+    }
+    return n;
+}
+
+/* the sequences of an LZ4 stream: per sequence {start, literals at, literals, match length or 0, end, output before it}
+ * -> how many (at most n / 3 + 2), or -1 (the stream ends inside one) */
+EXPORT i32 lz_seqs(const u8 *z, i32 n, i32 *out) {
+    i32 i = 0, op = 0, k = 0;
+    while (i < n) {
+        i32 *s = out + 6 * k++, t = z[i], ll = t >> 4, ml = (t & 15) + LZ_MINMATCH; s[0] = i++; s[5] = op;
+        if (ll == 15) for (;;) { if (i >= n) return -1; i32 b = z[i++]; ll += b; if (b != 255) break; }
+        s[1] = i; s[2] = ll; i += ll; op += ll; s[3] = 0; s[4] = i;
+        if (i >= n) return i == n ? k : -1;
+        i += 2;
+        if ((t & 15) == 15) for (;;) { if (i >= n) return -1; i32 b = z[i++]; ml += b; if (b != 255) break; }
+        s[3] = ml; s[4] = i; op += ml;
+    }
+    return i == n ? k : -1;
+}
+
+/* pepa xa.py decode_sectors(): the 18 sound groups (128 bytes each) of n CD-XA sectors, 4-bit samples; stereo: interleaved */
+EXPORT i32 xa_decode(const u8 *d, i32 n, i32 stereo, short *out) {
+    i32 st[2][2] = {{0, 0}, {0, 0}}; i32 at[2] = {0, 1};
+    for (i32 g = 0; g < 18 * n; g++, d += 128) for (i32 u = 0; u < 8; u++) {
+        i32 ch = stereo ? u & 1 : 0, p = d[4 + u], sh = p & 15, f = (p >> 4) & 3; if (sh > 12) sh = 9;
+        i32 k0 = (i32)SF0[f], k1 = (i32)SF1[f], old = st[ch][0], older = st[ch][1];
+        for (i32 i = 0; i < 28; i++) {
+            i32 q = d[16 + 4 * i + (u >> 1)]; q = u & 1 ? q >> 4 : q & 15; q = ((q ^ 8) - 8) * 4096;
+            i32 v = (q >> sh) + ((old * k0 + older * k1 + 32) >> 6); v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+            out[at[ch]] = (short)v; at[ch] += stereo ? 2 : 1; older = old; old = v;
+        }
+        st[ch][0] = old; st[ch][1] = older;
+    }
+    return 0;
+}
+
+/* bytes a whole stream gives, or -1 */
+EXPORT i32 lzb_length(const u8 *c, i32 clen) {
     i32 ip = 0, op = 0;
+    while (ip < clen) {
+        i32 t = c[ip++], ll = t >> 4, ml = (t & 15) + LZ_MINMATCH;
+        if (ll == 15) for (;;) { if (ip >= clen) return -1; i32 b = c[ip++]; ll += b; if (b != 255) break; }
+        ip += ll; op += ll;
+        if (ip >= clen) return ip == clen ? op : -1;
+        ip += 2;
+        if ((t & 15) == 15) for (;;) { if (ip >= clen) return -1; i32 b = c[ip++]; ml += b; if (b != 255) break; }
+        op += ml;
+    }
+    return op;
+}
+
+/* decompress(c, n) (mode 0: the whole stream, must give n bytes) / decompress_n(c, n) (mode 1: sequences until n bytes
+ * are out, the stream must end there).  op: bytes in `out` before the stream.  -> n, or -1 (the Python version's assertion fails) */
+EXPORT i32 lzb_decompress(const u8 *c, i32 clen, i32 n, i32 mode, u8 *out, i32 op) {
+    i32 ip = 0;
     while (mode ? op < n : ip < clen) {
         if (ip >= clen) return -1;
         i32 t = c[ip++], ll = t >> 4;
@@ -922,5 +548,25 @@ EXPORT i32 ap_unsh(uint64_t *q, i32 nwords, i32 bank, uint64_t *tmp, i32 *perm, 
         for (i64 k = 0; k < bank; k++) tmp[k] = q[b + perm[k]];
         for (i64 k = 0; k < bank; k++) q[b + k] = tmp[k];
     }
+    return 0;
+}
+
+/* 4 bit planes of 8 pixels (4 bytes) -> 8 colour indices, n groups */
+EXPORT i32 ap_pixels(const u8 *g, i32 n, u8 *out) {
+    for (i32 k = 0; k < n; k++, g += 4, out += 8)
+        for (i32 x = 0; x < 8; x++) { i32 s = 7 - x; out[x] = (u8)((g[0] >> s & 1) | (g[1] >> s & 1) << 1 | (g[2] >> s & 1) << 2 | (g[3] >> s & 1) << 3); }
+    return 0;
+}
+
+/* ---------------------------------------------------------------- SPU playback model (games/mvc/tools/snd/sndhq.py play_pcm)
+ * x: the pcm with 3 zeros before and 1 after (len n + 4), G: the 512 gaussian table, out: nout values (int32) */
+EXPORT i32 snd_play_pcm(const i32 *x, i32 n, i32 step, const i32 *G, i32 *out, i32 nout) {
+    for (i32 j = 0; j < nout; j++) {
+        i64 c = (i64)j * step;
+        i64 p = c >> 12; i32 i = (i32)((c >> 4) & 0xff);
+        i64 v = (((i64)G[0xff - i] * x[p]) >> 15) + (((i64)G[0x1ff - i] * x[p + 1]) >> 15) + (((i64)G[0x100 + i] * x[p + 2]) >> 15) + (((i64)G[i] * x[p + 3]) >> 15);
+        out[j] = v < -32768 ? -32768 : v > 32767 ? 32767 : (i32)v;
+    }
+    (void)n;
     return 0;
 }

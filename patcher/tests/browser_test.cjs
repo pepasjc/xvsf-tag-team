@@ -1,8 +1,9 @@
 /* Real-browser test of the patcher page: drives Chrome over the DevTools protocol (no dependencies,
  * Node 22+), with real files, and takes screenshots of the page states.
  *
- *   node patcher/tests/browser_test.cjs --disc DISC.bin [--arcade SET.zip[,PARENT.zip]] [--file-url] [--shots DIR]
- *        [--chrome PATH] [--headed] [--skip-errors] [--only-shots] [--tag NAME] [--set "CSS=0|1,..."] [--also-reject FILE,...]
+ *   node patcher/tests/browser_test.cjs --disc DISC.bin --arcade SET.zip[,PARENT.zip] [--file-url] [--shots DIR]
+ *        [--chrome PATH] [--headed] [--skip-errors] [--only-shots] [--tag NAME] [--workers N] [--also-reject FILE,...]
+ *        [--times FILE]   (seconds of every step and job as JSON)
  *        [--lang en|pt]   (page language for the run; the result is also shot in the other language)
  *        [--page-file PATH]  (test this page file, served from its own folder; the release gate uses it)
  *        [--keep DIR]  (move the downloaded .bin / .zip into DIR instead of deleting them with the browser profile)
@@ -19,7 +20,7 @@ const ROOT = path.join(__dirname, "..");
 const PAGEFILE = arg("page-file") ? path.resolve(String(arg("page-file"))) : null;   // (release gate) the page under test
 const SROOT = PAGEFILE ? path.dirname(PAGEFILE) : ROOT;
 const SHOTS = path.resolve(arg("shots", path.join(ROOT, "..", "work", "patcher_shots")));
-const TAG = arg("tag", arg("arcade") ? "8mb" : "2mb");
+const TAG = arg("tag", "page");
 const CHROME = arg("chrome", ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/usr/bin/google-chrome"].find((p) => fs.existsSync(p)));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -56,7 +57,7 @@ function memory(marker) {
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
-  const disc = path.resolve(arg("disc")), arcade = arg("arcade") ? String(arg("arcade")).split(",").map((f) => path.resolve(f)) : null;   // a clone zip,its parent zip
+  const disc = path.resolve(arg("disc")), arcade = String(arg("arcade")).split(",").map((f) => path.resolve(f));   // a clone zip,its parent zip
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "xvsf_patcher_test_")), marker = path.basename(profile), dl = path.join(profile, "dl");
   fs.mkdirSync(dl);
   const srv = arg("file-url") ? null : await serve();
@@ -64,8 +65,8 @@ function memory(marker) {
   const url = srv ? `http://127.0.0.1:${srv.address().port}/${PAGE}` : "file:///" + path.join(SROOT, PAGE).replace(/\\/g, "/");
   const port = 9300 + Math.floor(Math.random() * 500);
   const chrome = spawn(CHROME, [arg("headed") ? "--start-maximized" : "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--window-size=1280,1000", "about:blank"], { stdio: "ignore" });
-  let peak = { total: 0, largest: 0 };
-  const sampler = setInterval(() => { const m = memory(marker); peak = { total: Math.max(peak.total, m.total), largest: Math.max(peak.largest, m.largest) }; }, 3000);
+  let peak = { total: 0, largest: 0 }; const samples = [];
+  const sampler = setInterval(() => { const m = memory(marker); samples.push(m.total.toFixed(0) + "/" + m.largest.toFixed(0)); peak = { total: Math.max(peak.total, m.total), largest: Math.max(peak.largest, m.largest) }; }, 3000);
   try {
     let target = null;
     for (let i = 0; i < 60 && !target; i++) { await sleep(250); try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"); } catch (e) { /* not up yet */ } }
@@ -79,7 +80,7 @@ function memory(marker) {
     const theme = (t) => c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: t }] });
     await theme("light");
     const t0 = Date.now();
-    await c.send("Page.navigate", { url });
+    await c.send("Page.navigate", { url: url + (arg("workers") ? "?workers=" + arg("workers") : "") });
     await c.until("document.readyState === 'complete' && !!document.getElementById('go')", 20000, "page load");
     await c.shot(TAG + "_01_loading");
     const ready = await c.until("document.getElementById('runtime').textContent === '' || document.getElementById('st-build').classList.contains('bad')", 180000, "runtime");
@@ -96,11 +97,6 @@ function memory(marker) {
       await c.until("document.getElementById('st-disc').classList.contains('bad')", 60000, "junk verdict");
       console.log("wrong file  ->", await c.eval("document.getElementById('st-disc').innerText"));
       await c.shot(TAG + "_04_wrong_file");
-      await c.setFiles("#in-arcade", [junk]);
-      await c.until("document.getElementById('st-arcade').classList.contains('bad')", 60000, "junk arcade verdict");
-      console.log("wrong zip   ->", await c.eval("document.getElementById('st-arcade').innerText"));
-      await c.shot(TAG + "_05_wrong_arcade");
-      await c.eval("document.getElementById('arc-clear').click()");
       for (const extra of String(arg("also-reject", "")).split(",").filter(Boolean)) {      // e.g. an already patched image, another region
         await c.setFiles("#in-disc", [path.resolve(extra)]);
         await c.until("['bad','ok','warn'].some((k) => document.getElementById('st-disc').classList.contains(k))", 120000, "verdict");
@@ -113,12 +109,19 @@ function memory(marker) {
     await c.setFiles("#in-disc", [disc]);
     await c.until("document.getElementById('st-disc').classList.contains('ok')", 180000, "disc verified");
     console.log("disc verified in %ss:", ((Date.now() - t) / 1000).toFixed(1), (await c.eval("document.getElementById('st-disc').innerText")).replace(/\n/g, " | "));
-    if (arcade) {
+    if (!arg("skip-errors")) {
+      const junk = path.join(profile, "not_a_set.zip"); fs.writeFileSync(junk, crypto.randomBytes(4000));
+      await c.setFiles("#in-arcade", [junk]);
+      await c.until("document.getElementById('st-arcade').classList.contains('bad')", 60000, "junk arcade verdict");
+      console.log("wrong zip   ->", await c.eval("document.getElementById('st-arcade').innerText"));
+      await c.shot(TAG + "_05_wrong_arcade");
+      await c.eval("document.getElementById('arc-clear').click()");
+    }
+    {
       await c.setFiles("#in-arcade", arcade);
       await c.until("document.getElementById('st-arcade').classList.contains('ok')", 120000, "arcade recognised");
       console.log("arcade:", await c.eval("document.getElementById('st-arcade').innerText"));
     }
-    await c.eval("document.getElementById('adv') && (document.getElementById('adv').open = true)");     // (1.3 final: no options)
     await c.shot(TAG + "_07_verified");
     if (arg("only-shots")) return;
 
@@ -130,11 +133,6 @@ function memory(marker) {
       await c.until("document.getElementById('st-disc').classList.contains('ok') && !document.getElementById('go').disabled", 240000, "ready again after cancel");
       console.log("cancel: worker restarted, files verified again");
     }
-    // --set "#opt-logo=0,#opt-title=0,input[value=stock]=1": options to change before the build
-    for (const f of String(arg("set", "")).split(",").filter(Boolean)) {
-      const [sel, v] = f.split(/=(?=[01]$)/);
-      await c.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (e.disabled) throw new Error("option is disabled: " + ${JSON.stringify(sel)}); e.checked = ${v === "1"}; e.onchange && e.onchange(); })()`);
-    }
     console.log("plan:", (await c.eval("document.getElementById('plan').innerText")).replace(/\n+/g, " | "));
     t = Date.now();
     await c.eval("document.getElementById('go').click()");
@@ -143,17 +141,19 @@ function memory(marker) {
       await sleep(1000);
       const st = await c.eval("JSON.stringify({done: !document.getElementById('card-result').hidden, bad: document.getElementById('st-build').classList.contains('bad'), text: document.getElementById('st-build').innerText, run: (document.querySelector('#stages li.run') || {}).innerText || ''})");
       const s = JSON.parse(st);
-      if (errors.length) throw new Error("page error during the build: " + errors.slice(0, 3).join(" | "));
-      if (s.bad) throw new Error("build failed: " + s.text + "\n" + (await c.eval("document.getElementById('log').textContent.slice(-3000)")));
+      if (errors.length) throw new Error("page error during the build: " + errors.slice(0, 3).join(" | ") + "\n" + (await c.eval("document.getElementById('log').textContent.slice(-9000)")) + "\nmemory so far: " + peak.total.toFixed(0) + " MB");
+      if (s.bad) throw new Error("build failed: " + s.text + "\n" + (await c.eval("document.getElementById('log').textContent.slice(-9000)")) + "\nmemory so far: " + peak.total.toFixed(0) + " MB");
       if (!shotMid && (Date.now() - t) > 25000) { shotMid = true; await c.shot(TAG + "_10_building"); await c.send("Emulation.setDeviceMetricsOverride", { width: 420, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300); await c.shot(TAG + "_11_building_narrow"); await c.send("Emulation.clearDeviceMetricsOverride"); }
       if (s.done) break;
-      if (Date.now() - t > (+process.env.BUILD_TIMEOUT_S || 3600) * 1e3) throw new Error("build timeout");
+      if (Date.now() - t > (+process.env.BUILD_TIMEOUT_S || 3600) * 1e3) throw new Error("build timeout; memory every 3 s, all/largest: " + samples.join(" "));
     }
     const buildSecs = (Date.now() - t) / 1000;
     console.log("BUILD TIME (click to result): %ss", buildSecs.toFixed(1));
     console.log("page says:", (await c.eval("document.getElementById('facts').innerText")).replace(/\n+/g, " | "));
-    console.log("stage times:", await c.eval("JSON.stringify(state.result.times)"), "| WebAssembly memory of the worker:", await c.eval("state.result.heapMB"), "MB");
+    console.log("seconds of work per step:", await c.eval("JSON.stringify(state.result.work)"), "| workers:", await c.eval("state.result.workers"), "| steps", await c.eval("state.result.stepSeconds.toFixed(1)"), "s");
+    if (arg("times")) fs.writeFileSync(String(arg("times")), await c.eval("JSON.stringify({ work: state.result.work, jobs: state.result.jobs })"));
     console.log("memory when the build finished (before any download): all processes %s MB, largest %s MB", peak.total.toFixed(0), peak.largest.toFixed(0));
+    if (process.env.PAGE_LOG) console.log("memory every 3 s, all/largest:", samples.join(" "));
     if (process.env.PAGE_LOG) for (const l of String(await c.eval("document.getElementById('log').textContent")).split(String.fromCharCode(10))) if (l.trim()) console.log("  log| " + l);
     await c.shot(TAG + "_12_done");
     await theme("dark"); await sleep(300); await c.shot(TAG + "_13_done_dark"); await theme("light");

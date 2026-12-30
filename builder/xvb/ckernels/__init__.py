@@ -1,24 +1,24 @@
-"""The C kernels (xvk.c): one source, two builds.
+"""The C kernels: one source, two builds.
 
   native   xvk.dll / libxvk.so, built with gcc (C:/w64devkit on Windows) on first use, called through ctypes
-           (command-line builds: builder/build.py, builder/record)
-  browser  patcher/src/xvk.wasm (clang --target=wasm32), called from Pyodide through patcher/src/xvk_wasm.js
+           (the command line: builder/build.py, builder/record/rec20.py)
+  browser  patcher/src/xvk.wasm (clang --target=wasm32), called from Pyodide through patcher/src/xvk_wasm.js, or through
+           the wasmtime package on a command line without a C compiler
 
-Both go through the same adapters below: they turn the Python kernels' calls (builder/xvb/kernels.py, the sound
-cores of tools/snd, games/mshvsf/tools/tagload/lzb.py) into calls of the C functions with exact dtypes.  A backend
-is one function raw(name, outs, *args): args are ints or contiguous numpy arrays, `outs` the indexes of the arrays
-the C function writes (the WebAssembly side copies those back; ctypes works on the arrays in place).
+Sources: xvk.c (sound, LZ4, arcade frames), d5k.c (DSM5), g4k.c (G4 frame lists), t20.c (voice fit).  The classes below turn
+the tools' calls into calls of the C functions with exact dtypes; builder/tag20/kernels.py puts them in the place of the
+tools' own loops.  A backend is one function raw(name, outs, *args): args are ints or contiguous numpy arrays, `outs` the
+indexes of the arrays the C function writes (the WebAssembly side copies those back; ctypes works on the arrays in place).
 
-The Python code stays the reference and the fallback; tests/test_ckernels.py compares the two byte for byte.
+The Python code of the tools is the reference: tests/test_ckernels.py compares both builds with it, byte for byte.
 
-    python -m xvb.ckernels          build xvk.dll / .so and patcher/src/xvk.wasm
+    python -m xvb.ckernels          (in builder/) build xvk.dll / .so and patcher/src/xvk.wasm
 """
 import os, sys, subprocess, ctypes, shutil
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "xvk.c")
-SRCS = [SRC, os.path.join(HERE, "msk.c")]               # xvk.c: XvSF (and what MSHvSF shares); msk.c: MSHvSF's own
+SRCS = [os.path.join(HERE, n) for n in ("xvk.c", "d5k.c", "g4k.c", "t20.c")]
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 WASM = os.path.join(ROOT, "patcher", "src", "xvk.wasm")
 GCC = [os.environ.get("XVK_GCC", ""), "C:/w64devkit/bin/gcc.exe", shutil.which("gcc") or ""]
@@ -31,30 +31,37 @@ def _tool(cands):
 
 
 def native_path():
-    d = os.path.join(ROOT, "work", "ckernels")
-    return os.path.join(d, "xvk.dll" if os.name == "nt" else "libxvk.so")
+    """one file per source state: a library another build has loaded cannot be replaced on Windows"""
+    return os.path.join(ROOT, "work", "ckernels", "xvk_%s.%s" % (src_sha1()[:12], "dll" if os.name == "nt" else "so"))
 
 
 def build_native(force=False):
-    """-> path of the shared library (rebuilt when xvk.c is newer), or None without a compiler"""
+    """-> path of the shared library of the current sources, or None without a compiler"""
     out = native_path()
-    if not force and os.path.isfile(out) and all(os.path.getmtime(out) >= os.path.getmtime(f) for f in SRCS): return out
+    if os.path.isfile(out): return out
     gcc = _tool(GCC)
     if not gcc: return None
     os.makedirs(os.path.dirname(out), exist_ok=True)
     tmp = out + ".tmp%d" % os.getpid()
-    subprocess.run([gcc, "-O3", "-shared", "-fPIC", "-o", tmp] + SRCS, check=True)
-    os.replace(tmp, out)
+    subprocess.run([gcc, "-O3", "-shared", "-fPIC", "-ffp-contract=off", "-Wno-stringop-overflow", "-o", tmp] + SRCS, check=True)
+    try: os.replace(tmp, out)
+    except OSError: os.remove(tmp)                        # (another process was first and has it loaded)
     return out
 
 
 def build_wasm():
     clang = _tool(CLANG)
     if not clang: raise SystemExit("no clang for wasm32 (C:/tools/wasi-sdk)")
-    subprocess.run([clang, "--target=wasm32", "-O2", "-mbulk-memory", "-msimd128", "-nostdlib", "-Wl,--no-entry", "-Wl,--export-dynamic",
+    subprocess.run([clang, "--target=wasm32", "-O2", "-mbulk-memory", "-msimd128", "-nostdlib", "-Wl,--no-entry", "-Wl,--export-dynamic", "-Wl,-z,stack-size=1048576",
                     "-Wl,--export=__heap_base", "-o", WASM] + SRCS, check=True)
-    open(WASM + ".src", "w").write(src_sha1() + "\n")          # which xvk.c it was built from (tests/test_ckernels.py)
+    open(WASM + ".src", "w").write(src_sha1() + "\n")          # the sources it was built from (wasm_fresh)
     return WASM
+
+
+def wasm_fresh():
+    """patcher/src/xvk.wasm was built from the C sources as they are"""
+    if not os.path.isfile(WASM) or not os.path.isfile(WASM + ".src"): return False
+    with open(WASM + ".src") as f: return f.read().strip() == src_sha1()
 
 
 def src_sha1():
@@ -63,6 +70,12 @@ def src_sha1():
 
 
 # ---------------------------------------------------------------- backends
+class Scratch:
+    """a work area of `kib` KiB the C function gets without its content being copied either way"""
+
+    def __init__(self, kib): self.kib = int(kib)
+
+
 def ctypes_raw(path):
     lib = ctypes.CDLL(path)
     fns = {}
@@ -71,11 +84,40 @@ def ctypes_raw(path):
         f = fns.get(name)
         if f is None:
             f = fns[name] = getattr(lib, name); f.restype = ctypes.c_int32
-        cargs = []
+        cargs = []; keep = []
         for a in args:
+            if isinstance(a, Scratch): keep.append(np.empty(a.kib << 10, U8)); a = keep[-1]
             if isinstance(a, np.ndarray): cargs.append(ctypes.c_void_p(a.ctypes.data))
             else: cargs.append(ctypes.c_int32(_s32(a)))
         return f(*cargs)
+    return raw
+
+
+def wasmtime_raw(path=WASM):
+    """patcher/src/xvk.wasm through the wasmtime package (a command line without a C compiler); None without either"""
+    if not os.path.isfile(path): return None
+    try: import wasmtime
+    except ImportError: return None
+    engine = wasmtime.Engine(); store = wasmtime.Store(engine)
+    ex = wasmtime.Instance(store, wasmtime.Module.from_file(engine, path), []).exports(store)
+    mem = ex["memory"]; base = (ex["__heap_base"].value(store) + 7) & ~7
+
+    def raw(name, outs, *args):
+        need, at = base, []
+        for a in args:
+            at.append(need)
+            if isinstance(a, np.ndarray): need += (a.nbytes + 7) & ~7
+            elif isinstance(a, Scratch): need += a.kib << 10
+        short = need - mem.data_len(store)
+        if short > 0: mem.grow(store, -(-short // 65536))
+        p = ctypes.addressof(mem.data_ptr(store).contents); cargs = []
+        for a, o in zip(args, at):
+            if isinstance(a, np.ndarray): ctypes.memmove(p + o, a.ctypes.data, a.nbytes)
+            cargs.append(o if isinstance(a, (np.ndarray, Scratch)) else _s32(a))
+        r = ex[name](store, *cargs)
+        p = ctypes.addressof(mem.data_ptr(store).contents)
+        for i in outs: ctypes.memmove(args[i].ctypes.data, p + at[i], args[i].nbytes)
+        return r
     return raw
 
 
@@ -89,7 +131,7 @@ def wasm_raw(js_call):
     def raw(name, outs, *args):
         mask = 0
         for i in outs: mask |= 1 << i
-        return int(js_call(name, mask, *[a if isinstance(a, np.ndarray) else _s32(a) for a in args]))
+        return int(js_call(name, mask, *["scratch:%d" % a.kib if isinstance(a, Scratch) else a if isinstance(a, np.ndarray) else _s32(a) for a in args]))
     return raw
 
 
@@ -120,59 +162,8 @@ class _Call:
         return r
 
 
-def _maxtile(offs):
-    o = np.asarray(offs)
-    return int(np.diff(o).max()) if len(o) > 1 else 0
-
-
-def sprite_kernels(raw):
-    """the kernels of builder/xvb/kernels.py (kernels.NAMES) on C"""
-    def rle_decode_all(mem, base, toff, tn, out, ooff, clen):
-        return _Call().a(mem, U8).i(base).a(toff, I32).a(tn, I32).i(len(toff)).o(out, U8).a(ooff, I32).o(clen, I32).run(raw, "rle_decode_all")
-
-    def xvm_parse_acc(S, offs, Ws, tab, ctx, lens, NS, RUNS, pen, choice, hist):
-        tmp = np.zeros(4 * (_maxtile(offs) + 1), I32)
-        return (_Call().a(S, I32).a(offs, I32).a(Ws, I32).i(len(offs) - 1).a(tab, I32).a(ctx, I32).a(lens, I32).i(NS).a(RUNS, I32)
-                .i(len(RUNS)).i(pen).o(choice, I32).o(hist, I32).a(tmp, I32).run(raw, "xvm_parse_acc"))
-
-    def xvm_emit(S, offs, Ws, tab, choice, RUNS, lens, NS, codes, out, ooffs):
-        return (_Call().a(S, I32).a(offs, I32).a(Ws, I32).i(len(offs) - 1).a(tab, I32).a(choice, I32).a(RUNS, I32).i(len(RUNS))
-                .a(lens, I32).i(NS).a(codes, I32).o(out, U8).o(ooffs, I32).run(raw, "xvm_emit"))
-
-    def xvm_verify(mem, o2, o3, xvm_end, woff, tn, raw_, roff, scratch):
-        return (_Call().a(mem, U8).i(o2).i(o3).i(xvm_end).a(woff, I32).a(tn, I32).i(len(tn)).a(raw_, U8).a(roff, I32)
-                .a(np.zeros(len(scratch), U8), U8).run(raw, "xvm_verify"))
-
-    def xvh_parse_acc(S, offs, Ws, tab, cq, lens, NS, RUNS, choice, hist):
-        tmp = np.zeros(2 * (_maxtile(offs) + 1), I32)
-        return (_Call().a(S, I32).a(offs, I32).a(Ws, I32).i(len(offs) - 1).a(tab, I32).a(cq, I32).a(lens, I32).i(NS).a(RUNS, I32)
-                .i(len(RUNS)).o(choice, I32).o(hist, I32).a(tmp, I32).run(raw, "xvh_parse_acc"))
-
-    def xvh_emit(S, offs, Ws, tab, choice, RUNS, lens, NS, codes, out, ooffs):
-        return (_Call().a(S, I32).a(offs, I32).a(Ws, I32).i(len(offs) - 1).a(tab, I32).a(choice, I32).a(RUNS, I32)
-                .a(lens, I32).i(NS).a(codes, I32).o(out, U8).o(ooffs, I32).run(raw, "xvh_emit"))
-
-    def xvh_verify(mem, o2, o3, woff, tn, raw_, roff, RUNS, scratch, rb):
-        return (_Call().a(mem, U8).i(o2).i(o3).a(woff, I32).a(tn, I32).i(len(tn)).a(raw_, U8).a(roff, I32).a(RUNS, I32)
-                .a(np.zeros(len(scratch), U8), U8).a(np.zeros(max(len(rb), 258), I32), I32).run(raw, "xvh_verify"))
-
-    def hufflens_many(counts, NS, K, limit, lens, work):
-        return (_Call().a(counts, I32).i(NS).i(K).i(limit).o(lens, I32).a(np.zeros(8 * NS, I32), I32).run(raw, "hufflens_many"))
-
-    def argsort_np(v, idx, stack):
-        return _Call().a(v, F64).i(len(v)).o(idx, I32).a(np.zeros(max(len(stack), 512), I32), I32).run(raw, "argsort_np")
-
-    def cost_argmin(indptr, cols, vals, LT, K, new, cur, acc):
-        return (_Call().a(indptr, I32).i(len(indptr) - 1).a(cols, I32).a(vals, F64).a(LT, F64).i(K).o(new, I32).o(cur, F64)
-                .a(np.zeros(K, F64), F64).run(raw, "cost_argmin"))
-    return dict(rle_decode_all=rle_decode_all, xvm_parse_acc=xvm_parse_acc, xvm_emit=xvm_emit, xvm_verify=xvm_verify,
-                xvh_parse_acc=xvh_parse_acc, xvh_emit=xvh_emit, xvh_verify=xvh_verify, hufflens_many=hufflens_many,
-                argsort_np=argsort_np, cost_argmin=cost_argmin)
-
-
 class SoundKernels:
-    """snd_decode / snd_encode / snd_resample with the signatures of patcher/src/kernels.js (int32 inputs), for
-    builder/xvb/web.py use_js_sound() and install_sound() below"""
+    """the loops of tools/snd/adpcm.py and tools/snd/resample.py (int32 inputs)"""
 
     def __init__(self, raw):
         self.raw = raw
@@ -181,7 +172,7 @@ class SoundKernels:
         return _Call().a(b, U8).i(nblk).i(s1).i(s2).o(out, I32).run(self.raw, "snd_decode")
 
     def snd_encode(self, x, nblk, s1, s2, K, M, B, R, out):
-        nw = self.raw("snd_encode_work", [], int(nblk), int(K), int(M), int(B), int(R))
+        MADE["samples"] += 1; nw = self.raw("snd_encode_work", [], int(nblk), int(K), int(M), int(B), int(R))
         return (_Call().a(x, I32).i(nblk).i(s1).i(s2).i(K).i(M).i(B).i(R).o(out, U8).a(np.zeros(nw, U8), U8).run(self.raw, "snd_encode"))
 
     def snd_resample(self, x, n, num, den, D, nout, H, NTAB, P, out):
@@ -192,72 +183,166 @@ class SoundKernels:
         return c.i(nout).a(H, I32).i(NTAB).i(P).o(out, I32).run(self.raw, "snd_resample")
 
 
-def install_sound(sk):
-    """tools/snd adpcm/resample numba cores -> C (command line; the page goes through web.use_js_sound)"""
-    tools = os.path.join(ROOT, "tools")
-    if tools not in sys.path: sys.path.insert(0, tools)
-    from snd import adpcm, resample
-
-    def decode_core(b, nblk, s1, s2, out):
-        t = np.zeros(len(out), I32); sk.snd_decode(b, nblk, s1, s2, t); out[:] = t
-
-    def encode_core(x, nblk, s1, s2, K, M, B, R, out):
-        sk.snd_encode(x, nblk, s1, s2, K, M, B, R, out)
-
-    def resample_core(x, n, num, den, D, nout, H, NTAB, P, out):
-        t = np.zeros(len(out), I32); sk.snd_resample(x, n, num, den, D, nout, H, NTAB, P, t); out[:] = t
-    adpcm._decode_core, adpcm._encode_core, resample._resample_core = decode_core, encode_core, resample_core
-
-
 class LZB:
     """lzb.compress / decompress / decompress_n on C (games/mshvsf/tools/tagload/lzb.py: same bytes)"""
 
     def __init__(self, raw, py):
         self.raw, self.py = raw, py            # py: the lzb module (the reference; fallback for odd arguments)
 
-    def compress(self, d, chain=None):
+    def compress(self, d, chain=None, start=0):
         d = np.frombuffer(bytes(d), U8)
         n = len(d)
         out = np.zeros(n + n // 255 + 64, U8)
         work = np.zeros(self.raw("lzb_work", [], n), U8)
-        k = self.raw("lzb_compress", [3], d, n, int(self.py.CHAIN if chain is None else chain), out, work)
+        k = self.raw("lzb_compress", [3], d, n, int(self.py.CHAIN if chain is None else chain), out, work, int(start))
         return out[:k].tobytes()
 
-    def _dec(self, c, n, mode):
+    def _dec(self, c, n, mode, prefix=b""):
         c = np.frombuffer(bytes(c), U8)
-        out = np.zeros(n, U8)
-        r = self.raw("lzb_decompress", [4], c, len(c), int(n), mode, out)
+        out = np.zeros(n, U8); out[:len(prefix)] = np.frombuffer(bytes(prefix), U8)
+        r = self.raw("lzb_decompress", [4], c, len(c), int(n), mode, out, len(prefix))
         assert r == n, "lzb: bad stream"
         return out.tobytes()
 
-    def decompress(self, c, n=None):
-        if n is None: return self.py._decompress_py(c)
-        return self._dec(c, n, 0)
+    def decompress(self, c, n=None, prefix=b""):
+        if not c: return bytes(prefix)
+        if n is None:
+            n = self.raw("lzb_length", [], np.frombuffer(bytes(c), U8), len(c)); assert n >= 0, "lzb: bad stream"
+            n += len(prefix)
+        return self._dec(c, n, 0, prefix)
 
     def decompress_n(self, c, n):
         return self._dec(c, n, 1)
 
+    def table(self, c):
+        """lz_seqs(): columns start, literals at, literals, match length or 0, end, output before the sequence"""
+        z = np.frombuffer(bytes(c), U8); t = np.zeros((len(z) // 3 + 2, 6), I32); k = self.raw("lz_seqs", [2], z, len(z), t) if len(z) else 0
+        assert k >= 0, "lz4: bad stream"
+        return t[:k].T
 
-def install_lzb(raw):
-    """the lzb module the XvSF disc step imports (tools/rdzpatch.py: `import lzb`) -> C compress / decompress.
-    Patched in place, so every importer sees it; the Python versions stay as _compress_py etc."""
-    lzb = _lzb_module()
-    if not hasattr(lzb, "_compress_py"):
-        lzb._compress_py, lzb._decompress_py, lzb._decompress_n_py = lzb.compress, lzb.decompress, lzb.decompress_n
-    z = LZB(raw, lzb)
-    lzb.compress, lzb.decompress, lzb.decompress_n = z.compress, z.decompress, z.decompress_n
-    return lzb
+    def seqs(self, c):
+        t = self.table(c); return list(zip(t[0].tolist(), t[5].tolist()))
+
+    def guard(self, c): return int(np.diff(self.table(c)[0], append=len(c)).max())
+
+    def inplace_margin(self, c, size):
+        _, at, ll, ml, end, op = self.table(c); base = size - len(c); worst = -size
+        if len(at):
+            m = ml > 0; worst = max(worst, int((op - base - at).max()), *([int((op + ll + ml - base - end)[m].max())] if m.any() else []))
+        assert (int(op[-1] + ll[-1] + ml[-1]) if len(at) else 0) == size
+        return worst
+
+    def overrun(self, streams, end):
+        """games/mvc/tools/tagload/blkz.py overrun()"""
+        ip0, worst = end - sum(len(c) for c, _, _ in streams), -end
+        for c, at, size in streams:
+            t = self.table(c); worst = max(worst, at + size - (ip0 + len(c)), *([at - ip0 + int((t[5] - t[0]).max())] if len(t[0]) else [])); ip0 += len(c)
+        return worst
+
+    def seqs_w(self, z):
+        """games/mvc/tools/ap8/lz4w.py _seqs(): (literals at, literals, offset, match length, end)"""
+        for _, at, ll, ml, end, _ in self.table(z).T.tolist(): yield at, ll, z[at + ll] | z[at + ll + 1] << 8 if ml else 0, ml, end
+
+    def inplace_reserve(self, z, n):
+        _, _, ll, ml, end, op = self.table(z); return max(n, len(z) + max(0, int((op + ll + ml - end).max()) if len(op) else 0))
+
+    def compress_w(self, data, depth=48):
+        """games/mvc/tools/ap8/lz4w.py compress()"""
+        d = np.frombuffer(bytes(data), U8); n = len(d); out = np.zeros(n + n // 255 + 64, U8); work = np.zeros(self.raw("lzb_work", [], n), U8)
+        return out[:self.raw("lz4w_compress", [3], d, n, int(depth), out, work)].tobytes()
 
 
-def _lzb_module():
-    if "lzb" in sys.modules: return sys.modules["lzb"]
-    d = os.path.join(ROOT, "games", "mshvsf", "tools", "tagload")
-    added = d not in sys.path
-    if added: sys.path.append(d)
-    try: import lzb
-    finally:
-        if added: sys.path.remove(d)          # (else a game pipeline's own "insert if missing" leaves it behind another game's tagload)
-    return lzb
+MADE = {"sprites": 0, "samples": 0}          # sprite files and samples encoded in this process (rec20.py watches the steps without jobs)
+
+
+class Dsm5:
+    """the DSM5 encoder and decoder (d5k.c) with the interface of pepa.codec.sprite.dsm5"""
+
+    def __init__(self, raw): self.raw = raw
+
+    def encode(self, tiles, Ks=None, pens=None, *, Km=8, weight=1.0):
+        """-> (section, tile offsets, stats): the same bytes as pepa.codec.sprite.dsm5.encode"""
+        tiles = tuple(tiles); MADE["sprites"] += 1
+        if not tiles: raise ValueError("expected at least one tile")
+        if any(t.width_bytes % 2 for t in tiles): raise ValueError("DSM5 rows are a whole number of halfwords")
+        Ks = tuple(Ks or (48, 32, 64))
+        heaviest = {}
+        for t, w in zip(tiles, np.broadcast_to(np.asarray(weight, F64), len(tiles)).tolist()):
+            heaviest[t] = max(heaviest.get(t, 0.0), w)
+        w16 = np.array(list(heaviest.values()), F64) * 16
+        if not ((w16 == np.round(w16)) & (w16 >= 0) & (w16 < 1 << 12)).all(): raise ValueError("weights: 0 to 255, in steps of 1/16")
+        uniq = list(heaviest)
+        pix = np.frombuffer(b"".join(t.data for t in uniq), U8)
+        wb = np.array([t.width_bytes for t in uniq], I32); n = np.array([len(t.data) for t in uniq], I32)
+        rows = int((n // wb * ((wb + 7) // 8)).sum()); kib = self.raw("d5_work", [], rows, len(uniq), max(Ks))
+        out = np.zeros(2 * len(pix) + (1 << 18), U8); off = np.zeros(len(uniq), I32); stat = np.zeros(6, I32)
+        r = self.raw("d5_encode", [8, 10, 11], pix, wb, n, len(uniq), w16.astype(I32), np.array(Ks, I32), len(Ks), int(Km),
+                     out, len(out), off, stat, Scratch(kib), kib)
+        if r < 0: raise ValueError("DSM5 encoder: error %d" % r)
+        at = dict(zip(uniq, off.tolist()))
+        return out[:r].tobytes(), tuple(at[t] for t in tiles), dict(K=int(stat[0]), model=int(stat[1]), reversed=int(stat[2]), literals=int(stat[3]))
+
+    def decode(self, data, offsets, shapes):
+        """-> [bytes per tile]; the checks of dsm5.decode_section"""
+        size = np.array([n for _, n in shapes], I32); src = np.array(offsets, I32); mem = np.frombuffer(bytes(data) + bytes(16), U8)
+        if len(src) != len(size) or (src < 0).any() or (src >= len(data)).any(): raise ValueError("invalid tile offset or dimensions")
+        if any((data[o] & 127) * 2 != w or n <= 0 or n % w for o, (w, n) in zip(offsets, shapes)): raise ValueError("invalid tile offset or dimensions")
+        out = np.zeros(int(size.sum()) + 1, U8)
+        if self.raw("d5_decode", [5], mem, len(mem), src, size, len(src), out): raise ValueError("tile stream extends beyond section")
+        b = out.tobytes(); at = np.concatenate([[0], np.cumsum(size)]).tolist()
+        return [b[x:y] for x, y in zip(at, at[1:])]
+
+    def install(self, m):
+        """m: a loaded pepa.codec.sprite.dsm5; its encode / decode_section run in C from now on"""
+        if hasattr(m, "_encode_py"): return
+        m._encode_py, m._decode_section_py = m.encode, m.decode_section
+
+        def encode(tiles, Ks=None, pens=None, *, Km=8, weight=1.0):
+            tiles = tuple(tiles)
+            data, off, stats = self.encode(tiles, Ks, pens, Km=Km, weight=weight)
+            return m.Encoded(data, off, tuple((t.width_bytes, len(t.data)) for t in tiles), stats)
+
+        def decode_section(data, offsets, shapes):
+            offsets, shapes = list(offsets), list(shapes)
+            if len(offsets) != len(shapes): raise ValueError("as many offsets as shapes")
+            if data[:4] != m.MAGIC or m.struct.unpack_from("<I", data, 4)[0] != len(data): raise ValueError("wrong pixel format or section size")
+            m._model_end(data)
+            return [m.Tile(b, w) for b, (w, _) in zip(self.decode(data, offsets, shapes), shapes)]
+        m.encode, m.decode_section = encode, decode_section
+        m.Format.encode, m.Format.decode_section = staticmethod(encode), staticmethod(decode_section)
+
+
+class G4:
+    """the G4 frame lists (g4k.c): pepa.codec.sprite.groups _pack / _unpack for g4; same bytes"""
+
+    def __init__(self, raw): self.raw = raw
+
+    def pack(self, sec, starts=None):
+        """-> bytes, or None: this section cannot be packed"""
+        s = np.frombuffer(bytes(sec) + b"\0", U8); n = len(sec); st = np.array(list(starts) if starts is not None else [0], I32)
+        if n > 65535: return None
+        out = np.zeros(65536 * 3 + n, U8); kib = self.raw("g4_work", [], n)
+        r = self.raw("g4_pack", [4], s, n, st, -1 if starts is None else len(st), out, len(out), Scratch(kib), kib)
+        return out[:r].tobytes() if r >= 0 else None
+
+    def unpack(self, data):
+        d = np.frombuffer(bytes(data) + bytes(4), U8); out = np.zeros(65536 + 16, U8)
+        r = self.raw("g4_unpack", [2], d, len(data), out, len(out), Scratch(4 * 65536 * 4 >> 10))
+        return out[:r].tobytes() if r >= 0 else None
+
+    def install(self, m):
+        """m: a loaded pepa.codec.sprite.groups.  A section the C code refuses goes to the Python version for its message"""
+        if hasattr(m, "_pack_py"): return
+        m._pack_py, m._unpack_py = m._pack, m._unpack
+
+        def pack(fmt, sec, starts):
+            r = self.pack(sec, starts) if fmt == m.g4 else None
+            return m._pack_py(fmt, sec, starts) if r is None else r
+
+        def unpack(fmt, data):
+            r = self.unpack(data) if fmt == m.g4 else None
+            return m._unpack_py(fmt, data) if r is None else r
+        m._pack, m._unpack = pack, unpack
 
 
 _native = None
@@ -269,120 +354,6 @@ def native_raw():
         p = build_native()
         _native = ctypes_raw(p) if p else False
     return _native or None
-
-
-def install_native():
-    """command line: sprites, sound and LZ4 on the native C build -> True (False: no compiler, nothing changed)"""
-    from .. import kernels
-    raw = native_raw()
-    if not raw: return False
-    kernels.set_backend(sprite_kernels(raw))
-    install_sound(SoundKernels(raw))
-    install_lzb(raw)
-    install_arcade(raw)
-    return True
-
-
-if __name__ == "__main__":
-    print(build_native(force=True)); print(build_wasm(), os.path.getsize(WASM), "bytes")
-
-
-# ---------------------------------------------------------------- dual mode: C and the reference on every call
-# XVK_DUAL=1 (builder/tests/check_ckernels.py): every kernel call runs the reference (numba, or the Python code) AND
-# the C build on copies of the same inputs, and the outputs are compared byte for byte; a difference raises.
-# DUAL counts the calls compared per kernel.
-DUAL = {}
-SPRITE_OUTS = dict(rle_decode_all=(4, 6), xvm_parse_acc=(9, 10), xvm_emit=(9, 10), xvm_verify=(), xvh_parse_acc=(8, 9),
-                   xvh_emit=(9, 10), xvh_verify=(), hufflens_many=(4,), argsort_np=(1,), cost_argmin=(5, 6))
-
-
-def _same(name, a, b):
-    if isinstance(a, np.ndarray):
-        if a.shape != b.shape or a.dtype != b.dtype or not np.array_equal(a, b):
-            raise AssertionError("C kernel %s differs from the reference" % name)
-    elif a != b:
-        raise AssertionError("C kernel %s differs from the reference: %r != %r" % (name, a, b))
-
-
-def _dual(name, ref, cf, outs, ret=True):
-    """ret=False: the return values are not compared (the sound cores: numba's decode returns its state, which no
-    caller uses)"""
-    def call(*args):
-        cargs = list(args)
-        for i in outs: cargs[i] = np.array(args[i], copy=True)
-        r1 = ref(*args); r2 = cf(*cargs)
-        if ret: _same(name, r1, r2)
-        for i in outs: _same(name, args[i], cargs[i])
-        DUAL[name] = DUAL.get(name, 0) + 1
-        return r1
-    return call
-
-
-def dual_sprite_kernels(ref, c):
-    return {n: _dual(n, ref[n], c[n], SPRITE_OUTS[n]) for n in SPRITE_OUTS}
-
-
-def install_dual():
-    """command line, XVK_DUAL=1: as install_native, with every call checked against the reference"""
-    from .. import kernels
-    raw = native_raw()
-    if not raw: raise SystemExit("XVK_DUAL=1: no C compiler")
-    try:
-        kernels.set_backend("numba")
-    except Exception:
-        kernels.set_backend("python")
-    ref = {n: getattr(kernels, n) for n in kernels.NAMES}
-    kernels.set_backend(dual_sprite_kernels(ref, sprite_kernels(raw)))
-    tools = os.path.join(ROOT, "tools")
-    if tools not in sys.path: sys.path.insert(0, tools)
-    from snd import adpcm, resample
-    if not hasattr(adpcm, "_ref_cores"):
-        adpcm._ref_cores = (adpcm._decode_core, adpcm._encode_core, resample._resample_core)
-    rdec, renc, rres = adpcm._ref_cores
-    install_sound(SoundKernels(raw))
-    adpcm._decode_core = _dual("snd_decode", rdec, adpcm._decode_core, (4,), False)
-    adpcm._encode_core = _dual("snd_encode", renc, adpcm._encode_core, (8,), False)
-    resample._resample_core = _dual("snd_resample", rres, resample._resample_core, (9,), False)
-    lzb = install_lzb(raw)
-    cz, cd, cdn = lzb.compress, lzb.decompress, lzb.decompress_n
-    lzb.compress = _dual("lzb_compress", lzb._compress_py, cz, ())
-    lzb.decompress = _dual("lzb_decompress", lzb._decompress_py, cd, ())
-    lzb.decompress_n = _dual("lzb_decompress_n", lzb._decompress_n_py, cdn, ())
-    a = install_arcade(raw)
-    aplib, nsp = a.ap, a.nsp
-    aplib.pack = _dual("ap_pack", aplib._pack_py, a.pack, ())
-    aplib.rle_encode = _dual("ap_rle_encode", aplib._rle_encode_py, a.rle_encode, ())
-    aplib.gfx_decode = _dual("ap_gfx_decode", aplib._gfx_decode_py, a.gfx_decode, ())
-
-    def dec_dual(self):
-        t2 = [_tile_copy(t) for t in self.tiles]
-        nsp._decode_all_py(self)
-        other = type("N", (), {})(); other.tiles = t2; other.sec = self.sec
-        a.decode_all(other)
-        for x, y in zip(self.tiles, t2):
-            if (x.raw, x.clen, x.over) != (y.raw, y.clen, y.over): raise AssertionError("C kernel nsp_decode_all differs from the reference")
-        DUAL["nsp_decode_all"] = DUAL.get("nsp_decode_all", 0) + 1
-        return self.tiles
-    nsp.NSP.decode_all = dec_dual
-    return True
-
-
-def _tile_copy(t):
-    c = type(t)()
-    for k in type(t).__slots__: setattr(c, k, getattr(t, k))
-    return c
-
-
-def install_cli():
-    """the command-line builders' choice (builder/xvb/pipeline.py): XVK_BACKEND=c (default: C when a compiler is
-    there, else numba / Python as before), numba, python; XVK_DUAL=1 checks C against the reference on every call.
-    -> the backend name in use"""
-    if sys.platform == "emscripten": return None              # the page installs its own (web.py)
-    if os.environ.get("XVK_DUAL") == "1":
-        install_dual(); return "c+reference"
-    want = os.environ.get("XVK_BACKEND", "c")
-    if want == "c" and install_native(): return "c"
-    return None
 
 
 # ---------------------------------------------------------------- 8 MB arcade frames (tools/ap: build8.py's libraries)
@@ -412,118 +383,34 @@ class Arcade:
         k = self.raw("ap_rle_encode", [2], a, n, out)
         return out[:k].tobytes()
 
-    def decode_all(self, nspobj):
+    def decode_all(self, nspobj): return self.decode_tiles(nspobj, nspobj.sec[2], self.nsp._decode_all_py)
+
+    def decode_tiles(self, nspobj, pixels, model):
+        """nsp.NSP.decode_all and dsp.DSP.decode_all: the same byte code in another section"""
         ts = [t for t in nspobj.tiles if t.raw is None]
         if not ts: return nspobj.tiles
-        s2 = np.frombuffer(nspobj.sec[2], U8)
+        s2 = np.frombuffer(pixels, U8)
         toff = np.array([t.off for t in ts], I32); tn = np.array([t.wb * t.h for t in ts], I32)
         ooff = np.zeros(len(ts), I32); ooff[1:] = np.cumsum(tn)[:-1]
         out = np.zeros(int(tn.sum()) + 1, U8); clen = np.zeros(len(ts), I32); over = np.zeros(len(ts), I32)
         r = self.raw("nsp_decode_all", [5, 7, 8], s2, len(s2), toff, tn, len(ts), out, ooff, clen, over)
-        if r != 0: return self.nsp._decode_all_py(nspobj)              # a tile runs past the data: the model raises
+        if r != 0: return model(nspobj)              # a tile runs past the data: the model raises
         for i, t in enumerate(ts):
             o = int(ooff[i]); t.raw = out[o:o + int(tn[i])].tobytes(); t.clen = int(clen[i]); t.over = int(over[i])
         return nspobj.tiles
 
     def gfx_decode(self, read):
-        """aplib.gfx_decode with its unsh() step in C"""
-        out = np.zeros(0x2000000, dtype=np.uint8)
+        """aplib.gfx_decode, one bank of 2 MB after the other: little more memory than the result"""
+        bank = 0x200000; tiles = np.empty((0x4000000,), U8); tmp, perm, t = np.zeros(bank, U8), np.zeros(bank // 8, I32), np.zeros(bank // 8, I32)
         for base, names in ((0, ("13m", "15m", "17m", "19m")), (0x1000000, ("14m", "16m", "18m", "20m"))):
-            for k, n in enumerate(names):
-                d = np.frombuffer(read(n), dtype=np.uint8)
-                out[base + 2 * k + 0:base + 0x1000000:8] = d[0::2]
-                out[base + 2 * k + 1:base + 0x1000000:8] = d[1::2]
-        bank = 0x200000 // 8
-        r = self.raw("ap_unsh", [0], out, len(out) // 8, bank, np.zeros(8 * bank, U8), np.zeros(bank, I32), np.zeros(bank, I32))
-        assert r == 0
-        g = out.reshape(-1, 16, 2, 4)
-        bits = np.unpackbits(g, axis=3).reshape(-1, 16, 2, 4, 8)
-        px = (bits[:, :, :, 3] << 3) | (bits[:, :, :, 2] << 2) | (bits[:, :, :, 1] << 1) | bits[:, :, :, 0]
-        return px.reshape(-1, 16, 16).astype(np.uint8)
+            roms = [np.frombuffer(read(n), U8) for n in names]
+            for b in range(0, 0x1000000, bank):
+                q = np.empty(bank, U8)
+                for k, d in enumerate(roms): d = d[b // 4:(b + bank) // 4]; q[2 * k::8] = d[0::2]; q[2 * k + 1::8] = d[1::2]
+                r = self.raw("ap_unsh", [0], q, bank // 8, bank // 8, tmp, perm, t); assert r == 0
+                out = np.empty(2 * bank, U8); self.raw("ap_pixels", [2], q, bank // 4, out); tiles[2 * (base + b):2 * (base + b + bank)] = out
+        return tiles.reshape(-1, 16, 16)
 
 
-def _ap_modules():
-    for p in (os.path.join(ROOT, "tools"), os.path.join(ROOT, "tools", "ap")):
-        if p not in sys.path: sys.path.insert(0, p)
-    import aplib, nsp
-    return aplib, nsp
-
-
-def install_arcade(raw):
-    """tools/ap/aplib.py pack / rle_encode / gfx_decode and tools/nsp.py NSP.decode_all -> C (patched in place: the
-    module functions build8.py, dirbuild.py, eff2build.py call; the Python ones stay as _*_py)"""
-    aplib, nsp = _ap_modules()
-    if not hasattr(aplib, "_pack_py"):
-        aplib._pack_py, aplib._rle_encode_py, aplib._gfx_decode_py = aplib.pack, aplib.rle_encode, aplib.gfx_decode
-        nsp._decode_all_py = nsp.NSP.decode_all
-    a = Arcade(raw, aplib, nsp)
-    aplib.pack, aplib.rle_encode, aplib.gfx_decode = a.pack, a.rle_encode, a.gfx_decode
-    nsp.NSP.decode_all = lambda self: a.decode_all(self)
-    return a
-
-
-# ---------------------------------------------------------------- MSHvSF sprite encoders (builder/mshb/kernels.py; msk.c)
-MSH_OUTS = dict(dsp_rle_all=(4, 6, 7), dsm_emit=(9, 10), dsm_verify=(), dsh_emit=(13, 14), dsh_verify=(), cost_argmin_bb=(6, 7),
-                d2_hufflens=(4,), d2_verify=(), d2_assign=(5,), d2_merge=(0, 4, 5))
-
-
-def msh_kernels(raw):
-    def dsp_rle_all(mem, base, toff, tn, out, ooff, clen, wlen):
-        return (_Call().a(mem, U8).i(base).a(toff, I32).a(tn, I32).i(len(toff)).o(out, U8).a(ooff, I32).o(clen, I32).o(wlen, I32)
-                .run(raw, "msk_dsp_rle_all"))
-
-    def dsm_emit(S, offs, Ws, tab, choice, RUNS, lens, NS, codes, out, ooffs):
-        return (_Call().a(S, I32).a(offs, I32).a(Ws, I32).i(len(Ws)).a(tab, I32).a(choice, I32).a(RUNS, I32).i(len(RUNS))
-                .a(lens, I32).i(NS).a(codes, I32).o(out, U8).o(ooffs, I32).run(raw, "msk_dsm_emit"))
-
-    def dsm_verify(mem, end, woff, tn, raw_, roff, scratch):
-        return (_Call().a(mem, U8).i(end).a(woff, I32).a(tn, I32).i(len(woff)).a(raw_, U8).a(roff, I32)
-                .a(np.zeros(len(scratch), U8), U8).run(raw, "msk_dsm_verify"))
-
-    def dsh_emit(S, offs, Ws, tab, choice, RUNS, lens, NS, codes, hv, hl, tail, toff, out, ooffs):
-        hv = np.asarray(hv); assert len(hv) == 0 or (int(np.max(hv)) < 1 << 31 and int(np.min(hv)) >= 0)
-        return (_Call().a(S, I32).a(offs, I32).a(Ws, I32).i(len(Ws)).a(tab, I32).a(choice, I32).a(RUNS, I32)
-                .a(lens, I32).i(NS).a(codes, I32).a(hv, I32).a(hl, I32).a(tail, I32).a(toff, I32).o(out, U8).o(ooffs, I32)
-                .run(raw, "msk_dsh_emit"))
-
-    def dsh_verify(mem, end, woff, tn, want, wofs, RUNS, scratch, rb):
-        return (_Call().a(mem, U8).i(end).a(woff, I32).a(tn, I32).i(len(woff)).a(want, U8).a(wofs, I32).a(RUNS, I32)
-                .a(np.zeros(len(scratch), U8), U8).a(np.zeros(max(len(rb), 260), I32), I32).run(raw, "msk_dsh_verify"))
-
-    def cost_argmin_bb(indptr, cols, vals, LT, K, hint, new, cur, bj, acc):
-        return (_Call().a(indptr, I32).i(len(indptr) - 1).a(cols, I32).a(vals, I32).a(LT, U8).i(K).a(hint, I32).o(new, I32).o(cur, I32)
-                .a(np.zeros(max(len(bj), 1), I32), I32).a(np.zeros(K, I32), I32).run(raw, "msk_cost_argmin_dense"))   # (same answer as _bb; SIMD)
-    def d2_hufflens(counts, NS, K, limit, lens, work):
-        c = np.asarray(counts)
-        assert len(c) == 0 or (int(c.max()) < 1 << 30 and int(c.min()) >= 0)
-        return (_Call().a(c, I32).i(NS).i(K).i(limit).o(lens, U8).a(np.zeros(12 * NS, I32), I32).run(raw, "msk_d2_hufflens"))
-
-    def d2_verify(mem, end, woff, tn, raw_, roff, scratch):
-        return (_Call().a(mem, U8).i(end).a(woff, I32).a(tn, I32).i(len(woff)).a(raw_, U8).a(roff, I32)
-                .a(np.zeros(len(scratch), U8), U8).run(raw, "msk_d2_verify"))
-
-    def d2_assign(C, K0, NS, H, nr, lab, Lw, tmp):
-        return (_Call().a(C, F64).i(K0).i(NS).a(H, F64).i(nr).o(lab, I32).a(np.zeros(K0 * NS, F64), F64).a(np.zeros(NS, F64), F64)
-                .run(raw, "msk_d2_assign"))
-
-    def d2_merge(C, K0, NS, K, alive, lab, nlab, Mx, E, rmin, rarg, tmp):
-        return (_Call().o(C, F64).i(K0).i(NS).i(K).o(alive, I32).o(lab, I32).i(nlab).a(np.zeros(K0 * K0, F64), F64)
-                .a(np.zeros(K0, F64), F64).a(np.zeros(K0, F64), F64).a(np.zeros(K0, I32), I32).a(np.zeros(NS, F64), F64)
-                .run(raw, "msk_d2_merge"))
-    return dict(dsp_rle_all=dsp_rle_all, dsm_emit=dsm_emit, dsm_verify=dsm_verify, dsh_emit=dsh_emit, dsh_verify=dsh_verify,
-                cost_argmin_bb=cost_argmin_bb, d2_hufflens=d2_hufflens, d2_verify=d2_verify, d2_assign=d2_assign, d2_merge=d2_merge)
-
-
-def install_msh(raw, dual=False):
-    """mshb.kernels (and the xvb kernels it uses) -> C; dual: every call checked against numba / Python"""
-    from mshb import kernels as MK
-    from .. import kernels as XK
-    m, x = msh_kernels(raw), sprite_kernels(raw)
-    if dual:
-        try: MK.set_backend("numba")
-        except Exception: MK.set_backend("python")
-        mref = {n: getattr(MK, n) for n in MK.NAMES}; xref = {n: getattr(XK, n) for n in XK.NAMES}
-        m = {n: _dual("msk_" + n, mref[n], m[n], MSH_OUTS[n]) for n in MK.NAMES}
-        x = dual_sprite_kernels(xref, x)
-    MK.set_backend(m, x)
-    return MK
+if __name__ == "__main__":
+    print(build_native(force=True)); print(build_wasm(), os.path.getsize(WASM), "bytes")

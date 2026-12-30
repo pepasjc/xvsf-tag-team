@@ -1,0 +1,217 @@
+/* The command list: one string a fighter, by fighter number, then the rows every fighter has.
+ * The name comes first, then a move and its command in turn; an empty move ends the string.
+ *
+ * Move: '>' follows the row above without that mark; '+' uses one level of the hyper gauge.
+ * Command: digits are directions on the numeric keypad for a fighter facing right, a to c the
+ * punches and d to f the kicks (light, medium, heavy), p and k any of them (pp any two), [ ] a
+ * direction to hold first, capitals the condition.
+ * tests/test_scenario_commands.py plays every row on the pad. */
+
+static const char *const trn_commands[18] = {
+/* 0 */
+"WOLVERINE\0"
+"BERSERKER BARRAGE\0" "236p\0"
+"TORNADO CLAW\0" "623p\0"
+"DRILL CLAW\0" "AIR OK ANY DIRECTION b+d\0"
+"SLIDING CLAWS\0" "3c\0"
+"DIVE KICK\0" "AIR 2e\0"
+"+BERSERKER BARRAGE X\0" "236pp\0"
+"+WEAPON X\0" "623pp\0",
+/* 1 */
+"CYCLOPS\0"
+"OPTIC BLAST\0" "AIR OK 236p\0"
+"GENE SPLICE\0" "623p\0"
+"OPTIC SWEEP\0" "632p\0"
+"CYCLONE KICK\0" "214k\0"
+"RUNNING NECKBREAKER\0" "66 c+f\0"
+"RUNNING PUNCH\0" "66 a+d\0"
+"DOUBLE JUMP\0" "AIR 8\0"
+"DOWNWARD ATTACKS\0" "AIR 2b/c/d/e/f\0"
+"+MEGA OPTIC BLAST\0" "236pp\0"
+"+SUPER OPTIC BLAST\0" "AIR OK 632pp\0",
+/* 2 */
+"STORM\0"
+"WHIRLWIND\0" "AIR OK 236p\0"
+"TYPHOON\0" "AIR OK 214p\0"
+"LIGHTNING ATTACK\0" "AIR OK ANY DIRECTION b+d\0"
+"AIR DASH\0" "AIR ANY DIRECTION ppp\0"
+"FLIGHT\0" "AIR OK 214kk\0"
+"+LIGHTNING STORM\0" "AIR OK 236pp\0"
+"+ICE STORM\0" "214pp\0",
+/* 3 */
+"ROGUE\0"
+"REPEATING PUNCH\0" "AIR OK 236p\0"
+"RISING REPEATING PUNCH\0" "623p\0"
+"POWER DIVE\0" "623k\0"
+"POWER DRAIN\0" "AIR OK 214k\0"
+"> STOLEN MOVE\0" "236k\0"
+"> STOLEN FROM AKUMA\0" "AIR 236k\0"
+"DOWNWARD KICK\0" "AIR 2f\0"
+"+GOOD NIGHT SUGAR\0" "236pp\0"
+"+SHUN GOKU SATSU\0" "STOLEN FROM AKUMA aa6dc\0",
+/* 4 */
+"GAMBIT\0"
+"KINETIC CARD\0" "AIR OK 236p\0"
+"TRICK CARD\0" "214p\0"
+"CAJUN SLASH\0" "623p\0"
+"CAJUN STRIKE\0" "[2]8k\0"
+"CAJUN ESCAPE\0" "[2]8p\0"
+"+ROYAL FLUSH\0" "236pp\0",
+/* 5 */
+"SABRETOOTH\0"
+"BERSERKER CLAW\0" "236p\0"
+"WILD FANG\0" "63214p\0"
+"ARMED BIRDIE\0" "63214k\0"
+"+BERSERKER CLAW X\0" "236pp\0"
+"+WEAPON X\0" "623pp\0"
+"+HEAVY ARMED BIRDIE\0" "63214kk\0",
+/* 6 */
+"JUGGERNAUT\0"
+"EARTHQUAKE PUNCH\0" "632p\0"
+"JUGGERNAUT PUNCH\0" "41236p\0"
+"JUGGERNAUT BODY PRESS\0" "AIR OK 41236k\0"
+"JUGGERNAUT GRAB\0" "214k\0"
+"CYTTORAK POWER UP\0" "623pp\0"
+"LUNGING PUNCH\0" "6c\0"
+"+JUGGERNAUT HEAD CRUSH\0" "236pp\0",
+/* 7 */
+"MAGNETO\0"
+"E-M DISRUPTOR\0" "AIR OK 41236p\0"
+"HYPER GRAV\0" "AIR OK 63214k\0"
+"FORCE FIELD\0" "41236k\0"
+"MAGNETIC BLAST\0" "AIR 896p\0"
+"AIR DASH\0" "AIR ANY DIRECTION ppp\0"
+"FLIGHT\0" "AIR OK 214kk\0"
+"DOWNWARD KICK\0" "AIR 2d\0"
+"+MAGNETIC SHOCKWAVE\0" "236pp\0"
+"+MAGNETIC TEMPEST\0" "AIR OK 236kk\0",
+/* 8 */
+"APOCALYPSE\0",
+/* 9 */
+"RYU\0"
+"HADOKEN\0" "AIR OK 236p\0"
+"SHORYUKEN\0" "623p\0"
+"TATSUMAKI SENPUKYAKU\0" "AIR OK 214k\0"
+"COLLARBONE BREAKER\0" "6b\0"
+"SENPU KYAKU\0" "6e\0"
+"RISING KICKS\0" "AIR 8e/f\0"
+"+SHINKU HADOKEN\0" "AIR OK 236pp\0"
+"+SHINKU TATSUMAKI\0" "214kk\0",
+/* 10 */
+"KEN\0"
+"HADOKEN\0" "AIR OK 236p\0"
+"SHORYUKEN\0" "AIR OK 623p\0"
+"TATSUMAKI SENPUKYAKU\0" "AIR OK 214k\0"
+"INAZUMA KICK\0" "6e\0"
+"RISING KICKS\0" "AIR 8e/f\0"
+"+SHORYUREPPA\0" "236pp\0"
+"+SHINRYUKEN\0" "236kk\0",
+/* 11 */
+"CHUN-LI\0"
+"KIKOKEN\0" "41236p\0"
+"SEN'EN SHU\0" "63214k\0"
+"TENSHO KYAKU\0" "[2]8k\0"
+"HYAKURETSU KYAKU\0" "k RAPIDLY\0"
+"DOUBLE JUMP\0" "AIR 8\0"
+"FLIP KICK\0" "3f\0"
+"HEAD STOMP\0" "AIR 2e\0"
+"SIDE KICK\0" "AIR 6f\0"
+"+KIKOSHO\0" "236pp\0"
+"+SENRETSU KYAKU\0" "236kk\0"
+"+HAZAN TENSHO KYAKU\0" "214kk\0",
+/* 12 */
+"DHALSIM\0"
+"YOGA FIRE\0" "AIR OK 236p\0"
+"YOGA FLAME\0" "63214p\0"
+"YOGA BLAST\0" "63214k\0"
+"YOGA TELEPORT\0" "623ppp/kkk\0"
+"> BACKWARDS\0" "421ppp/kkk\0"
+"DRILL ZUTSUKI\0" "AIR 2c\0"
+"DRILL KICK\0" "AIR 2d/e/f\0"
+"+YOGA INFERNO\0" "236pp\0"
+"+YOGA STRIKE\0" "236kk\0",
+/* 13 */
+"ZANGIEF\0"
+"DOUBLE LARIAT\0" "AIR OK ppp\0"
+"QUICK DOUBLE LARIAT\0" "AIR OK kkk\0"
+"BANISHING FIST\0" "623p\0"
+"FLYING POWER BOMB\0" "41236k\0"
+"AERIAL RUSSIAN SLAM\0" "63214k\0"
+"SCREW PILEDRIVER\0" "AIR OK FULL TURN p\0"
+"FLYING HEADBUTT\0" "6b\0"
+"AIR HEADBUTT\0" "AIR 2/8b\0"
+"BODY ATTACK\0" "AIR 6c\0"
+"BODY PRESS\0" "AIR 2c\0"
+"KNEE DROP\0" "AIR 2e\0"
+"+FINAL ATOMIC BUSTER\0" "FULL TURN pp\0",
+/* 14 */
+"M.BISON\0"
+"PSYCHO SHOT\0" "41236p\0"
+"PSYCHO FIELD\0" "63214p\0"
+"DOUBLE KNEE PRESS\0" "AIR OK 41236k\0"
+"HEAD PRESS\0" "AIR OK [2]8k\0"
+"DEVIL REVERSE\0" "AIR OK [2]8p\0"
+"BISON WARP\0" "AIR OK 623pp/kk\0"
+"FLIGHT\0" "AIR OK 214kk\0"
+"+PSYCHO CRUSHER\0" "AIR OK 236pp\0"
+"+KNEE PRESS NIGHTMARE\0" "236kk\0",
+/* 15 */
+"AKUMA\0"
+"GOU HADOKEN\0" "236p\0"
+"ZANKUU HADOKEN\0" "AIR 236p\0"
+"GOU SHORYUKEN\0" "623p\0"
+"TATSUMAKI ZANKUKYAKU\0" "AIR OK 214k\0"
+"TENMA KUUJINKYAKU\0" "AIR 236k\0"
+"ASHURA SENKUU\0" "623ppp/kkk\0"
+"> BACKWARDS\0" "421ppp/kkk\0"
+"ZUGAI HASATSU\0" "6b\0"
+"SENPU KYAKU\0" "6e\0"
+"RISING KICKS\0" "AIR 8e/f\0"
+"+MESSATSU GOU SHORYU\0" "236pp\0"
+"+MESSATSU GOU HADOU\0" "214pp\0"
+"+TENMA GOU ZANKUU\0" "AIR 236pp\0"
+"+SHUN GOKU SATSU\0" "aa6dc\0",
+/* 16 */
+"CHARLIE\0"
+"SONIC BOOM\0" "[4]6p\0"
+"SOMERSAULT SHELL\0" "[2]8k\0"
+"MOONSAULT SLASH\0" "AIR 896k\0"
+"SPINNING BACK KNUCKLE\0" "6c\0"
+"STEP KICK\0" "4/6e\0"
+"SPIN KICK\0" "4/6f\0"
+"KNEE DROP\0" "AIR 2d\0"
+"+SONIC BREAK\0" "236pp\0"
+"+CROSSFIRE BLITZ\0" "236kk\0"
+"+SOMERSAULT JUSTICE\0" "214kk\0",
+/* 17 */
+"CAMMY\0"
+"CANNON SPIKE\0" "623k\0"
+"SPIRAL ARROW\0" "AIR OK 236k\0"
+"AXEL SPIN KNUCKLE\0" "236p\0"
+"HOOLIGAN COMBINATION\0" "214k\0"
+"CANNON REVENGE\0" "63214p\0"
+"CANNON STRIKE\0" "AIR 214k\0"
+"DOUBLE JUMP\0" "AIR 8\0"
+"+SPIN DRIVE SMASHER\0" "236kk\0"
+"+KILLER BEE ASSAULT\0" "AIR OK 214kk\0",
+};
+
+/* The first N_PARTNER rows (core.c) need a partner. A fighter has one of the rows for throws and one or none of
+ * those for throws in the air, and three can jump off the wall (s_who). The rest is for every fighter. */
+static const char trn_common[] =
+"TAG\0" "c+f\0"
+"+VARIABLE COUNTER\0" "GUARDING 412p/k\0"
+"+TEAM HYPER\0" "TWO LEVELS 236 c+f\0"
+"THROW\0" "CLOSE 4/6b/c\0"
+"THROW\0" "CLOSE 4/6b/c/f\0"
+"THROW\0" "CLOSE 4/6b/c/e/f\0"
+"AIR THROW\0" "CLOSE AIR 4/6b/c\0"
+"AIR THROW\0" "CLOSE AIR 4/6c\0"
+"AIR THROW\0" "CLOSE AIR 4/6b/c/e/f\0"
+"WALL JUMP\0" "AIR BY THE WALL 6\0"
+"ADVANCING GUARD\0" "GUARDING ppp\0"
+"RECOVERY ROLL\0" "FALLING 412p/k\0"
+"DASH\0" "66 OR ppp\0"
+"BACK DASH\0" "44 OR 4ppp\0"
+"SUPER JUMP\0" "28 OR kkk\0"
+"TAUNT\0" "SELECT\0";

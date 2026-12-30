@@ -66,6 +66,8 @@ def seal(secs):
     secs[:, 2248:2352] = _ecc(np.concatenate([body, p], axis=1), _Q_IDX)
 
 
+seal_py = seal                                   # kernels.install() puts the C version (xvk.c seal_sectors) in its place
+
 # A sector that a tool "sealed" (fix_sector) gets this pattern in its EDC/ECC area instead; Overlay.seal_marked()
 # computes the real codes for all of them in one vectorised pass at the end.
 SEAL_MARK = (hashlib.sha256(b"xvb deferred EDC/ECC").digest() * 9)[:280]
@@ -132,7 +134,6 @@ class Overlay:
     def new_bytes(self, first, count):
         return b"".join(bytes(self.dirty[s]) for s in range(first, first + count))
 
-    runs = spans                  # (builder/mshb, builder/mvcb web.py: runs=ov.runs(), read by xvb/web.py result_run)
 
     def chunks(self, block=1 << 22):
         """the bytes of the patched image, in order"""

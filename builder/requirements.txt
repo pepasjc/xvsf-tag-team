@@ -1,0 +1,3 @@
+# The patch builder (python builder/build.py --help).  wasmtime runs the compiled kernels; without it a C compiler (gcc) is needed.
+numpy>=1.26
+wasmtime>=30

@@ -1,14 +1,11 @@
-"""Game words in our blobs are stored as references to the user's own disc, not as bytes.
+"""Game words in our data are stored as references to the user's own disc, not as bytes.
 
 Where a rewritten routine keeps or moves some of the game's original instructions, the code we generate contains
-those words.  builder/data/blobs must not carry them, so every blob stores each such run as a reference
+those words.  builder/data must not carry them, so every record stores each such run as a reference
 ("copy N bytes from file F at offset O"), and the builder fills it in from the files it has just extracted from
 the user's disc image (which was checked by SHA-1 before).
 
-Encoded form of a bytes value inside a blob (pipeline._enc / _dec):
-
-    {"__bytes__": "<hex>"}                               no game words in it
-    {"__bref__": [seg, ...]}                             seg = "<hex>" (our bytes) or [file, offset, count]
+A record is a list of segments: "<hex>" (our bytes) or [file, offset, count].
 
 file is the path inside the disc ("SLUS_006.27", "P/P4/STAGE3.BIN"), offset/count in bytes.
 
@@ -16,7 +13,7 @@ Words of the game: two consecutive words (8 bytes, at any byte offset of our dat
 4-byte-aligned offset of a file of the original disc.  Trivial words: 0x00000000 (nop), 0xffffffff, 0x03e00008
 (jr ra) and the small integers 1..0xff.
 
-  * the RULE (what work/release12/optA_scan.py checks against every file of the original disc): no stored literal
+  * the RULE (what builder/record/optA_scan.py checks against every file of the original disc): no stored literal
     contains such a pair in which BOTH words are non-trivial (a nop or jr ra next to one instruction is one
     instruction, not a run);
   * the encoder (record time, encode()) is stricter: it starts a reference at every such pair unless BOTH words are
@@ -63,7 +60,7 @@ class Corpus:
     def __init__(self, files, first=(), cache_all=False):
         self.files = dict(files); self.cache_all = cache_all
         self.order = [n for n in first if n in self.files] + sorted(n for n in self.files if n not in first)
-        self._aligned = {}
+        self._aligned = {}; self._known = {}
 
     @classmethod
     def from_dir(cls, root, first=()):
@@ -85,9 +82,21 @@ class Corpus:
 
     def find(self, values):
         """values (u64 array) -> {value: [(file, byte offset), ...]} for every aligned occurrence (capped)"""
-        q = np.unique(np.asarray(values, np.uint64))
+        want = np.unique(np.asarray(values, np.uint64)); out = {}
+        q = np.array([v for v in want.tolist() if v not in self._known], np.uint64)
+        if len(q): self._known.update(dict.fromkeys(q.tolist(), ())); self._known.update(self._search(q))
+        for v in want.tolist():
+            if self._known[v]: out[v] = self._known[v]
+        return out
+
+    def prime(self, datas):
+        """one search over the files for all of `datas`: encode() of each is quick afterwards"""
+        ws = [_windows(d) for d in datas]
+        w = np.unique(np.concatenate(ws)) if ws else ()
+        if len(w): self.find(w[np.array([not _trivial(v) for v in w.tolist()], bool)])
+
+    def _search(self, q):
         out = {}
-        if not len(q): return out
         for name in self.order:
             w = self.aligned(name)
             if not len(w): continue
