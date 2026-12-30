@@ -124,6 +124,9 @@ On a machine with 8 MB of RAM (emulator option, MiSTer, modified console) the im
 Turning on 8 MB: "Enable 8MB RAM" in DuckStation or SwanStation, the 8 MB RAM option of the MiSTer PSX core, or a
 hardware RAM mod on a console. Beetle PSX has no 8 MB mode.
 
+Short stops of the whole picture on MiSTer: the PSX core halts the console while the SD card is late with disc data. The core's
+option "Pause when CD slow" set to Off prevents it.
+
 ## Input files
 
 The arcade ROM set `mvsc`, or one of its clones together with `mvsc`. All of them give the same image.

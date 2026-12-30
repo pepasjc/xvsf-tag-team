@@ -118,6 +118,9 @@ of 989. On 2 MB about one team in twenty has room for fewer. The partners show t
 Turning on 8 MB: "Enable 8MB RAM" in DuckStation or SwanStation, the 8 MB RAM option of the MiSTer PSX core, or a
 hardware RAM mod on a console.
 
+Short stops of the whole picture on MiSTer: the PSX core halts the console while the SD card is late with disc data. The core's
+option "Pause when CD slow" set to Off prevents it.
+
 ## Input files
 
 An arcade ROM set: `xmvsf` (Euro 961004), `xmvsfu` (USA 961023) or `xmvsfu1d`. The two US sets in split form need the zip of
