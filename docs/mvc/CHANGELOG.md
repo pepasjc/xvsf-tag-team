@@ -14,6 +14,8 @@ fixes for the bugs reported on 1.1.
 - **Arcade frames with TAG OFF**: 12,440 of the 14,442 animation steps the port cut are back with 8 MB, and on 2 MB when both
   sides take a special partner. On 2 MB with a second fighter it is 4,648 or 1,291, depending on the team. **ARCADE FRAMES**
   ON / OFF is in EX OPTIONS on 2 MB as well, with TAG OFF.
+- **CAMERA ZOOM** in EX OPTIONS, default OFF: ON brings back the original game's zoom on throws and strong hits. DYNAMIC MODE
+  in OPTION has to be ON too, as it is by default.
 - **TRAINING** has a new menu on START: dummy stance, CPU level, guard, throw escape and recovery roll, reversals with a chosen
   move, five recording slots, health and power, input display, damage, frame data, hitboxes, and shortcuts with SELECT for the
   position. [Overview](README.md#what-it-does). It earns no achievements any more; up to 1.1 the combo ones could be earned
@@ -37,6 +39,7 @@ fixes for the bugs reported on 1.1.
 <!-- BLOCK JP-MVC end -->
 - Fixed: unlocked achievements were lost after a failed card read, an interrupted write, a changed card, or when a mode was
   started before the card had answered (#40).
+- Fixed: a memory card that was put in after power-on was not found, so unlocks were not saved on it.
 - Fixed: the console could stop in a fight or after START at the end of a match, and with 8 MB at NOW LOADING after START to
   the next opponent (#40).
 - Fixed: with 8 MB the game stopped after a lost ARCADE fight, on the way back to the select screen (#38).

@@ -66,6 +66,8 @@ How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-t
     (achievements do not unlock while it is ON);
   - **TAG** ON / OFF: OFF plays by the original disc's rules, with a partner to call ([below](#tag-off));
   - **ARCADE FRAMES** ON / OFF: OFF shows the disc's own animations. On 2 MB the row is there with TAG OFF;
+  - **CAMERA ZOOM** OFF / ON (default OFF): ON brings back the original game's camera zoom on throws and strong hits, with
+    TAG ON and TAG OFF. DYNAMIC MODE in OPTION has to be ON too, as it is by default;
   - **8MB MODE** ON / OFF, only on a machine with 8 MB of RAM: OFF plays the 2 MB game from the next fight on, without a
     reset. The "8MB" next to the version on the main menu follows it.
 - Achievements built in: 75 achievements adapted from the RetroAchievements set by SherryBirkin, an
@@ -100,7 +102,7 @@ The two fighters on point have animation of the arcade game that the port cut, 1
 | 2 MB, a second fighter on either side | 4,648 or 1,291, depending on the team |
 
 A normal partner shows the disc's own animation, and so does a fight against Onslaught with a second fighter on 2 MB. The
-camera zoom on throws and strong hits (OPTION, DYNAMIC MODE) stays off, as in tag battles.
+camera zoom on throws and strong hits is off unless CAMERA ZOOM in EX OPTIONS is ON.
 
 ## Effects on 2 MB
 
