@@ -49,8 +49,8 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
   - SELECT + DOWN goes back to the start positions, SELECT + LEFT / RIGHT goes to a corner, SELECT + UP swaps sides. SELECT
     alone is the taunt.
   - The settings last until the console is reset. TRAINING earns no achievements.
-- **Command list**: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. LEFT and RIGHT go through the
-  fighters of the fight, UP and DOWN scroll.
+- **Command list**: START pauses a fight, SELECT opens the pause menu, and COMMAND LIST is its second row. In TRAINING it
+  is the first row of the menu. LEFT and RIGHT go through the fighters of the fight, UP and DOWN scroll.
 - **START after a won match** skips the win quote and the map and loads the next fight (Arcade), or goes back to
   the select screen sooner (Versus). Opponents, stages, scores and the ending are the same as without it. "PRESS
   START BUTTON TO SHORT CUT" blinks after a win.

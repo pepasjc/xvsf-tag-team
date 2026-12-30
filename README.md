@@ -20,7 +20,8 @@ How it was made (memory layout, speed work and the hardest bugs): **[Making of t
   games that the original discs lack, on 2 MB too.
 - **TRAINING** has a new menu on START: dummy behaviour, reversals, five recording slots, input display, damage, frame
   data and hitboxes.
-- **Command list** of every fighter: TRIANGLE while a fight is paused, or the first row of the TRAINING menu.
+- **Command list** of every fighter: a new row in the pause menu (START, then SELECT), and the first row of the TRAINING
+  menu.
 - **Achievements** show as one strip under the life bars: a cup, the title and the points.
 <!-- BLOCK QR-SYNC begin -->
 - **Achievement sync**: SQUARE on the ACHIEVEMENTS page shows a QR code. A phone that reads it opens pepasoft.com, where

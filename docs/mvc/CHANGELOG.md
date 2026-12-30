@@ -20,8 +20,8 @@ fixes for the bugs reported on 1.1.
   move, five recording slots, health and power, input display, damage, frame data, hitboxes, and shortcuts with SELECT for the
   position. [Overview](README.md#what-it-does). It earns no achievements any more; up to 1.1 the combo ones could be earned
   there.
-- **Command list** of every fighter: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. SELECT in the
-  pause still opens the game's own choices.
+- **Command list** of every fighter: a new row in the pause menu (START, then SELECT), between CONTINUE and KEY CONFIG, and
+  the first row of the TRAINING menu. The PAUSE screen now says SELECT: MENU.
 - **Loading** on 2 MB: 9.9 s instead of 17.2 s for a VERSUS fight. (SwanStation, real CD timing.)
 - **Fewer slowdowns** on 2 MB: every fighter uses the sprite codec DSM5. A scene with hypers from both sides runs at 58 frames
   per second on average and 54 in its slowest second (1.1: 54 and 47). It is still not 60 everywhere.

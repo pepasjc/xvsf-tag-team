@@ -17,8 +17,8 @@ fixes for the bugs reported on 1.2.
   recording slots, health and power, input display, damage, frame data, hitboxes, and shortcuts with SELECT for the position.
   [Overview](README.md#what-it-does). It earns no achievements any more; up to 1.2 the combo ones could be earned there. The dummy
   has no partner, so the second pick, whose cursor was missing (#36), is gone.
-- **Command list** of every fighter: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. SELECT in the
-  pause still opens the game's own choices.
+- **Command list** of every fighter: a new row in the pause menu (START, then SELECT), between CONTINUE and KEY CONFIG, and
+  the first row of the TRAINING menu. The PAUSE screen now says SELECT: MENU.
 - **Hyper-finish name calls on 2 MB**: after a KO by a hyper combo the announcer calls the hyper's name again. Silent on 2 MB
   since 1.0. Exceptions are listed in the [README](README.md#what-it-does).
 - **Loading** on 2 MB: 8.3 s instead of 14.4 s for a VERSUS fight, 7.3 s instead of 13.5 s for a rematch. (SwanStation, real CD

@@ -57,8 +57,8 @@ How to build the image: [README](../../README.md#how-to-patch). Other pages: [ch
   - SELECT + DOWN goes back to the start positions, SELECT + LEFT / RIGHT puts the dummy at the wall, SELECT + UP swaps
     sides. SELECT alone is the taunt.
   - The settings last until the console is reset. TRAINING earns no achievements.
-- **Command list**: TRIANGLE while a fight is paused, or the first row of the TRAINING menu. LEFT and RIGHT go through the
-  fighters of the fight, UP and DOWN scroll.
+- **Command list**: START pauses a fight, SELECT opens the pause menu, and COMMAND LIST is its second row. In TRAINING it
+  is the first row of the menu. LEFT and RIGHT go through the fighters of the fight, UP and DOWN scroll.
 - **RANDOM stage** on the VERSUS stage select, one step past the last stage (a "?" picture): a new stage for every
   fight.
   **Random character**: hold START on the character select, release to stop, then confirm. Secret
