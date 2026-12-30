@@ -12,7 +12,7 @@ How it was made (memory layout, speed work and the hardest bugs): **[Making of t
 
 ## New in 2.0
 
-[2.0 trailer](@@URL_TRAILER_20@@)
+[2.0 trailer](https://youtu.be/ljlEGvGPxos)
 
 - **One disc image per game**, for consoles with 2 MB and with 8 MB of RAM. With 8 MB, EX OPTIONS has a row **8MB MODE**:
   OFF plays the 2 MB game from the next fight on, without a reset.
