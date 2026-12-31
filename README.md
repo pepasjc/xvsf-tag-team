@@ -126,7 +126,8 @@ Convert a `.chd` back first: `chdman extractcd -i game.chd -o game.cue`. Other v
 
 ### Web patcher
 
-Open **<https://pepasjc.github.io/xvsf-tag-team/>** in a desktop browser (Chrome or Edge). The page is available
+Open **<https://pepasoft.com/games/xvsf/builder/>** in a desktop browser (Chrome or Edge).
+It builds all three games. The same page is at <https://pepasjc.github.io/xvsf-tag-team/>. It is available
 in English and Brazilian Portuguese.
 
 1. Choose your `.bin`.

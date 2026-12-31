@@ -9,7 +9,7 @@ mode; in Arcade and Versus the partner is a special partner (assist) only. This 
 match a 2-on-2 tag battle with four different, complete characters plus a special partner, on a stock 2 MB
 PlayStation. The same disc image uses 8 MB of RAM where a machine has it.
 
-How to build the image: the web patcher at <https://pepasjc.github.io/xvsf-tag-team/> or the command line, see the
+How to build the image: the web patcher at <https://pepasoft.com/games/mvc/builder/> or the command line, see the
 [README](../../README.md#how-to-patch). Other pages: [changelog](CHANGELOG.md),
 [achievements](achievements.md), [ARCADE BALANCE](balance.md), [how the patch works](architecture.md),
 [engine reference](engine.md). How it was made: [Making of the Tag Team Hacks](https://youtu.be/MMOk-eOUVok).
