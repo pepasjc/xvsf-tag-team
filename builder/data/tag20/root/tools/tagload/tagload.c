@@ -587,6 +587,10 @@ SEC(".ramb") void bossprep(int stage, s16 *list, int unused, u8 *heap)
 {
     s16 *ids = IDS;
     int k;
+#ifdef TAGFRAMES
+    *(volatile u32 *)0x801fd004u = 0;               /* TAG OFF's tile cache (tools/solo.py CACHE + 4) off: the files of this battle go
+                                                       over the tiles of the last one.  A battle with a plan: solo.py redirect() */
+#endif
     /* new loader: boss = P2 main only (its "partner" is the boss id again = no list entry), a normal
      * player side, and the fixed layout must end below the ending renderer's buffers */
 #ifdef BOSSP1

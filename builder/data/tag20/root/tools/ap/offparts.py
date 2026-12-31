@@ -21,6 +21,7 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / "common/dsp"), str(ROOT / "tools")]
 import afcore  # noqa: E402
 import afparts  # noqa: E402
+import aplib  # noqa: E402
 
 FIGHTERS = 0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 17
 LESS = {0: (23,), 1: (23,), 2: (23,), 6: (28, 56, 85, 115, 132, 152, 174)}     # KB, tools/tagoff.py check()
@@ -83,7 +84,7 @@ def pack(c, raw, ap8, packed=None):
             word, = struct.unpack_from("<H", code, blob + rec + 2)
             struct.pack_into("<H", code, blob + rec + 2, word & 0xF000 | frame)
         return bytes(code), packed + ap8[40:40 + 4 * count]
-    data, _ = solopack.compact(code, ap8, packed, len(NSP(str(files / f"A/A0/SP_PL{c:02X}.NSP")).sec[3]))
+    data, _ = solopack.compact(code, ap8, packed, len(NSP(str(files / f"A/A0/SP_PL{c:02X}.NSP")).sec[3]), aplib.borrowed(files, c))
     return bytes(code), bytes(data)
 
 

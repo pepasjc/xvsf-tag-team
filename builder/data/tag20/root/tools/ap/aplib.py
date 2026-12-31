@@ -26,6 +26,28 @@ KEEP_STOCK = {            # measured with work/ap/rate_mv.py + bk_bisect2.py (4 
     7: [(1, 6), (3, 0), (10, 2), (5, 0), (14, 8), (23, 17)],             # Magneto super jump, hcb/hcf, rdp, qcf+KK and rdp supers
 }
 
+# Rogue's animations whose frame ids name places in the OPPONENT's sprite file, {opponent: [(group, index)]}: what she shoots after POWER DRAIN (Ryu's
+# Hadouken, Dhalsim's fire ...).  They are never restored (FOREIGN), and the opponent's files keep the frames they name (borrowed()).  A frame of another
+# file, or one whose room was used again, is rubbish; with a size no VRAM page has room for, the game draws it again for ever (0x8005a574 -> 0x8005883c).
+BORROWED = {1: [(22, 29)], 2: [(21, 10), (21, 11)], 6: [(21, 18)], 7: [(21, 19), (21, 20), (21, 21)], 9: [(21, 6), (21, 7)], 11: [(21, 8), (21, 9)],
+            12: [(21, 16), (21, 17)], 14: [(21, 12), (21, 13)], 15: [(21, 14), (21, 15)], 16: [(21, 2), (21, 3), (21, 4), (21, 5)]}
+ROGUE, ROGUE_BLOB = 3, 0x6760                                    # her number, the place of the animation data in P/P0/PL03_10.BIN
+FOREIGN = {ROGUE: [a for v in BORROWED.values() for a in v] + [(21, 23), (21, 24)]}         # (the last two: ids of no file, nothing starts them)
+
+
+def borrowed(ps1, ch):
+    """frame ids (words of the frame table) in ch's sprite file that Rogue's overlay names; ps1: directory with the disc's files"""
+    if ch not in BORROWED: return set()
+    with open(os.path.join(ps1, "P", "P0", f"PL{ROGUE:02X}_10.BIN"), "rb") as f: b = f.read()
+    tables, records, frames, _ = struct.unpack_from("<4I", b, ROGUE_BLOB); out = set()
+    u16 = lambda a: struct.unpack_from("<H", b, a)[0]
+    for k, j in BORROWED[ch]:
+        a = ROGUE_BLOB + records + u16(ROGUE_BLOB + tables + u16(ROGUE_BLOB + tables + 2 * k) + 2 * j)
+        while True:
+            out.add(struct.unpack_from("<I", b, ROGUE_BLOB + frames + 4 * (u16(a + 2) & 0xfff))[0]); a += 4
+            if u16(a - 2) >> 15: break
+    return out
+
 
 def s16(v): return v - 65536 if v & 0x8000 else v
 def s8(v): return v - 256 if v & 0x80 else v
@@ -361,18 +383,17 @@ def build_reclaimed(ctx, ch, **kw):
         extra |= stay
 
 
-def retired(pb, n, gr, going, kept_groups):
+def retired(pb, n, gr, going, kept_groups, names=()):
     """-> (offsets of the part groups, tiles) that only the records `going` show; everything a remaining record, a direct
-    animation (frame id outside the table) or the prefetch hint of a remaining frame names stays"""
+    animation (frame id outside the table), the prefetch hint of a remaining frame or another fighter (names: borrowed()) names stays"""
     first, last = pb.B + pb.h[1], pb.B + pb.h[2]
     ids = [pb.frameid(i) for i in range(pb.nframes())]
     outside = pb.P[:last] + pb.P[pb.B + pb.h[3]:]
     live = {pb.u16(a + 2) & 0xfff for a in range(first, last - 3, 4) if a not in going}
     live |= {i for i, v in enumerate(ids) if struct.pack("<I", v) in outside}
     groups = set(gr) - {v & 0xffff for v in ids} | kept_groups
-    for i in live:
-        if i >= len(ids): continue
-        v = ids[i]; groups.add(v & 0xffff)
+    for v in {ids[i] for i in live if i < len(ids)} | set(names):
+        groups.add(v & 0xffff)
         if (v >> 16) + 6 <= len(n.sec[3]): groups.add(struct.unpack_from("<H", n.sec[3], (v >> 16) + 4)[0])
     tiles = {q.tile for lo in groups & set(gr) for q in gr[lo]} | set(range(len(n.tiles))) - {q.tile for g in gr.values() for q in g}
     return sorted(set(gr) - groups), sorted(set(range(len(n.tiles))) - tiles)
@@ -538,6 +559,7 @@ def build(ctx, ch, merge=False, extra=None, extra_first=False, keep_addrs=None, 
         ag = ctx.arc_groups(ctx.be32(ctx.chtab + 4 * ch)); pg = pb.groups()
         for (k, j) in KEEP_STOCK[ch]:
             if k < len(pg) and j < len(pg[k]) and ag[k][j] is not None: keep.update(r.addr for r in pb.walk(pg[k][j]))
+    for k, j in FOREIGN.get(ch, ()): keep.update(r.addr for r in pb.walk(pb.groups()[k][j]))
     budget = 0
     # shared VRAM slots (layout byte 3 = index into the set's slot table): restored frames of shared-slot records get new
     # indices above the stock ones; the loader must install a 255-entry table for the set (SPEC.md section 11)
@@ -559,7 +581,7 @@ def build(ctx, ch, merge=False, extra=None, extra_first=False, keep_addrs=None, 
         def arcade(s):
             if s in kept: return group(kept[s][0])
             return [(0, known.get(k, k)) for k in blocks(s)] + [(1, -s, sum(len(enc_part(0, 0, *q[4:])) for q in ctx.arc_parts(s)))]
-        dead, stale = retired(pb, n, gr, going, set())
+        names = borrowed(ctx.ps1, ch); dead, stale = retired(pb, n, gr, going, set(), names)
         always = {(0, t) for t in range(len(n.tiles)) if t not in stale} | {e for lo in gr if lo not in dead for e in group(lo)[-1:]}
         scripts = []; cur = []
         for x, y in al:
@@ -569,7 +591,7 @@ def build(ctx, ch, merge=False, extra=None, extra_first=False, keep_addrs=None, 
                 if part: scripts.append((part, len(part), {e for s, v, a in part for e in arcade(s)}, {e for s, v, a in part for e in stock(v)}))
         for i in affordable([v[1:] for v in scripts], always):
             for s, v, a in scripts[i][0]: keep.add(a); going.pop(a, None)
-        dead, stale = retired(pb, n, gr, going, {kept[s][0] for s in going.values() if s in kept}); stale = set(stale)
+        dead, stale = retired(pb, n, gr, going, {kept[s][0] for s in going.values() if s in kept}, names); stale = set(stale)
         frames = {s: [(((c,), "", nx, ny), lo, x, y) for c, nx, ny, lo, x, y in ctx.arc_parts(s)] for s in sorted(set(going.values()) - set(kept))}
         if merge: join_blocks(frames, {k for k, t in tilemap.items() if t not in stale})
         joined = {s: [(*k, lo, x, y) for k, lo, x, y in v] for s, v in frames.items()}

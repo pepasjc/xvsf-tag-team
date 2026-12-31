@@ -298,6 +298,10 @@ int rc_rd(int idx, void *dst)
             if (e->size && e->msf == msf && (e->size == size || ((e->size & BLK) && (r2k(size) <= nb(e) || !e->own)))) {
                 const u32 *s = (const u32 *)e->base;
                 u32 *d = (u32 *)dst, i, sum = 0, all = r2k(nb(e)) / 4, m = r2k(size) / 4 < all ? r2k(size) / 4 : all;
+                /* the module's own copy: checked before this code is written over.  It is stored before the select's
+                 * engine has ended (ap8r.c r8_prefetch), which can still write there; the next battle but one then
+                 * ran into the wrong words and stopped (console, 2.0) */
+                if (d == (u32 *)MODA && wsum(s, r2k(nb(e))) != e->sum) { e->size = 0; R->bad++; break; }
                 for (i = 0; i < m; i++) { u32 w = s[i]; d[i] = w; sum += w; }
                 for (; i < all; i++) sum += s[i];
                 if (sum == e->sum) {

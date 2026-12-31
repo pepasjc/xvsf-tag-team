@@ -4,7 +4,8 @@ import itertools
 import struct
 
 
-def compact(code, patch, packed, stock_size):
+def compact(code, patch, packed, stock_size, names=()):
+    """names: frame ids another fighter's overlay uses in this sprite file (tools/ap/aplib.py borrowed()); their records stay"""
     _, _c, blob, old, count, _ = struct.unpack_from("<6I", patch)
     _, start, end, last = struct.unpack_from("<4I", code, blob)
     assert last - end == old * 4
@@ -32,6 +33,8 @@ def compact(code, patch, packed, stock_size):
     outside = code[: blob + end] + code[blob + last :]
     live = {table[k] >> 16 for k in used if k < old}
     live.update(v >> 16 for v in table[:old] if struct.pack("<I", v) in outside)
+    live.update(v >> 16 for v in names)
+    assert {v >> 16 for v in names} <= headers
     pairs = {h: struct.unpack_from("<HH", s, h) for h in headers}
     layouts = {x for x, y in pairs.values()}
     masks = {y for x, y in pairs.values()} - {0}
@@ -115,7 +118,26 @@ def compact(code, patch, packed, stock_size):
         at -= v & paired
         assert out[p + at : p + at + len(piece)] == piece
     verify_frames(code, patch, packed, out, records, table)
+    verify_names(packed, out, names)
     return out, [(p + moved[x], len(pieces[x])) for x in offsets if moved[x] >= base + len(frames)]
+
+
+def verify_names(packed, result, names):
+    """The frames another fighter's overlay names: same record, layout and parts, all in their old places."""
+    import nsp
+
+    original, frames = (b[struct.unpack_from("<I", b, 12)[0] :] for b in (packed, result))
+    for v in names:
+        h, pos, length = v >> 16, 16 + (v & 65535), 4
+        while True:
+            part = nsp.parse_part(packed, pos)
+            assert packed[pos : pos + part.size] == result[pos : pos + part.size], hex(v)
+            pos += part.size
+            length += 1
+            if part.flags & 128:
+                break
+        a = struct.unpack_from("<H", original, h)[0]
+        assert original[h : h + 6] == frames[h : h + 6] and original[a : a + length] == frames[a : a + length], hex(v)
 
 
 def verify_frames(code, patch, packed, result, records, table):

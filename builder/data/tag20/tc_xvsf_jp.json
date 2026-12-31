@@ -56,7 +56,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -102,6 +102,143 @@
 },
 "stdout": "",
 "tool": "objcopy"
+},
+"0c5ad506b8b44c6503cc6077f62ecc1f2d779a09": {
+"outs": {
+"6": null
+},
+"port": [
+{
+"k": "place",
+"to": 2147571204,
+"us": 2147571204
+},
+{
+"k": "place",
+"to": 2147575420,
+"us": 2147575420
+},
+{
+"k": "place",
+"to": 2147575972,
+"us": 2147575972
+},
+{
+"k": "place",
+"to": 2147576780,
+"us": 2147576780
+},
+{
+"k": "place",
+"to": 2147578312,
+"us": 2147578312
+},
+{
+"k": "place",
+"to": 2147578704,
+"us": 2147578704
+},
+{
+"k": "place",
+"to": 2147578808,
+"us": 2147578808
+},
+{
+"k": "place",
+"to": 2148070408,
+"us": 2148070608
+},
+{
+"data": "cdfe74f6ae720ad77761841c06eb499452356ae6",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 144,
+"to": 2147571204,
+"us": 2147571204
+},
+{
+"data": "5bf5a75630dde9e140ec240097102e288967576a",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 128,
+"to": 2147575420,
+"us": 2147575420
+},
+{
+"data": "a1777760d27243b9b72b2509fa794cdb199fe1b9",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 408,
+"to": 2147575972,
+"us": 2147575972
+},
+{
+"data": "46503f155d2c2630208e2c4644a3b337f666c601",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 224,
+"to": 2147576780,
+"us": 2147576780
+},
+{
+"data": "17f18dc384a4f534307bc494e45f654a3598e31d",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 384,
+"to": 2147578312,
+"us": 2147578312
+},
+{
+"data": "379c8efb8882d6202b404c85a24468c8bfcb81bf",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 12,
+"to": 2147578704,
+"us": 2147578704
+},
+{
+"data": "9d577b2317132a64bbd2136433dde2f5632d0fcc",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 528,
+"to": 2147578808,
+"us": 2147578808
+},
+{
+"data": "d2b0d19c84a9229dad210ec12669d9620957a484",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 104,
+"to": 2148070408,
+"us": 2148070608
+},
+{
+"data": "db356bcd46830e07779c0f4a829377e3c63e162c",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 1428,
+"to": 2149573228,
+"us": 2149573228
+},
+{
+"data": "180acfd7cb8802a8113a785ed71955fef0e328c5",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 1344,
+"to": 2149573228,
+"us": 2149573228
+},
+{
+"data": "a73205544cc4d513f54ada003423ee773ec75803",
+"elf": "tagload.elf",
+"k": "piece",
+"size": 2036,
+"to": 2149574660,
+"us": 2149574660
+}
+],
+"stdout": "",
+"tool": "ld"
 },
 "0dfe53b5497e3074b4e3bae417129c432fb4c204": {
 "outs": {},
@@ -149,17 +286,17 @@
 "stdout": "",
 "tool": "objcopy"
 },
+"124921a3148a3c03281275c33d6cffe6346ec32b": {
+"outs": {
+"6": "17f18dc384a4f534307bc494e45f654a3598e31d"
+},
+"stdout": "",
+"tool": "objcopy"
+},
 "1292b5df49d11e48eec10768bfc5f64e7b8dec22": {
 "outs": {},
 "stdout": "\nwd.o:     file format elf32-littlemips\n\nSections:\nIdx Name          Size      VMA       LMA       File off  Algn\n  0 .text         00000000  00000000  00000000  00000034  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n  1 .data         00000000  00000000  00000000  00000034  2**0\n                  CONTENTS, ALLOC, LOAD, DATA\n  2 .bss          00000000  00000000  00000000  00000034  2**0\n                  ALLOC\n  3 .reginfo      00000018  00000000  00000000  00000034  2**2\n                  CONTENTS, READONLY, LINK_ONCE_SAME_SIZE\n  4 .MIPS.abiflags 00000018  00000000  00000000  00000050  2**3\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA, LINK_ONCE_SAME_SIZE\n  5 .pdr          00000000  00000000  00000000  00000068  2**2\n                  CONTENTS, READONLY\n  6 .mdebug.abi32 00000000  00000000  00000000  00000068  2**0\n                  CONTENTS, READONLY\n  7 .rodata.ach_wd_n 00000004  00000000  00000000  00000068  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n  8 .rodata.ach_wd_tab 00000048  00000000  00000000  0000006c  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, DATA\n  9 .comment      00000013  00000000  00000000  000000b4  2**0\n                  CONTENTS, READONLY\n 10 .gnu.attributes 00000010  00000000  00000000  000000c7  2**0\n                  CONTENTS, READONLY\n",
 "tool": "objdump"
-},
-"13509f8b6bb74d4dad86f3eeec650dd80ec16717": {
-"outs": {
-"6": "9d520fcf5ab05249619cb208a79db57c98af04a8"
-},
-"stdout": "",
-"tool": "objcopy"
 },
 "14e3f9f383c108cccbf6305a3ea6802b54ffe46b": {
 "outs": {
@@ -237,11 +374,6 @@
 "stdout": "\nstart.o:     file format elf32-littlemips\n\nSections:\nIdx Name          Size      VMA       LMA       File off  Algn\n  0 .text         00000060  00000000  00000000  00000034  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n  1 .data         00000000  00000000  00000000  00000094  2**0\n                  CONTENTS, ALLOC, LOAD, DATA\n  2 .bss          00000000  00000000  00000000  00000094  2**0\n                  ALLOC\n  3 .reginfo      00000018  00000000  00000000  00000094  2**2\n                  CONTENTS, READONLY, LINK_ONCE_SAME_SIZE\n  4 .MIPS.abiflags 00000018  00000000  00000000  000000b0  2**3\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA, LINK_ONCE_SAME_SIZE\n  5 .pdr          00000000  00000000  00000000  000000c8  2**2\n                  CONTENTS, READONLY\n  6 .text.entry   00000020  00000000  00000000  000000c8  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n  7 .gnu.attributes 00000010  00000000  00000000  000000e8  2**0\n                  CONTENTS, READONLY\n",
 "tool": "objdump"
 },
-"1be890d8a29bdfd74bca9c8898a79694cdc9a5c0": {
-"outs": {},
-"stdout": "ffffffff80010d68 A SPUIO\nffffffff80011668 A SPUWRITE\nffffffff800116c8 A SPUADDR\nffffffff80011720 A SPUWAIT\nffffffff80012880 A CDSYNC\nffffffff800128d8 A CDREADYCB\nffffffff80012a28 A CDCONTROLF\nffffffff80012cb8 A CDGETSECTOR\nffffffff80012d3c A INTTOPOS\nffffffff80012e40 A POSTOINT\nffffffff80013e38 A CDFLUSH\nffffffff80015604 T tfload\nffffffff80015694 T e_end\nffffffff8001667c T stockpath\nffffffff800166d4 T dirent\nffffffff800166dc T bossdirent\nffffffff800166e4 T bk\nffffffff800166f8 T apo_ptr\nffffffff800166fc T f_end\nffffffff800168a4 T hook\nffffffff80016a3c T d_end\nffffffff80016bcc T dirload\nffffffff80016cac T c_end\nffffffff800171c8 T glue\nffffffff800171d0 T effglue\nffffffff800171d8 T flushcache\nffffffff8001720c T varload\nffffffff8001728c T effhook\nffffffff80017348 T a_end\nffffffff80017350 D tl_dbg\nffffffff800173b8 T isboss\nffffffff80017404 T load_one\nffffffff800175c8 T b_end\nffffffff8004e884 A XATICK\nffffffff8008f4d0 T bossfin\nffffffff8008f538 T g_end\nffffffff801fe26c T bplan\nffffffff801fe26c T plan\nffffffff801fe2f4 T apoent\nffffffff801fe390 T needb\nffffffff801fe410 T bossswap\nffffffff801fe494 T search\nffffffff801fe4ac T bossdone\nffffffff801fe4d4 T apofont\nffffffff801fe554 T bossprep\nffffffff801fe6b4 T top\nffffffff801fe6e0 T bcd\nffffffff801fe704 T tf_val\nffffffff801fe78c T effplan\nffffffff801fe7a0 T ramb_end\nffffffff801fe800 T ram_end\nffffffff801fe808 T dfr_hook\nffffffff801fe808 t k0\nffffffff801fe820 t k1\nffffffff801fe838 t k2\nffffffff801fe850 t dfr_s0\nffffffff801fe874 t dfr_s1\nffffffff801fe89c t dfr_s2\nffffffff801fe8b8 t hooks\nffffffff801fe910 T dfr_ready\nffffffff801fea24 T dfr_step\nffffffff801fecc8 T dfr_gate\nffffffff801feda8 T dspr\nffffffff801feff4 T dfr_n\nffffffff801feff8 T ram2_end\n",
-"tool": "nm"
-},
 "1cbd632ff53a6ec4edfba53b14cf610920d26922": {
 "outs": {
 "9": null
@@ -281,48 +413,8 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
-}
-],
-"stdout": "",
-"tool": "ld"
-},
-"219f639c673d85fc9e2d9c4cbf26e704a11afc47": {
-"outs": {
-"4": null
-},
-"port": [
-{
-"k": "place",
-"to": 2147838668,
-"us": 2147838868
-},
-{
-"k": "place",
-"to": 2147844424,
-"us": 2147843452
-},
-{
-"k": "place",
-"to": 2147845000,
-"us": 2147844028
-},
-{
-"data": "e3bfa6099eb47814f013221dc1252d05920a9443",
-"elf": "xvex.elf",
-"k": "piece",
-"size": 2624,
-"to": 2147838668,
-"us": 2147838868
-},
-{
-"data": "9d520fcf5ab05249619cb208a79db57c98af04a8",
-"elf": "xvex.elf",
-"k": "piece",
-"size": 412,
-"to": 2147844424,
-"us": 2147843452
 }
 ],
 "stdout": "",
@@ -364,13 +456,6 @@
 "24720485dd1e14acb53719832385d5db6a684a54": {
 "outs": {
 "6": "096aff8b13c19335202b4012261e28ad86dff991"
-},
-"stdout": "",
-"tool": "objcopy"
-},
-"24dcda210da9b82382149af0fadc5cffbff9daff": {
-"outs": {
-"6": "9d577b2317132a64bbd2136433dde2f5632d0fcc"
 },
 "stdout": "",
 "tool": "objcopy"
@@ -429,6 +514,13 @@
 "stdout": "",
 "tool": "ld"
 },
+"2a84ee6883f7748fef1f9b804bb4b81d47a1c0e0": {
+"outs": {
+"6": "a1777760d27243b9b72b2509fa794cdb199fe1b9"
+},
+"stdout": "",
+"tool": "objcopy"
+},
 "2aa387da3548a61dc5f527163e4691e25110c0eb": {
 "outs": {
 "6": "c2b26714fac28ce1a78635de50a1487bf44aa418"
@@ -442,6 +534,18 @@
 },
 "stdout": "",
 "tool": "objcopy"
+},
+"2af150c6b7626d6faa3c9eafa05d53fbfa34998d": {
+"outs": {
+"6": "180acfd7cb8802a8113a785ed71955fef0e328c5"
+},
+"stdout": "",
+"tool": "objcopy"
+},
+"2afc2f92cb3e10b909bfe18801de4dd658a5beba": {
+"outs": {},
+"stdout": "ffffffff80007880 A __base\nffffffff80007f6c B arcbal\nffffffff80007db8 T bal_optdraw\nffffffff80007e98 T bal_optinput\nffffffff80007f4c r notice\nffffffff80007880 T skip_entry\nffffffff80007f70 B V\n",
+"tool": "nm"
 },
 "2afd6c028b50407b362ab65ef44ab49d4c69e419": {
 "outs": {
@@ -561,6 +665,13 @@
 "outs": {},
 "stdout": "ffffffff8001456c R __bss_start\nffffffff8001456c R _edata\nffffffff8001456c R _end\nffffffff8001456c R _fbss\nffffffff8001456c N _fdata\nffffffff800134bc T _ftext\nffffffff8001c560 r _gp\nffffffff800134bc t body\nffffffff8001356c t bodyend\nffffffff80013528 t cmp\nffffffff800221a1 a COM\nffffffff8001357c a end\nffffffff80013e38 a FLUSH\nffffffff80013560 t keep\nffffffff80013550 t late\n0000003c a LIMIT\n000003c0 a LONG\nffffffff8001369c a OUT\nffffffff80023064 a POLLS\nffffffff800134f0 t run\n000000f0 a SEEK\nffffffff80013568 t since\n44040580 a SLOW\n",
 "tool": "nm"
+},
+"38c49c31dbaa5cd5f56edc664665aa5bde987a99": {
+"outs": {
+"6": "db356bcd46830e07779c0f4a829377e3c63e162c"
+},
+"stdout": "",
+"tool": "objcopy"
 },
 "3b84f59d75f8d956e1b48d043de3ef99f5f403f4": {
 "outs": {
@@ -719,6 +830,13 @@
 "stdout": "",
 "tool": "objcopy"
 },
+"3e6a8688be25791cc1eca2e94f8f708de4a73474": {
+"outs": {
+"14": null
+},
+"stdout": "",
+"tool": "gcc"
+},
 "3f89499c13692f515113e5edc8406b7e233b6141": {
 "outs": {
 "6": null
@@ -735,7 +853,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -805,6 +923,13 @@
 "stdout": "ffffffff80010060 t check\nffffffff80010000 t entry\nffffffff80010028 t find\nffffffff80010080 t found\nffffffff80010684 t g2done\nffffffff80010204 t g2found\nffffffff800100bc t g2get\nffffffff80010230 t g2miss\nffffffff800106d8 t g2out\nffffffff800103d8 t g2part\nffffffff800100f0 t g2pc\nffffffff80010800 t G2RAM\nffffffff8001071c t g2rec\nffffffff80010168 t g2scan\nffffffff8001070c t g2stock\nffffffff800103a8 t g3common\nffffffff800103b0 t g3head\nffffffff8001038c t g4direct\nffffffff80010678 t g4fresh\nffffffff8001035c t g4header\nffffffff800104bc t g4tile\nffffffff8001005c t left\nffffffff80010084 t lookup\n",
 "tool": "nm"
 },
+"44ccc1dbf906a3d4dad3b4bf577ad7861ed5ac4d": {
+"outs": {
+"6": "d2b0d19c84a9229dad210ec12669d9620957a484"
+},
+"stdout": "",
+"tool": "objcopy"
+},
 "4544e037638df1fb38cdd49930c02eb0469b8aea": {
 "outs": {
 "9": null
@@ -856,13 +981,6 @@
 "stdout": "",
 "tool": "objcopy"
 },
-"4a37995de71480d263fcd1f86aa422010972f71c": {
-"outs": {
-"6": "a73205544cc4d513f54ada003423ee773ec75803"
-},
-"stdout": "",
-"tool": "objcopy"
-},
 "4a92bf402cdd10ec7891ef0705138dcb151c752e": {
 "outs": {},
 "stdout": "ffffffff80019f20 R __bss_start\nffffffff80019f20 R _edata\nffffffff80019f20 R _end\nffffffff80019f20 R _fbss\nffffffff80019f20 N _fdata\nffffffff80018e94 T _ftext\nffffffff80021f10 r _gp\nffffffff800592d0 a COUNT\nffffffff8005c758 a HEAD\nffffffff800592a0 a LISTS\n00000004 a MINQ\n00000006 a NLISTS\nffffffff80018f18 t out\nffffffff8002e6bc a SPLIST\nffffffff8005cf70 a TAIL\n",
@@ -877,12 +995,19 @@
 "at": [
 2147550272
 ],
-"elf": "xv5_80010440_71384.elf",
+"elf": "xv5_80010440_46552.elf",
 "k": "us"
 }
 ],
 "stdout": "",
 "tool": "ld"
+},
+"4b6f8d25b466be1449564a03b0567a48255f81d6": {
+"outs": {
+"6": "a73205544cc4d513f54ada003423ee773ec75803"
+},
+"stdout": "",
+"tool": "objcopy"
 },
 "4bdde2f5e45bc192afd36ad2792698dac5380e99": {
 "outs": {
@@ -940,9 +1065,19 @@
 "stdout": "",
 "tool": "gcc"
 },
+"512feb358ccc6376debfb2fc903e046aea90366a": {
+"outs": {},
+"stdout": "ffffffff80057fd0 B ex_achmenu\nffffffff80057fc0 B ex_afp\nffffffff80057fbc B ex_bss\nffffffff80056d38 T ex_card\nffffffff80056b9c T ex_cardld\nffffffff80056b94 T ex_cardsv\nffffffff800575d4 D ex_end\nffffffff80057fbc B ex_frow\nffffffff80056ea0 T ex_idle\nffffffff80057fc4 B ex_imptr\nffffffff80056e88 T ex_logic\nffffffff80056c3c T ex_menuin\nffffffff80057fd8 B ex_mrow\nffffffff80057fd4 B ex_opt\nffffffff80057fc9 B ex_page\nffffffff80057f18 R ex_rend\nffffffff80057fc8 B ex_sel\nffffffff80057fcc B ex_xrow\nffffffff80057fe0 B ex_zend\nffffffff80057e30 r lab\nffffffff80057dec r nval\nffffffff80057fdc b pg_prev\nffffffff80057ea8 r tab\nffffffff80057e48 r tab6\nffffffff80057df4 r val\nffffffff80057de4 r vx\n",
+"tool": "nm"
+},
 "51469a820807f102e3176be268670c0126883b37": {
 "outs": {},
 "stdout": "ffffffff800a69c8 t again\nffffffff800a9aec t arrow.3\nffffffff800a7bb4 t as_arcade\nffffffff800a4cc4 t back\nffffffff800a9b24 t bit.1\nffffffff800a6560 t cat\nffffffff800a7bf8 t clock_step\nffffffff800a7978 t command\nffffffff800a3fe8 t command_text\nffffffff800a3564 t common_row\nffffffff800a93e4 T core_arrow\nffffffff800a36cc T core_begin\nffffffff800a3e04 T core_button\nffffffff800a3770 T core_end\nffffffff800a39ec T core_font\nffffffff800a3b5c T core_glyph\nffffffff800a9b34 T core_list_on\nffffffff800a46e4 T core_list_open\nffffffff800a4780 T core_list_step\nffffffff800a4360 T core_move\nffffffff800a3d9c T core_nth\nffffffff800a3944 T core_outline\nffffffff800a3dd0 T core_panel\nffffffff800a38c4 T core_rect\nffffffff800a4724 T core_repeat\nffffffff800a3c60 T core_text\nffffffff800a9b30 T core_trn\nffffffff800a57f4 t corner_step\nffffffff800a5bb4 t cpu_switch\nffffffff800a84b0 t draw_box\nffffffff800a6628 t draw_inputs\nffffffff800a4468 t draw_list\nffffffff800a6c38 t draw_menu\nffffffff800a67fc t draw_stats\nffffffff800a5420 t dummy_pad\nffffffff800a41ac t expand\nffffffff800a4300 t fighter_list\nffffffff800a5cd8 t frame_data\nffffffff800a4d00 t guard_pad\nffffffff800a4c50 t guards_all\nffffffff800a5520 t hist_push\nffffffff800a7824 t hot\nffffffff800a4b6c t in_stun\nffffffff800a3694 t list_open\nffffffff800a6e6c t menu_close\nffffffff800a4d70 t n_own\nffffffff800a658c t num\nffffffff800a5254 t pack\nffffffff800a37a8 t packet\nffffffff800a6160 t pads\nffffffff800a4214 t plain\nffffffff800a518c t play_start\nffffffff800a527c t playback\nffffffff800a774c t port_attacking\nffffffff800a7948 t port_combo\nffffffff800a79b0 t port_command\nffffffff800a85fc t port_draw_boxes\nffffffff800a8384 t port_draw_stats\nffffffff800a7e60 t port_dummy_control\nffffffff800a75b4 t port_falls\nffffffff800a8360 t port_fini\nffffffff800a72c0 t port_flash\nffffffff800a7ea8 t port_generic_move\nffffffff800a7e98 t port_generic_name\nffffffff800a7854 t port_hot\nffffffff800a7644 t port_in_air\nffffffff800a73ac t port_in_guard\nffffffff800a7440 t port_in_hit\nffffffff800a8340 t port_init\nffffffff800a752c t port_is_down\nffffffff800a747c t port_is_thrown\nffffffff800a74b8 t port_lies\nffffffff800a7308 t port_logic\nffffffff800a87cc t port_menu_action\nffffffff800a7680 t port_neutral\nffffffff800a9798 T port_patches\nffffffff800a79bc t port_quick_rise\nffffffff800a8794 t port_row_help\nffffffff800a7ac8 t port_set_hp\nffffffff800a7af4 t port_set_power\nffffffff800a7a08 t port_super_jump\nffffffff800a78fc t port_threat\nffffffff800a34a4 t port_title\nffffffff800a75f0 t port_touches_floor\nffffffff800a3668 t port_view_label\nffffffff800a7d64 t port_vitals\nffffffff800a48dc T psx_flush_cache\nffffffff800a51d4 t random_slot\nffffffff800a55d4 t rec_push\nffffffff800a5724 t reset_pos\nffffffff800a4e94 t rev_buttons\nffffffff800a4df4 t rev_name\nffffffff800a4dbc t rev_row\nffffffff800a4f34 t reversal\nffffffff800a491c t rnd\nffffffff800a4398 t row\nffffffff800a6bf0 t row_count\nffffffff800aa2b1 t s_act\nffffffff800a9715 t s_again\nffffffff800aa2b0 t s_cpu\nffffffff800aa2b2 t s_digits.0\nffffffff800aa140 t s_dl\nffffffff800a9790 t s_hp\nffffffff800a95fc t s_iface\nffffffff800a9b40 t s_list\nffffffff800aa2a8 t s_on\nffffffff800aa264 t s_pad\nffffffff800a9640 t s_rev_want\nffffffff800aa150 t s_sign\nffffffff800aa268 t s_stock\nffffffff800aa15c t s_text\nffffffff800a9b38 t s_v\nffffffff800a93c8 t s_who\nffffffff800a4968 t save_settings\nffffffff800a7a8c t set_life\nffffffff800a5ffc t shortcuts\nffffffff800a77d0 t shots\nffffffff800a5c08 t stats\nffffffff800aa1c8 t t\nffffffff800a9b1c t to.2\nffffffff800a4a40 t trn_begin\nffffffff800a7fc4 t trn_blocked\nffffffff800a92ac t trn_commands\nffffffff800a92f4 t trn_common\nffffffff800a7f18 t trn_damage\nffffffff800aa1c0 T trn_dmg\nffffffff800a6a48 t trn_draw\nffffffff800a49a0 t trn_fini\nffffffff800a95e8 t trn_first\nffffffff800aa2ac T trn_flip\nffffffff800a7cb8 t trn_hud_clock\nffffffff800a821c t trn_idle\nffffffff800a8850 T trn_init\nffffffff800a9978 T trn_items\nffffffff800a82c4 t trn_leave\nffffffff800a82e8 t trn_menu\nffffffff800a9450 t trn_moves\nffffffff800aa190 t trn_out\nffffffff800a88a8 t trn_pairs\nffffffff800a6e8c t trn_pause\nffffffff800a81a8 t trn_present\nffffffff800297b0 A trn_saved\nffffffff800a6364 t trn_step\nffffffff800a8098 t trn_world\nffffffff800a5268 t unpack\nffffffff800a4270 t view_next\nffffffff800a351c t view_obj\nffffffff800a59e4 t vitals\nffffffff800a4bc0 t want_guard\nffffffff800a3840 t words\nffffffff800a38ac t xy\n",
+"tool": "nm"
+},
+"52128401ed55ad4ebb85eb00f516d5b8a32b3f2e": {
+"outs": {},
+"stdout": "ffffffff80007880 A __base\nffffffff80007f6c B arcbal\nffffffff80007db8 T bal_optdraw\nffffffff80007e98 T bal_optinput\nffffffff80007f4c r notice\nffffffff80007880 T skip_entry\nffffffff80007f70 B V\n",
 "tool": "nm"
 },
 "52a5b77480171b147501bc46a198baebd017cff4": {
@@ -954,7 +1089,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -982,7 +1117,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -1092,6 +1227,13 @@
 ],
 "stdout": "",
 "tool": "gcc"
+},
+"5832ed0ae9270f9a37361d9e29867fd36c88d1e4": {
+"outs": {
+"6": "5bf5a75630dde9e140ec240097102e288967576a"
+},
+"stdout": "",
+"tool": "objcopy"
 },
 "5892b8b24d686db6c807015e909fe2b114b34557": {
 "outs": {
@@ -1418,20 +1560,6 @@
 "stdout": "",
 "tool": "ld"
 },
-"6b8a4a8f73febdf4baa541c464d988a76a5eced4": {
-"outs": {
-"8": "e3bfa6099eb47814f013221dc1252d05920a9443"
-},
-"stdout": "",
-"tool": "objcopy"
-},
-"6c01c86a2e91056dec981c364fec5893e3ae6139": {
-"outs": {
-"6": "8541bda6f7c874ef7d753e5611870be5cca2b32e"
-},
-"stdout": "",
-"tool": "objcopy"
-},
 "6ee24b38519d512f858df123b502ed3a410567d4": {
 "outs": {},
 "stdout": "\nport.o:     file format elf32-littlemips\n\nSections:\nIdx Name          Size      VMA       LMA       File off  Algn\n  0 .text         00000000  00000000  00000000  00000034  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n  1 .data         00000000  00000000  00000000  00000034  2**0\n                  CONTENTS, ALLOC, LOAD, DATA\n  2 .bss          00000000  00000000  00000000  00000034  2**0\n                  ALLOC\n  3 .reginfo      00000018  00000000  00000000  00000034  2**2\n                  CONTENTS, READONLY, LINK_ONCE_SAME_SIZE\n  4 .MIPS.abiflags 00000018  00000000  00000000  00000050  2**3\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA, LINK_ONCE_SAME_SIZE\n  5 .pdr          000001a0  00000000  00000000  00000068  2**2\n                  CONTENTS, RELOC, READONLY\n  6 .mdebug.abi32 00000000  00000000  00000000  00000208  2**0\n                  CONTENTS, READONLY\n  7 .vars         00000010  00000000  00000000  00000208  2**2\n                  CONTENTS, ALLOC, LOAD, DATA\n  8 .bss.oalive_op 00000001  00000000  00000000  00000218  2**0\n                  ALLOC\n  9 .bss.owin2    00000002  00000000  00000000  00000218  2**2\n                  ALLOC\n 10 .text.alive2  00000020  00000000  00000000  00000218  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 11 .bss.ach_im   00000001  00000000  00000000  00000238  2**0\n                  ALLOC\n 12 .rodata       0000001f  00000000  00000000  00000238  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 13 .keeptext.imrow 00000118  00000000  00000000  00000258  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 14 .text.port_derive 00000410  00000000  00000000  00000370  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 15 .text.port_text 00000034  00000000  00000000  00000780  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 16 .text.port_pad_held 00000048  00000000  00000000  000007b4  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 17 .text.port_pad_new 00000080  00000000  00000000  000007fc  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 18 .text.port_strip_row 00000060  00000000  00000000  0000087c  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 19 .text.port_card_safe 0000003c  00000000  00000000  000008dc  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 20 .text.port_card_idle 00000080  00000000  00000000  00000918  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 21 .keeptext     000000b4  00000000  00000000  00000998  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 22 .text.port_ovl 00000008  00000000  00000000  00000a4c  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 23 .bss.page     00000001  00000000  00000000  00000a54  2**0\n                  ALLOC\n 24 .bss.port_menu_frame 00000004  00000000  00000000  00000a54  2**2\n                  ALLOC\n 25 .text.autoload 0000009c  00000000  00000000  00000a54  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 26 .text.port_page_idle 00000070  00000000  00000000  00000af0  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 27 .rodata.ach_file_title 00000040  00000000  00000000  00000b60  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 28 .comment      00000013  00000000  00000000  00000ba0  2**0\n                  CONTENTS, READONLY\n 29 .gnu.attributes 00000010  00000000  00000000  00000bb3  2**0\n                  CONTENTS, READONLY\n",
@@ -1467,7 +1595,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -1490,7 +1618,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -1506,7 +1634,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -1535,13 +1663,6 @@
 "76e6f811d15302491505d0c5b4707e5186b3c4fd": {
 "outs": {
 "6": "1728015081d18eb86b2fef2d802d8ac40de99f5a"
-},
-"stdout": "",
-"tool": "objcopy"
-},
-"7838f46c64678c150d47029136b59af80aa086bf": {
-"outs": {
-"6": "17f18dc384a4f534307bc494e45f654a3598e31d"
 },
 "stdout": "",
 "tool": "objcopy"
@@ -1676,7 +1797,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -1714,20 +1835,6 @@
 "stdout": "",
 "tool": "ld"
 },
-"7f97051ff709d26a8c1faaee3474faf99093c627": {
-"outs": {
-"6": "a1777760d27243b9b72b2509fa794cdb199fe1b9"
-},
-"stdout": "",
-"tool": "objcopy"
-},
-"7fe53df79b35d021d37242c2df5028b80a93f008": {
-"outs": {
-"6": "46503f155d2c2630208e2c4644a3b337f666c601"
-},
-"stdout": "",
-"tool": "objcopy"
-},
 "7fed1494443d9b45e783d74933552b418355a786": {
 "outs": {
 "9": null
@@ -1738,11 +1845,6 @@
 "8010c96c0e28f9e343eefb44df260aaf18141c81": {
 "outs": {},
 "stdout": "08082800 a JRUNAT\nffffffff800166dc A bossdirent\nffffffff800168a4 A hook\nffffffff80016bcc A dirload\nffffffff800171d8 A flushcache\nffffffff8001720c A varload\nffffffff8001728c A effhook\nffffffff80017350 A tl_dbg\nffffffff80200034 T T\nffffffff80200b80 T smt\nffffffff80200bd4 T lat\nffffffff80200de8 T late_hook\nffffffff80200de8 t lk0\nffffffff80200e00 t lk1\nffffffff80200e18 t lk2\nffffffff80200e30 t late_s0\nffffffff80200e54 t late_s1\nffffffff80200e7c t late_s2\nffffffff80200e98 T ftt\nffffffff802011a4 T rawhook\nffffffff8020122c T raw_dec\nffffffff802013cc T orig_loadfile\nffffffff802013cc T raw_end\nffffffff802013d8 t rdstart\nffffffff80201480 t sum\nffffffff802014c8 t ident\nffffffff802015a8 t need\nffffffff80201644 t slots\nffffffff802016ec t undoset\nffffffff80201758 t wsum\nffffffff802017a0 t addset\nffffffff80201820 t listed\nffffffff80201868 t findgap2\nffffffff8020197c t frees\nffffffff80201ad8 t wcopy\nffffffff80201b24 t mdrop\nffffffff80201bd8 t findtop\nffffffff80201c60 t sm_team\nffffffff80201cb4 t pr\nffffffff80201ce8 t late_hooks\nffffffff80201d4c t unpack\nffffffff80201e3c t state\nffffffff80201f14 t soloff\nffffffff80201f70 t sm_find\nffffffff80201fc4 t addblk\nffffffff80202138 t sm_key\nffffffff802021c0 t sm_tag\nffffffff802021ec t onoff.constprop.0\nffffffff802022b4 t moderow\nffffffff802022bc t rz_decode.constprop.0\nffffffff80202534 t sm_sort.constprop.0\nffffffff80202654 t sm_add.constprop.0\nffffffff802029a0 t sm_plan\nffffffff80203070 t sm_halt.constprop.0\nffffffff8020312c t sm_hold\nffffffff80203194 t sm_end\nffffffff802032f8 t sm_next.constprop.0\nffffffff802034fc t sm_pump\nffffffff80203814 t sm_wait\nffffffff802038d4 t sm_file\nffffffff80203ae4 t sm_cb\nffffffff80203ca8 t carve.constprop.0\nffffffff80203da8 t addfree.constprop.0\nffffffff80203e58 t pdstep\nffffffff8020430c T in_more\nffffffff802045a0 T rawundo\nffffffff80204638 T mod_sel\nffffffff80204bac T mod_loadfile\nffffffff80205564 T mod_eff\nffffffff80205bd4 T late_step\nffffffff80205c68 T late_gate\nffffffff80205d64 T vs_start\nffffffff80206188 T sm_tick\nffffffff80206210 T mod_hook\nffffffff80207bb0 T mod_menu\nffffffff80207d60 t rev_bits\nffffffff80207db4 t build\nffffffff802081ac T inflate\nffffffff802087fc T inflate_block_asm\nffffffff80208d88 t file.2\nffffffff80208d90 t ord.0\nffffffff80208d90 t ord.3\nffffffff80208d94 T inflate_ldtabs\nffffffff80208e80 t clorder\nffffffff80208e94 t rev4\nffffffff8020a000 a RUNAT\nffffffff8020a1f0 a TRAMP\n",
-"tool": "nm"
-},
-"809f063b92b41bf171f2dc3049393d409c14a450": {
-"outs": {},
-"stdout": "ffffffff80007880 A __base\nffffffff80007f28 B arcbal\nffffffff80007d74 T bal_optdraw\nffffffff80007e54 T bal_optinput\nffffffff80007f08 r notice\nffffffff80007880 T skip_entry\nffffffff80007f2c B V\n",
 "tool": "nm"
 },
 "80b156308404624f2bbe9993177498fe60816c7f": {
@@ -1770,6 +1872,13 @@
 },
 "stdout": "",
 "tool": "objcopy"
+},
+"8253468c5bc045f1ca8dc5cd80317da94696c561": {
+"outs": {
+"13": null
+},
+"stdout": "",
+"tool": "gcc"
 },
 "836531c09488bdbb7ed42a97f6f58c8d1b871c05": {
 "outs": {},
@@ -1807,13 +1916,6 @@
 "stdout": "",
 "tool": "gcc"
 },
-"89b96504c02c092bfad1a2312793333c857175da": {
-"outs": {
-"6": "d2b0d19c84a9229dad210ec12669d9620957a484"
-},
-"stdout": "",
-"tool": "objcopy"
-},
 "8a2f5c704ef81ba9e34047999aba9df4f4d68dc9": {
 "outs": {},
 "stdout": "ffffffff800291e4 T pl_draw\nffffffff80029410 A pl_input\nffffffff8002952c A pl_names\nffffffff8008c71c A pl_open\nffffffff8002d708 A pl_text\n",
@@ -1834,6 +1936,13 @@
 ],
 "stdout": "",
 "tool": "ld"
+},
+"8bf450ad6f68544bee6671b3bce4e90a782270dd": {
+"outs": {
+"6": "46503f155d2c2630208e2c4644a3b337f666c601"
+},
+"stdout": "",
+"tool": "objcopy"
 },
 "8cb3f2f43bfc9383dff76dec159f7d4623797d03": {
 "outs": {
@@ -1875,13 +1984,6 @@
 "stdout": "",
 "tool": "objcopy"
 },
-"91f1bde1efc7c504ff3c7d1bad8c44519c311ebd": {
-"outs": {
-"6": "5bf5a75630dde9e140ec240097102e288967576a"
-},
-"stdout": "",
-"tool": "objcopy"
-},
 "923650f00f808be8e0c7bdc3f82992137284ece2": {
 "outs": {
 "42": null
@@ -1895,6 +1997,46 @@
 },
 "stdout": "",
 "tool": "objcopy"
+},
+"9353cbadef39917ae8b2b314a9873777f218d62c": {
+"outs": {
+"4": null
+},
+"port": [
+{
+"k": "place",
+"to": 2147838668,
+"us": 2147838868
+},
+{
+"k": "place",
+"to": 2147844424,
+"us": 2147843452
+},
+{
+"k": "place",
+"to": 2147845000,
+"us": 2147844028
+},
+{
+"data": "52114e71977b09065ab657d4ed888a9d6f941428",
+"elf": "xvex.elf",
+"k": "piece",
+"size": 2624,
+"to": 2147838668,
+"us": 2147838868
+},
+{
+"data": "9d520fcf5ab05249619cb208a79db57c98af04a8",
+"elf": "xvex.elf",
+"k": "piece",
+"size": 412,
+"to": 2147844424,
+"us": 2147843452
+}
+],
+"stdout": "",
+"tool": "ld"
 },
 "9392a9bfb2a97c00daf6e214c403473d914e4966": {
 "outs": {
@@ -1934,13 +2076,6 @@
 "stdout": "",
 "tool": "objcopy"
 },
-"9468c891d5768fd19e2224850c9772a534451293": {
-"outs": {
-"6": "db356bcd46830e07779c0f4a829377e3c63e162c"
-},
-"stdout": "",
-"tool": "objcopy"
-},
 "95a6f504f8f374ec66337e4b4a7c3e0626bc3563": {
 "outs": {},
 "stdout": "00000001 a G_ONE\n0000000a a CHUNK\n00000025 a G_SPACE\n0000016e a pop_w\n0000016e a pop_w\n0000016e a pop_w\n0000016e a pop_w\n0000016e a pop_w\n0000016e a pop_w\n0000016e a pop_w\n0000016e a pop_w\n0000016e a pop_w\n0000333f a P_GOLD\n00007bdf a P_WHITE\nffffffff80007600 T _ro5_s\nffffffff80007600 T bios_open\nffffffff8000760c T bios_lseek\nffffffff80007618 T bios_read\nffffffff80007624 T bios_write\nffffffff80007630 T bios_close\nffffffff8000763c T bios_firstfile\nffffffff80007648 T bios_card_write\nffffffff80007654 T bios_flushcache\nffffffff80007660 T port_strip_row\nffffffff800076c0 T ach_wd_tab\nffffffff80007708 T ach_file_title\nffffffff80007748 t block_sum\nffffffff80007784 T port_card_safe\nffffffff800077c0 t nth\nffffffff800077f4 T port_text\nffffffff80007828 T ra_mem\nffffffff8000785c T memset\nffffffff80007880 T _ro5_e\nffffffff80008000 T _ro4_s\nffffffff80008000 T ach_frame\nffffffff80008080 T port_card_idle\nffffffff80008100 t clear_hits\nffffffff80008178 t compare\nffffffff800081e8 T port_page_idle\nffffffff80008258 t unlocked\nffffffff800082c4 t make_block\nffffffff8000832c t block_ok\nffffffff80008394 T memcpy\nffffffff800083c0 T _ro4_e\nffffffff80009410 D _ro7_e\nffffffff80009410 D _ro7_s\nffffffff80009410 d out\nffffffff80009430 D ra_st\nffffffff8000944c D ra_hh\nffffffff80009468 D ach_dbg\nffffffff80009480 d card_saved\nffffffff80009498 D ach_bits\nffffffff800094a8 d wd_sum\nffffffff800094ac d wd_i\nffffffff800094b0 d wd_p\nffffffff800094b4 d rt_sector\nffffffff800094b8 d rt_wait\nffffffff800094bc d idle_seen\nffffffff800094c0 d page_open\nffffffff800094c4 d sel\nffffffff800094c8 d top\nffffffff800094cc d has_hits\nffffffff800094d0 d was_reset\nffffffff800094d4 d is_true\nffffffff800094d8 d paused\nffffffff800094dc d and_next\nffffffff800094e0 d or_next\nffffffff800094e4 d reset_next\nffffffff800094e8 d add_hits\nffffffff800094ec d changed_prev\nffffffff80009a10 T _ro6_s\nffffffff80009a10 t enqueue\nffffffff80009a40 t cat\nffffffff80009a68 t bit\nffffffff80009a8c T bios_card_load\nffffffff80009a98 T bios_card_read\nffffffff80009aa0 T bios_new_card\nffffffff80009ab0 t alive2\nffffffff80009af0 T ra_points\nffffffff80009b24 T ra_const\nffffffff80009b50 T ach_dbg_frames\nffffffff80009b60 t card_word\nffffffff80009b68 t queue_card\nffffffff80009b70 T port_ovl\nffffffff80009b78 T ra_nmem\nffffffff80009b7a T ra_nach\nffffffff80009b7c T ra_impure\nffffffff80009b7e T ra_total_points\nffffffff80009b80 T _ro6_e\nffffffff80009b80 t sec\nffffffff80009c00 T ra_hit\nffffffff80009c40 t pop\nffffffff80009c78 T ra_val\nffffffff80009cac T ra_dlt\nffffffff80009ce0 T ach_syncimp\nffffffff8000a040 T _ro1_s\nffffffff8000a040 t run\nffffffff8000a274 T ra_text\nffffffff8000a49c t card_look\nffffffff8000a680 t card_tick\nffffffff8000a858 T popup_blit\nffffffff8000a944 t Lall\nffffffff8000a94c t Lnew\nffffffff8000a964 t Lnext\nffffffff8000a9c4 t Lcopy\nffffffff8000aa18 t test_group\nffffffff8000ab94 T ach_idle\nffffffff8000ad04 T ra_code\nffffffff8000ae74 T ach_imrow\nffffffff8000af8c T ra_decode\nffffffff8000aff0 T _ro1_e\nffffffff8000b110 T _ro2_s\nffffffff8000b110 t card_status\nffffffff8000b214 t locate\nffffffff8000b314 T ra_group\nffffffff8000b414 t operand\nffffffff8000b4f4 T ra_ach\nffffffff8000b6ac t wd_step\nffffffff8000b77c t fmt_num\nffffffff8000b7ec T ach_wd_n\nffffffff8000b7f0 T _ro2_e\nffffffff8000c110 T _ro3_s\nffffffff8000c110 T popup_font\nffffffff8000c1d0 t cell\nffffffff8000c28c t block_merge\nffffffff8000c344 T ach_menuin\nffffffff8000c3f8 T ra_dict\nffffffff8000c49c t cond_no_add_hits\nffffffff8000c53c T ach_icon\nffffffff8000c5dc t unpack\nffffffff8000c678 t autoload\nffffffff8000c714 t read_mem\nffffffff8000c7a0 T port_pad_held\nffffffff8000c7e8 t path\nffffffff8000c7f0 T _ro3_e\nffffffff8000f010 D _ro8_e\nffffffff8000f010 D _ro8_s\nffffffff8000f010 d wstable\nffffffff8000f014 D port_menu_frame\nffffffff8000f018 d recheck\nffffffff8000f01a d held.1\nffffffff8000f01c d rep_at.0\nffffffff8000f020 d owin2\nffffffff8000f022 D ach_off\nffffffff8000f023 d reading\nffffffff8000f024 d card_state\nffffffff8000f025 d card_told\nffffffff8000f026 d oalive_op\nffffffff8000f027 D ach_im\nffffffff8000f028 d page\nffffffff8000f040 T _start\nffffffff8000f060 T ach_v\nffffffff8000f070 T _ro0_s\nffffffff8000f070 T ach_page\nffffffff8000f55c T port_derive\nffffffff8000f96c T ra_eval_frame\nffffffff8000fccc t popup_tick\nffffffff8000ff7c t card_text\nffffffff8000ffe0 T _ro0_e\nffffffff800cb808 A sync_entry\nffffffff800cb810 A create\n",
@@ -1972,7 +2107,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -1984,6 +2119,13 @@
 "stdout": "ffffffff8005abc4 R __bss_start\nffffffff8005abc4 R _edata\nffffffff8005abc4 R _end\nffffffff8005abc4 R _fbss\nffffffff8005abc4 N _fdata\nffffffff800590c4 T _ftext\nffffffff80062bc0 r _gp\nffffffff80058f4c a ALLOC_W\nffffffff80059af4 t cdtile\nffffffff80059184 t chainfree\nffffffff8001b5b0 a DECODE\nffffffff800594ac t dectile\nffffffff800597b0 t direct\nffffffff800598fc t done\nffffffff80016454 a DRAWSYNC\nffffffff80055ef8 a F55EF8\nffffffff80059730 T fastload\n00000000 a FC\nffffffff800590c4 a FC_DONE\n00000000 a FCBAD\nffffffff80069a3c a FCHITA\nffffffff8005912c t flist\nffffffff800590c4 T flush\nffffffff800592e8 a FLUSHALL\nffffffff80059158 t fnode\nffffffff80059730 a LOADIMG\nffffffff80057be4 a PARSE0\nffffffff80057f48 a PARSE1\nffffffff800591f8 t parts\nffffffff80059648 t pl_dec\nffffffff80059708 t pl_last\nffffffff8005956c t pl_loop\nffffffff80059688 t pl_next\nffffffff80059680 t pl_place\nffffffff80059650 t pl_rect\nffffffff80059240 t place\nffffffff800593e4 T pr_cached\nffffffff800595d4 T pr_fresh\nffffffff80059650 T pr_rect\nffffffff80056340 a QUAD\nffffffff800594dc t rawchk\n57415258 a RAWTAG\nffffffff80059448 t rect\nffffffff800591b4 t ret\nffffffff800591bc t skipmod\nffffffff800597a8 t slow\n00000001 a SOUND\nffffffff800599ac t st_loop\nffffffff80059ac4 t st_next\nffffffff800599b4 t st_part\nffffffff80059abc t st_place\nffffffff80069dd0 a TFREE\nffffffff800597a4 t unmask\nffffffff8005935c T up_cached\nffffffff8005953c T up_partial\nffffffff80059930 T up_stream\n",
 "tool": "nm"
 },
+"9a3c50ebf62bfd759d730dbd69a141433521bbe4": {
+"outs": {
+"13": null
+},
+"stdout": "",
+"tool": "gcc"
+},
 "9a9d93e229b9847c5dd32ee0c16fe882ea350aae": {
 "outs": {
 "5": null
@@ -1993,7 +2135,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -2169,6 +2311,11 @@
 "stdout": "",
 "tool": "ld"
 },
+"9ef0fd0788991db931f0a6ee4fa4cef443537aeb": {
+"outs": {},
+"stdout": "ffffffff80010d68 A SPUIO\nffffffff80011668 A SPUWRITE\nffffffff800116c8 A SPUADDR\nffffffff80011720 A SPUWAIT\nffffffff80012880 A CDSYNC\nffffffff800128d8 A CDREADYCB\nffffffff80012a28 A CDCONTROLF\nffffffff80012cb8 A CDGETSECTOR\nffffffff80012d3c A INTTOPOS\nffffffff80012e40 A POSTOINT\nffffffff80013e38 A CDFLUSH\nffffffff80015604 T tfload\nffffffff80015694 T e_end\nffffffff8001667c T stockpath\nffffffff800166d4 T dirent\nffffffff800166dc T bossdirent\nffffffff800166e4 T bk\nffffffff800166f8 T apo_ptr\nffffffff800166fc T f_end\nffffffff800168a4 T hook\nffffffff80016a3c T d_end\nffffffff80016bcc T dirload\nffffffff80016cac T c_end\nffffffff800171c8 T glue\nffffffff800171d0 T effglue\nffffffff800171d8 T flushcache\nffffffff8001720c T varload\nffffffff8001728c T effhook\nffffffff80017348 T a_end\nffffffff80017350 D tl_dbg\nffffffff800173b8 T isboss\nffffffff80017404 T load_one\nffffffff800175c8 T b_end\nffffffff8004e884 A XATICK\nffffffff8008f4d0 T bossfin\nffffffff8008f538 T g_end\nffffffff801fe26c T bplan\nffffffff801fe26c T plan\nffffffff801fe2f4 T apoent\nffffffff801fe390 T needb\nffffffff801fe410 T bossswap\nffffffff801fe494 T search\nffffffff801fe4ac T bossdone\nffffffff801fe4d4 T apofont\nffffffff801fe554 T bossprep\nffffffff801fe6b4 T top\nffffffff801fe6e0 T bcd\nffffffff801fe704 T tf_val\nffffffff801fe78c T effplan\nffffffff801fe7ac T ramb_end\nffffffff801fe800 T ram_end\nffffffff801fe808 T dfr_hook\nffffffff801fe808 t k0\nffffffff801fe820 t k1\nffffffff801fe838 t k2\nffffffff801fe850 t dfr_s0\nffffffff801fe874 t dfr_s1\nffffffff801fe89c t dfr_s2\nffffffff801fe8b8 t hooks\nffffffff801fe910 T dfr_ready\nffffffff801fea24 T dfr_step\nffffffff801fecc8 T dfr_gate\nffffffff801feda8 T dspr\nffffffff801feff4 T dfr_n\nffffffff801feff8 T ram2_end\n",
+"tool": "nm"
+},
 "9f12ae3b2960e276947e7ffa3a57df94147149ed": {
 "outs": {
 "9": null
@@ -2246,6 +2393,13 @@
 "stdout": "",
 "tool": "objcopy"
 },
+"a9cdead7e7a938af751e8fa00d2ccf97c5924c75": {
+"outs": {
+"6": "9d577b2317132a64bbd2136433dde2f5632d0fcc"
+},
+"stdout": "",
+"tool": "objcopy"
+},
 "abc7ffa0b842c0018fc337f74d254f2c87091152": {
 "outs": {
 "6": "2de613a13f44ce95c115b4588bdbba251192759d"
@@ -2265,7 +2419,7 @@
 "port": [
 {
 "data": "1ff5bf62668bfb03d7f032a7c7213aba4ff63073",
-"elf": "tilecache_801fd008_71384.elf",
+"elf": "tilecache_801fd008_46552.elf",
 "k": "piece",
 "size": 576,
 "to": 2149568520,
@@ -2279,7 +2433,7 @@
 "outs": {
 "25": null
 },
-"stderr": "<T>\\ccKaIipL.s: Assembler messages:\n<T>\\ccKaIipL.s:18: Warning: setting incorrect section attributes for .rodata.vsui.kc\n",
+"stderr": "<T>\\ccYOwhLX.s: Assembler messages:\n<T>\\ccYOwhLX.s:18: Warning: setting incorrect section attributes for .rodata.vsui.kc\n",
 "stdout": "",
 "tool": "gcc"
 },
@@ -2309,13 +2463,6 @@
 "stdout": "",
 "tool": "objcopy"
 },
-"b2832e582bbbdaed70b9dcc3ccc3118681e80f6e": {
-"outs": {
-"6": "cdfe74f6ae720ad77761841c06eb499452356ae6"
-},
-"stdout": "",
-"tool": "objcopy"
-},
 "b28c48380018726640515692f119a76ee44a9084": {
 "outs": {},
 "stdout": "ffffffff800af658 t again\nffffffff800b277c t arrow.3\nffffffff800b0844 t as_arcade\nffffffff800ad954 t back\nffffffff800b27b4 t bit.1\nffffffff800af1f0 t cat\nffffffff800b0888 t clock_step\nffffffff800b0608 t command\nffffffff800acc78 t command_text\nffffffff800ac1f4 t common_row\nffffffff800b2074 T core_arrow\nffffffff800ac35c T core_begin\nffffffff800aca94 T core_button\nffffffff800ac400 T core_end\nffffffff800ac67c T core_font\nffffffff800ac7ec T core_glyph\nffffffff800b27c4 T core_list_on\nffffffff800ad374 T core_list_open\nffffffff800ad410 T core_list_step\nffffffff800acff0 T core_move\nffffffff800aca2c T core_nth\nffffffff800ac5d4 T core_outline\nffffffff800aca60 T core_panel\nffffffff800ac554 T core_rect\nffffffff800ad3b4 T core_repeat\nffffffff800ac8f0 T core_text\nffffffff800b27c0 T core_trn\nffffffff800ae484 t corner_step\nffffffff800ae844 t cpu_switch\nffffffff800b1140 t draw_box\nffffffff800af2b8 t draw_inputs\nffffffff800ad0f8 t draw_list\nffffffff800af8c8 t draw_menu\nffffffff800af48c t draw_stats\nffffffff800ae0b0 t dummy_pad\nffffffff800ace3c t expand\nffffffff800acf90 t fighter_list\nffffffff800ae968 t frame_data\nffffffff800ad990 t guard_pad\nffffffff800ad8e0 t guards_all\nffffffff800ae1b0 t hist_push\nffffffff800b04b4 t hot\nffffffff800ad7fc t in_stun\nffffffff800ac324 t list_open\nffffffff800afafc t menu_close\nffffffff800ada00 t n_own\nffffffff800af21c t num\nffffffff800adee4 t pack\nffffffff800ac438 t packet\nffffffff800aedf0 t pads\nffffffff800acea4 t plain\nffffffff800ade1c t play_start\nffffffff800adf0c t playback\nffffffff800b03dc t port_attacking\nffffffff800b05d8 t port_combo\nffffffff800b0640 t port_command\nffffffff800b128c t port_draw_boxes\nffffffff800b1014 t port_draw_stats\nffffffff800b0af0 t port_dummy_control\nffffffff800b0244 t port_falls\nffffffff800b0ff0 t port_fini\nffffffff800aff50 t port_flash\nffffffff800b0b38 t port_generic_move\nffffffff800b0b28 t port_generic_name\nffffffff800b04e4 t port_hot\nffffffff800b02d4 t port_in_air\nffffffff800b003c t port_in_guard\nffffffff800b00d0 t port_in_hit\nffffffff800b0fd0 t port_init\nffffffff800b01bc t port_is_down\nffffffff800b010c t port_is_thrown\nffffffff800b0148 t port_lies\nffffffff800aff98 t port_logic\nffffffff800b145c t port_menu_action\nffffffff800b0310 t port_neutral\nffffffff800b2428 T port_patches\nffffffff800b064c t port_quick_rise\nffffffff800b1424 t port_row_help\nffffffff800b0758 t port_set_hp\nffffffff800b0784 t port_set_power\nffffffff800b0698 t port_super_jump\nffffffff800b058c t port_threat\nffffffff800ac134 t port_title\nffffffff800b0280 t port_touches_floor\nffffffff800ac2f8 t port_view_label\nffffffff800b09f4 t port_vitals\nffffffff800ad56c T psx_flush_cache\nffffffff800ade64 t random_slot\nffffffff800ae264 t rec_push\nffffffff800ae3b4 t reset_pos\nffffffff800adb24 t rev_buttons\nffffffff800ada84 t rev_name\nffffffff800ada4c t rev_row\nffffffff800adbc4 t reversal\nffffffff800ad5ac t rnd\nffffffff800ad028 t row\nffffffff800af880 t row_count\nffffffff800b2f41 t s_act\nffffffff800b23a5 t s_again\nffffffff800b2f40 t s_cpu\nffffffff800b2f42 t s_digits.0\nffffffff800b2dd0 t s_dl\nffffffff800b2420 t s_hp\nffffffff800b228c t s_iface\nffffffff800b27d0 t s_list\nffffffff800b2f38 t s_on\nffffffff800b2ef4 t s_pad\nffffffff800b22d0 t s_rev_want\nffffffff800b2de0 t s_sign\nffffffff800b2ef8 t s_stock\nffffffff800b2dec t s_text\nffffffff800b27c8 t s_v\nffffffff800b2058 t s_who\nffffffff800ad5f8 t save_settings\nffffffff800b071c t set_life\nffffffff800aec8c t shortcuts\nffffffff800b0460 t shots\nffffffff800ae898 t stats\nffffffff800b2e58 t t\nffffffff800b27ac t to.2\nffffffff800ad6d0 t trn_begin\nffffffff800b0c54 t trn_blocked\nffffffff800b1f3c t trn_commands\nffffffff800b1f84 t trn_common\nffffffff800b0ba8 t trn_damage\nffffffff800b2e50 T trn_dmg\nffffffff800af6d8 t trn_draw\nffffffff800ad630 t trn_fini\nffffffff800b2278 t trn_first\nffffffff800b2f3c T trn_flip\nffffffff800b0948 t trn_hud_clock\nffffffff800b0eac t trn_idle\nffffffff800b14e0 T trn_init\nffffffff800b2608 T trn_items\nffffffff800b0f54 t trn_leave\nffffffff800b0f78 t trn_menu\nffffffff800b20e0 t trn_moves\nffffffff800b2e20 t trn_out\nffffffff800b1538 t trn_pairs\nffffffff800afb1c t trn_pause\nffffffff800b0e38 t trn_present\nffffffff800297b0 A trn_saved\nffffffff800aeff4 t trn_step\nffffffff800b0d28 t trn_world\nffffffff800adef8 t unpack\nffffffff800acf00 t view_next\nffffffff800ac1ac t view_obj\nffffffff800ae674 t vitals\nffffffff800ad850 t want_guard\nffffffff800ac4d0 t words\nffffffff800ac53c t xy\n",
@@ -2325,6 +2472,31 @@
 "outs": {
 "9": null
 },
+"stdout": "",
+"tool": "ld"
+},
+"b33604a4c6b9fff1897f1fb8b96015a375ed19cd": {
+"outs": {
+"4": null
+},
+"port": [
+{
+"data": "477d5415c29d6c7a435744483b76d37b88e77ce8",
+"elf": "xvskip.elf",
+"k": "piece",
+"size": 1716,
+"to": 2147514496,
+"us": 2147514496
+},
+{
+"data": "4d0e53afb58bf915fa4ce31a06ccb5c4920d4b6b",
+"elf": "xvskip.elf",
+"k": "piece",
+"size": 56,
+"to": 2147516212,
+"us": 2147516212
+}
+],
 "stdout": "",
 "tool": "ld"
 },
@@ -2393,13 +2565,6 @@
 "stdout": "\npopfont.o:     file format elf32-littlemips\n\nSections:\nIdx Name          Size      VMA       LMA       File off  Algn\n  0 .text         00000000  00000000  00000000  00000034  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n  1 .data         00000000  00000000  00000000  00000034  2**0\n                  CONTENTS, ALLOC, LOAD, DATA\n  2 .bss          00000000  00000000  00000000  00000034  2**0\n                  ALLOC\n  3 .reginfo      00000018  00000000  00000000  00000034  2**2\n                  CONTENTS, READONLY, LINK_ONCE_SAME_SIZE\n  4 .MIPS.abiflags 00000018  00000000  00000000  00000050  2**3\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA, LINK_ONCE_SAME_SIZE\n  5 .pdr          00000000  00000000  00000000  00000068  2**2\n                  CONTENTS, READONLY\n  6 .rodata.popup_font 000000be  00000000  00000000  00000068  2**0\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n  7 .gnu.attributes 00000010  00000000  00000000  00000126  2**0\n                  CONTENTS, READONLY\n",
 "tool": "objdump"
 },
-"b7093eea90dde8fa1e92fc4c01bbcf6c3ac48506": {
-"outs": {
-"17": null
-},
-"stdout": "",
-"tool": "gcc"
-},
 "b7849fba371a47f865031cbbd036886bba794a30": {
 "outs": {},
 "stdout": "\nset.o:     file format elf32-littlemips\n\nSections:\nIdx Name          Size      VMA       LMA       File off  Algn\n  0 .text         00000000  00000000  00000000  00000034  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n  1 .data         00000000  00000000  00000000  00000034  2**0\n                  CONTENTS, ALLOC, LOAD, DATA\n  2 .bss          00000000  00000000  00000000  00000034  2**0\n                  ALLOC\n  3 .reginfo      00000018  00000000  00000000  00000034  2**2\n                  CONTENTS, READONLY, LINK_ONCE_SAME_SIZE\n  4 .MIPS.abiflags 00000018  00000000  00000000  00000050  2**3\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA, LINK_ONCE_SAME_SIZE\n  5 .pdr          00000000  00000000  00000000  00000068  2**2\n                  CONTENTS, READONLY\n  6 .mdebug.abi32 00000000  00000000  00000000  00000068  2**0\n                  CONTENTS, READONLY\n  7 .rodata.ra_nmem 00000002  00000000  00000000  00000068  2**1\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n  8 .rodata.ra_ncond 00000002  00000000  00000000  0000006a  2**1\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n  9 .rodata.ra_nach 00000002  00000000  00000000  0000006c  2**1\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 10 .rodata.ra_nconst 00000002  00000000  00000000  0000006e  2**1\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 11 .rodata.ra_impure 00000002  00000000  00000000  00000070  2**1\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 12 .rodata.ra_mem 00000034  00000000  00000000  00000074  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 13 .rodata.ra_const 00000018  00000000  00000000  000000a8  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 14 .rodata.ra_code 0000016e  00000000  00000000  000000c0  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 15 .rodata.ra_group 00000100  00000000  00000000  00000230  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 16 .rodata.ra_ach 000000e0  00000000  00000000  00000330  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 17 .bss.ra_val   00000034  00000000  00000000  00000410  2**2\n                  ALLOC\n 18 .bss.ra_dlt   00000034  00000000  00000000  00000410  2**2\n                  ALLOC\n 19 .bss.ra_hit   0000003d  00000000  00000000  00000410  2**2\n                  ALLOC\n 20 .bss.ra_st    0000001c  00000000  00000000  00000410  2**2\n                  ALLOC\n 21 .bss.ra_hh    0000001c  00000000  00000000  00000410  2**2\n                  ALLOC\n 22 .rodata.ra_total_points 00000002  00000000  00000000  00000410  2**1\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 23 .rodata.ra_points 0000001c  00000000  00000000  00000414  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 24 .rodata.ra_text 00000227  00000000  00000000  00000430  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 25 .rodata.ra_dict 000000a2  00000000  00000000  00000658  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 26 .comment      00000013  00000000  00000000  000006fa  2**0\n                  CONTENTS, READONLY\n 27 .gnu.attributes 00000010  00000000  00000000  0000070d  2**0\n                  CONTENTS, READONLY\n",
@@ -2419,6 +2584,13 @@
 "stdout": "",
 "tool": "objcopy"
 },
+"b9b4950f9d581db7c5256c4f34020c8c6cc37c84": {
+"outs": {
+"8": "52114e71977b09065ab657d4ed888a9d6f941428"
+},
+"stdout": "",
+"tool": "objcopy"
+},
 "bad3d79dff607d20f338241ab5ed02da1e1b53df": {
 "outs": {
 "9": null
@@ -2426,12 +2598,33 @@
 "stdout": "",
 "tool": "gcc"
 },
+"bb21cabfd149fdaa4e2dbda0359996c9a5e03201": {
+"outs": {
+"6": "379c8efb8882d6202b404c85a24468c8bfcb81bf"
+},
+"stdout": "",
+"tool": "objcopy"
+},
+"bc34dea7db52f3d5c5a181941c57bd7539697271": {
+"outs": {
+"6": "883b9c3316a8de337366ababe05d176fec446dad"
+},
+"stdout": "",
+"tool": "objcopy"
+},
 "bef4b307951979b455e09e1e23072332ca82e31a": {
 "outs": {
 "14": null
 },
 "stdout": "",
 "tool": "gcc"
+},
+"bf6254d20713967033584264b486540d95525771": {
+"outs": {
+"6": "cdfe74f6ae720ad77761841c06eb499452356ae6"
+},
+"stdout": "",
+"tool": "objcopy"
 },
 "c0bdfa3434ee76546a131bb174c2260d225d8647": {
 "outs": {
@@ -2465,7 +2658,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -2855,7 +3048,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -2903,6 +3096,31 @@
 "stdout": "",
 "tool": "ld"
 },
+"d42058b2f8caabd5412e645c57b098cbc5ff627b": {
+"outs": {
+"4": null
+},
+"port": [
+{
+"data": "f9b884d6ed097b8e3459b31457dfd4c96fd665d5",
+"elf": "xvskip.elf",
+"k": "piece",
+"size": 1716,
+"to": 2147514496,
+"us": 2147514496
+},
+{
+"data": "4d0e53afb58bf915fa4ce31a06ccb5c4920d4b6b",
+"elf": "xvskip.elf",
+"k": "piece",
+"size": 56,
+"to": 2147516212,
+"us": 2147516212
+}
+],
+"stdout": "",
+"tool": "ld"
+},
 "d4e06b350761a69e7129d5a0778b354a0ad7821c": {
 "outs": {},
 "stdout": "ffffffff800c4a48 t bg_ok\nffffffff800c4bfe t inb\nffffffff800c4bf8 t jbuf\nffffffff800c4a8c T jg_cmd\nffffffff800c45f4 t jg_keyon\nffffffff800c45e0 t jg_pops\nffffffff800c4b50 T jg_tick\nffffffff800c4bf0 t jt0\nffffffff800c4bf4 t jup\nffffffff800c4bf6 t keyed\nffffffff800c4bec t ours\nffffffff800c4bfc t tprev\nffffffff800c470c t vs_jtick\n",
@@ -2925,11 +3143,6 @@
 "d6cda14205bd1c3015d4aa21d4a6d03ec733ac1f": {
 "outs": {},
 "stdout": "ffffffff8005a068 R __bss_start\nffffffff8005a068 R _edata\nffffffff8005a068 R _end\nffffffff8005a068 R _fbss\nffffffff8005a068 N _fdata\nffffffff80058d04 T _ftext\nffffffff80062060 r _gp\nffffffff80058d04 T alloc\nffffffff80058f54 T alloc_w\nffffffff80058e28 t athead\nffffffff80058d0c t common\nffffffff80058e88 t fail\nffffffff80058dd8 t found\nffffffff8006a34c a HEAD\nffffffff80058f5c T HINT\nffffffff80058efc t idle\nffffffff80058e4c t linked\nffffffff80058d88 t loop\nffffffff80058f4c t nogo\nffffffff80058dc0 t notfound\nffffffff8006a344 a POOL\nffffffff8005905c t rdone\nffffffff80058fb8 T reclaim\nffffffff80058f38 t reclaim_retry\nffffffff80058fe0 t rloop\nffffffff80059048 t rnext\nffffffff80058d84 t scan\nffffffff80058f84 T sweep\nffffffff80069a80 a TAIL\nffffffff80058ddc t take\n00000330 a VCRES\n",
-"tool": "nm"
-},
-"d8be49da702124c529242179d34460b0a29acd06": {
-"outs": {},
-"stdout": "ffffffff80007880 A __base\nffffffff80007f28 B arcbal\nffffffff80007d74 T bal_optdraw\nffffffff80007e54 T bal_optinput\nffffffff80007f08 r notice\nffffffff80007880 T skip_entry\nffffffff80007f2c B V\n",
 "tool": "nm"
 },
 "daf0232b2cab809062a72c2d3692be2c8dd844d3": {
@@ -3072,7 +3285,7 @@
 "at": [
 2147549184
 ],
-"elf": "nspg4_80010000_91280.elf",
+"elf": "nspg4_80010000_49248.elf",
 "k": "us"
 }
 ],
@@ -3119,143 +3332,6 @@
 "stdout": "",
 "tool": "objcopy"
 },
-"e29629c703cf09b1afc0e4eec2661ae6caf4cde3": {
-"outs": {
-"6": null
-},
-"port": [
-{
-"k": "place",
-"to": 2147571204,
-"us": 2147571204
-},
-{
-"k": "place",
-"to": 2147575420,
-"us": 2147575420
-},
-{
-"k": "place",
-"to": 2147575972,
-"us": 2147575972
-},
-{
-"k": "place",
-"to": 2147576780,
-"us": 2147576780
-},
-{
-"k": "place",
-"to": 2147578312,
-"us": 2147578312
-},
-{
-"k": "place",
-"to": 2147578704,
-"us": 2147578704
-},
-{
-"k": "place",
-"to": 2147578808,
-"us": 2147578808
-},
-{
-"k": "place",
-"to": 2148070408,
-"us": 2148070608
-},
-{
-"data": "cdfe74f6ae720ad77761841c06eb499452356ae6",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 144,
-"to": 2147571204,
-"us": 2147571204
-},
-{
-"data": "5bf5a75630dde9e140ec240097102e288967576a",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 128,
-"to": 2147575420,
-"us": 2147575420
-},
-{
-"data": "a1777760d27243b9b72b2509fa794cdb199fe1b9",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 408,
-"to": 2147575972,
-"us": 2147575972
-},
-{
-"data": "46503f155d2c2630208e2c4644a3b337f666c601",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 224,
-"to": 2147576780,
-"us": 2147576780
-},
-{
-"data": "17f18dc384a4f534307bc494e45f654a3598e31d",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 384,
-"to": 2147578312,
-"us": 2147578312
-},
-{
-"data": "379c8efb8882d6202b404c85a24468c8bfcb81bf",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 12,
-"to": 2147578704,
-"us": 2147578704
-},
-{
-"data": "9d577b2317132a64bbd2136433dde2f5632d0fcc",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 528,
-"to": 2147578808,
-"us": 2147578808
-},
-{
-"data": "d2b0d19c84a9229dad210ec12669d9620957a484",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 104,
-"to": 2148070408,
-"us": 2148070608
-},
-{
-"data": "db356bcd46830e07779c0f4a829377e3c63e162c",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 1428,
-"to": 2149573228,
-"us": 2149573228
-},
-{
-"data": "8541bda6f7c874ef7d753e5611870be5cca2b32e",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 1332,
-"to": 2149573228,
-"us": 2149573228
-},
-{
-"data": "a73205544cc4d513f54ada003423ee773ec75803",
-"elf": "tagload.elf",
-"k": "piece",
-"size": 2036,
-"to": 2149574660,
-"us": 2149574660
-}
-],
-"stdout": "",
-"tool": "ld"
-},
 "e2c2c2cc05977b67a6fcbda3bd60da0192ec57d8": {
 "outs": {
 "8": "c3738a8c31f1040c55634524f89f1156192ba454"
@@ -3267,6 +3343,13 @@
 "outs": {},
 "stdout": "ffffffff80010060 t check\nffffffff80010000 t entry\nffffffff80010028 t find\nffffffff80010080 t found\nffffffff80010684 t g2done\nffffffff80010204 t g2found\nffffffff800100bc t g2get\nffffffff80010230 t g2miss\nffffffff800106d8 t g2out\nffffffff800103d8 t g2part\nffffffff800100f0 t g2pc\nffffffff80010800 t G2RAM\nffffffff8001071c t g2rec\nffffffff80010168 t g2scan\nffffffff8001070c t g2stock\nffffffff800103a8 t g3common\nffffffff800103b0 t g3head\nffffffff8001038c t g4direct\nffffffff80010678 t g4fresh\nffffffff8001035c t g4header\nffffffff800104bc t g4tile\nffffffff8001005c t left\nffffffff80010084 t lookup\n",
 "tool": "nm"
+},
+"e6a02f55fe1d2aee23e8017b14d224b6375adf3f": {
+"outs": {
+"6": "adbf5c6d806da769d7f03d0b30d35de7a0090cf4"
+},
+"stdout": "",
+"tool": "objcopy"
 },
 "e7f5efce070bd24b99606dca95bfb5730c8578ea": {
 "outs": {
@@ -3308,20 +3391,6 @@
 "stdout": "",
 "tool": "objcopy"
 },
-"eb36765f25688a7a1fbe91bcdccbed4928f1bd1d": {
-"outs": {
-"13": null
-},
-"stdout": "",
-"tool": "gcc"
-},
-"ebd5b901c18303768556778096f9ac9d493b8057": {
-"outs": {
-"6": "f267c5fe407d658aac95876d31b3fc6c8207408f"
-},
-"stdout": "",
-"tool": "objcopy"
-},
 "ec16b8b61cb4cec201f290c8a2082ce39b813d4d": {
 "outs": {
 "6": null
@@ -3335,25 +3404,6 @@
 },
 "stdout": "",
 "tool": "objcopy"
-},
-"ed13494749d1aa00a647d736a50b362142a1b1cb": {
-"outs": {
-"13": null
-},
-"stdout": "",
-"tool": "gcc"
-},
-"ed3c75f67dd8bbd57b1d068171312eabf1f3ffd4": {
-"outs": {
-"6": "379c8efb8882d6202b404c85a24468c8bfcb81bf"
-},
-"stdout": "",
-"tool": "objcopy"
-},
-"ed9ffa6b06b8b70366be875beef353a3ca30ac98": {
-"outs": {},
-"stdout": "ffffffff80057fd0 B ex_achmenu\nffffffff80057fc0 B ex_afp\nffffffff80057fbc B ex_bss\nffffffff80056d38 T ex_card\nffffffff80056b9c T ex_cardld\nffffffff80056b94 T ex_cardsv\nffffffff800575d4 D ex_end\nffffffff80057fbc B ex_frow\nffffffff80056ea0 T ex_idle\nffffffff80057fc4 B ex_imptr\nffffffff80056e88 T ex_logic\nffffffff80056c3c T ex_menuin\nffffffff80057fd8 B ex_mrow\nffffffff80057fd4 B ex_opt\nffffffff80057fc9 B ex_page\nffffffff80057f18 R ex_rend\nffffffff80057fc8 B ex_sel\nffffffff80057fcc B ex_xrow\nffffffff80057fe0 B ex_zend\nffffffff80057e30 r lab\nffffffff80057dec r nval\nffffffff80057fdc b pg_prev\nffffffff80057ea8 r tab\nffffffff80057e48 r tab6\nffffffff80057df4 r val\nffffffff80057de4 r vx\n",
-"tool": "nm"
 },
 "edb5c753640c8e79419363be77bf747c7cc922eb": {
 "outs": {},
@@ -3405,31 +3455,6 @@
 "stdout": "",
 "tool": "as"
 },
-"f1cc05976b701cf73bc7e688c308055bd7643305": {
-"outs": {
-"4": null
-},
-"port": [
-{
-"data": "90b5186328a01a722417b958b2b1f3cedfd31376",
-"elf": "xvskip.elf",
-"k": "piece",
-"size": 1648,
-"to": 2147514496,
-"us": 2147514496
-},
-{
-"data": "4d0e53afb58bf915fa4ce31a06ccb5c4920d4b6b",
-"elf": "xvskip.elf",
-"k": "piece",
-"size": 56,
-"to": 2147516144,
-"us": 2147516144
-}
-],
-"stdout": "",
-"tool": "ld"
-},
 "f25dec525cbdb4e0dadd7a97426b15ee3e62496f": {
 "outs": {},
 "stdout": "ffffffff80010060 t check\nffffffff80010000 t entry\nffffffff80010028 t find\nffffffff80010080 t found\nffffffff80010684 t g2done\nffffffff80010204 t g2found\nffffffff800100bc t g2get\nffffffff80010230 t g2miss\nffffffff800106d8 t g2out\nffffffff800103d8 t g2part\nffffffff800100f0 t g2pc\nffffffff80010800 t G2RAM\nffffffff8001071c t g2rec\nffffffff80010168 t g2scan\nffffffff8001070c t g2stock\nffffffff800103a8 t g3common\nffffffff800103b0 t g3head\nffffffff8001038c t g4direct\nffffffff80010678 t g4fresh\nffffffff8001035c t g4header\nffffffff800104bc t g4tile\nffffffff8001005c t left\nffffffff80010084 t lookup\n",
@@ -3470,13 +3495,6 @@
 "stdout": "",
 "tool": "objcopy"
 },
-"f4ee0c9ca7c3d78e062568192bace0d08636e7b0": {
-"outs": {
-"6": "6139d1c86f3dbe7eab8f2a9fc222618169e89ede"
-},
-"stdout": "",
-"tool": "objcopy"
-},
 "f6183fbdb3ae095d91fd10698ed49a3b3b228620": {
 "outs": {
 "6": "ca4abd724d9636e93fa74fbf81165153a2eef2ad"
@@ -3491,37 +3509,19 @@
 "stdout": "",
 "tool": "as"
 },
-"f9089e6bc8609a87b7f5b9318d97c913985db52d": {
-"outs": {
-"4": null
-},
-"port": [
-{
-"data": "a833adea8550d6942f091a163720382d8bdd0edb",
-"elf": "xvskip.elf",
-"k": "piece",
-"size": 1648,
-"to": 2147514496,
-"us": 2147514496
-},
-{
-"data": "4d0e53afb58bf915fa4ce31a06ccb5c4920d4b6b",
-"elf": "xvskip.elf",
-"k": "piece",
-"size": 56,
-"to": 2147516144,
-"us": 2147516144
-}
-],
-"stdout": "",
-"tool": "ld"
-},
 "f98ab82ada8b71357113173733e94786048930b0": {
 "outs": {
 "6": "d8ee948529a756d8efa7be04b52f3b5ed959910e"
 },
 "stdout": "",
 "tool": "objcopy"
+},
+"f9ce9389f034a7cfa7bfb618a481d1587377415b": {
+"outs": {
+"17": null
+},
+"stdout": "",
+"tool": "gcc"
 },
 "fc626f2832bda5528c0e0333f0dd70663d42287c": {
 "outs": {
@@ -3530,12 +3530,12 @@
 "stdout": "",
 "tool": "as"
 },
-"fd16aacea221bbb559bbacb7984b1854018faae6": {
+"fe3ec0611c58423e70c4ea1c01be2220e35ceecf": {
 "outs": {
-"14": null
+"6": "9d520fcf5ab05249619cb208a79db57c98af04a8"
 },
 "stdout": "",
-"tool": "gcc"
+"tool": "objcopy"
 },
 "ff39f835e146f59eae726d12eb78da09523746ac": {
 "outs": {

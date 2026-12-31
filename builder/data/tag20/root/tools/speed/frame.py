@@ -4,7 +4,7 @@ memory functions (bcopy, bzero, memcpy, memset) that the game calls through its 
     patches() -> [(ram_addr, bytes)]   US EXE, applied on top of the current build's EXE
     RANGES    -> every RAM range written
     python tools/speed/frame.py build  re-assemble tools/speed/frame/src/*.S + the BG layer rewrites (bgtile.py,
-                                       bghand.py) into tools/speed/frame/bin/ (the only step that needs the MIPS
+                                       bghand.py, bgship.py) into tools/speed/frame/bin/ (the only step that needs the MIPS
                                        binutils; patches() / ovl_patches() / symbols() only read bin/)
     python tools/speed/frame.py show   list the patches
 
@@ -80,8 +80,8 @@ def build():
         assert lo + len(out[k]) <= hi, "region %s overflow %d > %d" % (k, len(out[k]), hi - lo)
     import hazard                            # R3000 load-delay check on everything this module writes
     bad = [(k, h) for k in out for h in hazard.hazards(out[k], org[k][0])]
-    import bgtile as _bt, bghand as _bh
-    for f, lst in list(_bt.ovl_patches().items()) + list(_bh.ovl_patches().items()):
+    import bgtile as _bt, bghand as _bh, bgship as _bs
+    for f, lst in [x for m in (_bt, _bh, _bs) for x in m.ovl_patches().items()]:
         bad += [(f, h) for a, d in lst for h in hazard.hazards(d, a)]
     assert not bad, "load-delay hazards: %s" % bad
     os.makedirs(BIN, exist_ok=True)
@@ -90,9 +90,9 @@ def build():
     with open(os.path.join(BIN, "symbols.txt"), "w") as f:
         for n, v in sorted(syms.items(), key=lambda x: x[1]):
             if not n.startswith("_"): f.write("%08x %s\n" % (v, n))
-    import json, bgtile, bghand
+    import json, bgtile, bghand, bgship
     ov = bgtile.ovl_patches()
-    for f, lst in bghand.ovl_patches().items():
+    for f, lst in [x for m in (bghand, bgship) for x in m.ovl_patches().items()]:
         have = ov.setdefault(f, [])
         for a, d in lst:
             assert not any(b < a + len(d) and a < b + len(e) for b, e in have), "overlay patch overlap %s %08x" % (f, a)
@@ -153,7 +153,7 @@ STAGE_BYTE = 0x80042781          # stage id; the battle overlay is P/P4/STAGE<id
 
 
 def ovl_patches():
-    """stage-overlay patches (BG tile layers, tools/speed/frame/bgtile.py templates + bghand.py one-offs), prebuilt in
+    """stage-overlay patches (BG tile layers, tools/speed/frame/bgtile.py templates + bghand.py one-offs + bgship.py), prebuilt in
     bin/ovl.json: {"P/P4/STAGEn.BIN": [(ram_addr, bytes)]}.
     File offset = ram_addr - 0x80098000.  Each patch replaces the start of one stock function, in place."""
     import json

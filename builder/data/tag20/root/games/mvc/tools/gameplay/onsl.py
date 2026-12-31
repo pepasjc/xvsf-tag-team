@@ -227,6 +227,12 @@ FIX_PL11 = {
     0x41E0: (0x00000000, 0x9208012C),   # E1 0x80165ebc nop -> lbu t0,0x12c(s0)  (16 human / 0 CPU)
     0x4270: (0x00000000, 0x00084880),   # E2 0x80165f4c nop -> sll t1,t0,2       (load-delay slot of lhu v1: no v1 use)
     0x4284: (0x00000000, 0xA209012B),   # E3 0x80165f60 nop -> sb t1,0x12b(s0)   (load-delay slot of lb v0: no v0 use)
+    # F  his copy of the opponent (it takes his partner's seat, stage 9).  The set-up 0x80165b88 names the opponent who fights
+    #   (+0xd8), then the common object reset 0x8002d2f8 puts the other side's first fighter there, and the copy takes the number
+    #   of his sprite files (+0x73) from that one.  With the other two changed over: the partner's body with the first fighter's
+    #   sprites, a part count out of nowhere, the drawing list runs through address 0 and the picture stops.  Taken from
+    #   Onslaught's own +0xd8 (s4): the same fighter on the original disc.
+    0x3FE4: (0x8E4200D8, 0x8E8200D8),   # F  0x80165cc0 lw v0,0xd8(s2) -> lw v0,0xd8(s4)
 }
 
 

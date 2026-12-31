@@ -2077,6 +2077,41 @@ static void stock_load(signed char *list)
 }
 #endif
 
+#ifdef PAL8
+#ifndef KO_RD
+#define KO_RD KO_AT                      /* --kosplit (dx): the 2-sector KO item starts below KO_AT */
+#endif
+#define P8STAGE (*(volatile u8 *)0x8007bdd9u == 8)
+
+static void sky8_code(void)                          /* the KO + pal8 code sector */
+{
+    static const struct fent p8s = { KO_MSF, KO_SIZE };
+    rd_item(&p8s, (void *)KO_RD);
+}
+
+static void sky8_hooks(void)
+{
+    *(u32 *)P8APSITE = 0x08000000u | ((P8AP >> 2) & 0x03ffffffu);     /* stage-8 frame apply -> packed lists */
+    *(u32 *)(P8APSITE + 4) = 0;
+    *(u32 *)P8HSITE = 0x0c000000u | ((P8HC >> 2) & 0x03ffffffu);
+    flushcache();
+}
+
+#ifdef TYPESEL
+/* A battle in the disc's own layout: BG08.ARC is the packed one there too, and the stock fade never finds the end of its
+ * lists.  The rows go to RAM, in the room the disc's stage file and its pool had: from the pool's end up to SLOT0. */
+static void sky8_stock(void)
+{
+    if (!P8STAGE) return;
+    sky8_code();
+    *(u32 *)KO_AT = 0;                               /* no K.O. cache: the fighters lie elsewhere */
+    *(u32 *)P8BANK = a8(*(u32 *)(tl_dbg + 8));
+    ((void (*)(u32))P8UP)(P8BUF);
+    sky8_hooks();
+}
+#endif
+#endif
+
 int tl_main(signed char *list)
 {
     int s, k, o, tier[4], tmin0;
@@ -2113,7 +2148,14 @@ int tl_main(signed char *list)
     flushcache();
 #endif
 #ifdef KOFIX
-    *(volatile u32 *)0x80045f24u = 0x0c0229c0u;     /* stock rematch path (jal 0x8008a700: stage only), see below */
+    /* A lost match started again with START loads nothing: the disc only puts the stage's palettes back from the game's copy in
+     * VRAM (x 128-191 y 480-511), and in every battle here decoded tiles lie on that copy (vcache2), or stage 8's palette rows. */
+#ifdef AP8MOD
+    ap8_clut_keep();                                 /* the copy as the stage's load left it, in upper RAM */
+    *(volatile u32 *)0x80045f24u = 0x0c000000u | (((u32)ap8_clut_back >> 2) & 0x03ffffffu);
+#else
+    *(volatile u32 *)0x80045f24u = 0x080117c5u;     /* j 0x80045f14: the full load */
+#endif
 #endif
     CACHE = 0;
     tl_postfn = 0; postvc = 0; vcpend[0] = vcpend[1] = 0;
@@ -2187,6 +2229,21 @@ int tl_main(signed char *list)
 stock_team:
 #endif
                 tl_dbg[0] = 0xf7;
+#ifdef PAL8
+                sky8_stock();
+#endif
+#if defined(ONSLP1) || defined(ONSL)
+                /* Onslaught on the first side, on his stage: the stage was told to keep his second form where this loader leaves
+                 * room (gameplay/onslp1.py, the second side's partner slot).  With the disc's layout that slot can hold a fighter:
+                 * the disc's own place, the first side's partner slot, is empty with him. */
+                if (list[0] == 0x11 && MODE != 3 && *(volatile u8 *)0x8007bdd9u == 9) {
+#define STAGE9(a) ((void (*)(u32))(0x80000000u | (*(volatile u32 *)(a) & 0x03ffffffu) << 2))      /* what the jal at a calls */
+                    u32 at = *(volatile u32 *)0x8006a6ecu + 0xc000;
+                    copy((u8 *)at, (const u8 *)TOP_ONSL, 0x7600);      /* what the stage has put there: tiles without a place, his map */
+                    STAGE9(0x8002b744u)(at);
+                    STAGE9(0x8002b768u)(at + 0x3000);
+                }
+#endif
 #ifdef AP8MOD
                 return 0;                            /* (8 MB: the files come from the cache, no reads to put in order) */
 #else
@@ -2378,26 +2435,14 @@ stock_team:
 #endif
     else { TOP = TOP0; STRONG = tl_dir.strong_size ? tl_dir.strong_at : TOP0; }
 #ifndef KO_RD
-#define KO_RD KO_AT                      /* --kosplit (dx): the 2-sector KO item starts below KO_AT */
+#define KO_RD KO_AT
 #endif
 #ifdef PAL8
-    if (TOP == TOP0 && *(volatile u8 *)0x8007bdd9u == 8) {      /* stage-8 palette rows to VRAM (pal8.py): the KO + pal8
+    if (P8STAGE) {                     /* stage-8 palette rows to VRAM (pal8.py), Onslaught's fights too: the KO + pal8
                                                                     code sector, upload through the free top of RAM, hooks */
-        static const struct fent p8s = { KO_MSF, KO_SIZE };
-        rd_item(&p8s, (void *)KO_RD);
-        /* The rows lie on the game's copy of the stage palettes (VRAM x 128-191 y 480-511), which a START rematch
-         * (0x80045f24 -> 0x8008a700) puts back without reading the stage: colours of the sunset all over it (#37) */
-#ifdef AP8MOD
-        ap8_clut_keep();
-        *(volatile u32 *)0x80045f24u = 0x0c000000u | (((u32)ap8_clut_back >> 2) & 0x03ffffffu);
-#else
-        *(volatile u32 *)0x80045f24u = 0x080117c5u;  /* j 0x80045f14: the full load */
-#endif
+        sky8_code();
         ((void (*)(u32))P8UP)(P8BUF);
-        *(u32 *)P8APSITE = 0x08000000u | ((P8AP >> 2) & 0x03ffffffu);     /* stage-8 frame apply -> packed lists */
-        *(u32 *)(P8APSITE + 4) = 0;
-        *(u32 *)P8HSITE = 0x0c000000u | ((P8HC >> 2) & 0x03ffffffu);
-        flushcache();
+        sky8_hooks();
     }
 #endif
 #ifdef SPUSTORE

@@ -269,7 +269,7 @@ def build_blob():
                 "#undef KO_SIZE\n#define KO_SIZE %d\n#define P8UP 0x%08xu\n#define P8MV 0x%08xu\n#define P8HC 0x%08xu\n"
                 "#define P8BUF 0x801fc000u\n#define P8FADE 0x%08xu\n#define P8HSITE 0x%08xu\n#define P8AP 0x%08xu\n#define P8APSITE 0x%08xu\n"
                 % (kocache.SIZE + len(c8), s8["P8UP"], s8["P8MV"], s8["P8HC"], pal8.FADESITE, pal8.HSITE, s8["P8AP"], pal8.APSITE))
-            defs.extend(["-DPAL8", "-DP8PRE=0x%08xu" % pal8.ALT])
+            defs.extend(["-DPAL8", "-DP8PRE=0x%08xu" % pal8.ALT, "-DP8BANK=0x%08xu" % pal8.extension(s8)[1]["bank"]])
         if KOSPLIT:                                         # dx 2026-11-19: KO item = 2 sectors read to KOSPLIT_AT (pal8, kocache)
             open(os.path.join(HERE, "kocache.h"), "a").write("#undef KO_SIZE\n#define KO_SIZE 4096\n#define KO_RD 0x%08xu\n" % KOSPLIT_AT)
     if "--spswait" in sys.argv: defs.append("-DSPSWAIT")   # rc4.8 tester: hardware wait after the SPU store uploads

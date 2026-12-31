@@ -671,6 +671,13 @@
 "stdout": "",
 "tool": "ld"
 },
+"29bfc1d761b8dc03211640b2f81b563eb693c173": {
+"outs": {
+"10": null
+},
+"stdout": "",
+"tool": "ld"
+},
 "29c093c526ea7ebfe87702b0a5ffd354a5d7e763": {
 "outs": {},
 "stdout": "ffffffff80011e80 R __bss_start\nffffffff80011e80 R _edata\nffffffff80011e80 R _end\nffffffff80011e80 R _fbss\nffffffff80011e80 N _fdata\nffffffff80010e24 T _ftext\nffffffff80019e70 r _gp\n00000000 a ABAPPLY\n00000001 a ABCARD\nffffffff8003b7c4 a abidx\nffffffff80024298 a abrow\n00000000 a FS\nffffffff80022240 a im_d\n00000007 a IMO\nffffffff800990f8 a LDCHK\nffffffff8004a40c a ldfin\nffffffff80010e24 t ldhook\nffffffff8005bd28 a ldset\nffffffff8005bd60 a ldz\nffffffff800283c8 a MAXSTR\n00000003 a NPR\n00000040 a OK\nffffffff800243c0 a OPTB\nffffffff8002370c a PAD1\nffffffff8002958c a pconf\nffffffff800295a0 a pd0\nffffffff80029574 a pdraw\nffffffff8004a3e8 a pl_fs\nffffffff8004a3f3 a pl_sm\n00000088 a PLX\nffffffff80029404 a pmenu\nffffffff8002c5f4 a PRE\nffffffff80022e20 a PRINT\nffffffff8004a3e8 a PROWS\nffffffff8004a406 a pv_auto\nffffffff8004a3ff a pv_off\nffffffff8004a403 a pv_on\n00000148 a PVX\n00000001 a RAM8OPT\nffffffff8003b7e0 a rowval\n00000001 a SA\nffffffff800136e0 a sa_tk\nffffffff8007b2cc a SFX\n00000000 a SM\nffffffff8001786c a svhook\nffffffff80099098 a SVSET\n00000001 a TAGOPT\nffffffff8002425c a xkey\n",
@@ -778,6 +785,11 @@
 "stdout": "",
 "tool": "as"
 },
+"2d6af67960a676370ce3997f80af2ece3297915c": {
+"outs": {},
+"stdout": "00000000 A PAD\nffffffff80010df8 A heapcap\nffffffff80010e24 A heapcap_end\nffffffff80013580 A glue\nffffffff800135f8 A blobld\nffffffff80013690 A flushcache\nffffffff800136c8 A blobent\nffffffff800136d0 A tl_dbg\nffffffff800136e0 A glue_end\nffffffff800244fc A rdloop_end\nffffffff80024594 A rdent_end\nffffffff80087e10 A up8_main\nffffffff80087e18 A up8_rdz\nffffffff80087ed4 A up8_ent\nffffffff80088b10 A vs_take\nffffffff80088c68 A tl_main\nffffffff8008ab7c A snd_reset\nffffffff8008ad1c A snd_plan\nffffffff8008b3dc A snd_help\nffffffff8008b424 A snd_stash\nffffffff8008b450 A snd_lvbytes\nffffffff8008b4e4 A snd_load\nffffffff8008b628 A rz_decode\nffffffff8008b800 A rz_where\nffffffff8008b888 A rz_read\nffffffff8008babc A rz_from\nffffffff8008bb70 A rz_rsize\nffffffff8008bb90 A rdz\nffffffff8008bcd4 A solo_files\nffffffff8008bd64 A tl_af\nffffffff8008be7c A tl_l2o1\nffffffff8008c078 A cut_files\nffffffff8008c094 A tl_l2pu\nffffffff8008c374 A tl_l2rs\nffffffff8008c478 A tl_l2img\nffffffff8008cdf8 A tl_calla\nffffffff8008d454 A tl_callf\nffffffff8008d5dc A tl_callb\nffffffff8008db24 A snd_dbg\nffffffff8008db30 A snd_cut\nffffffff8008db31 A snd_pst\nffffffff8008db44 A snd_calls\nffffffff8008db78 A snd_dir\nffffffff8008e974 A rz_dir\nffffffff8008eaa8 A tl_dir\nffffffff8008f630 A blob_end\nffffffff8008f630 A tl_strong\nffffffff80271000 A CODE8\nffffffff80271018 t filechar\nffffffff80271054 t wsum\nffffffff80271088 t engine_ok\nffffffff802710bc t fits\nffffffff802711a4 t st_evict\nffffffff80271238 t pk_of\nffffffff80271280 t sn_of\nffffffff802712c0 t restored\nffffffff80271348 t l_drop\nffffffff80271460 t cuts\nffffffff80271554 t lba_of\nffffffff80271580 t l_add\nffffffff802715d0 t last8\nffffffff80271620 t later\nffffffff80271694 t fills\nffffffff80271b74 t is8\nffffffff80271ba4 t tagfight\nffffffff80271be8 t engine\nffffffff80271c58 t boot_wipe\nffffffff80271d18 t recs\nffffffff802721a4 t l_plan\nffffffff802724e0 T ap8_main\nffffffff80273358 T ap8_vs\nffffffff80273418 T rdz8\nffffffff80273820 t play.0\nffffffff80273844 T tl8_dir\nffffffff80273ed8 T tl8_snd\n",
+"tool": "nm"
+},
 "2d78301f358c1b4ce277ba96212f5706e7aaaa2f": {
 "outs": {
 "6": null
@@ -851,11 +863,6 @@
 "outs": {},
 "stdout": "\nport.o:     file format elf32-littlemips\n\nSections:\nIdx Name          Size      VMA       LMA       File off  Algn\n  0 .text         00000000  00000000  00000000  00000034  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n  1 .data         00000000  00000000  00000000  00000034  2**0\n                  CONTENTS, ALLOC, LOAD, DATA\n  2 .bss          00000000  00000000  00000000  00000034  2**0\n                  ALLOC\n  3 .reginfo      00000018  00000000  00000000  00000034  2**2\n                  CONTENTS, READONLY, LINK_ONCE_SAME_SIZE\n  4 .MIPS.abiflags 00000018  00000000  00000000  00000050  2**3\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA, LINK_ONCE_SAME_SIZE\n  5 .pdr          000000e0  00000000  00000000  00000068  2**2\n                  CONTENTS, RELOC, READONLY\n  6 .mdebug.abi32 00000000  00000000  00000000  00000148  2**0\n                  CONTENTS, READONLY\n  7 .vars         00000010  00000000  00000000  00000148  2**2\n                  CONTENTS, ALLOC, LOAD, DATA\n  8 .bss.po       00000006  00000000  00000000  00000158  2**2\n                  ALLOC\n  9 .text.port_derive 00000530  00000000  00000000  00000158  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 10 .text.port_text 00000028  00000000  00000000  00000688  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 11 .text.port_strip_row 00000048  00000000  00000000  000006b0  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n 12 .text.port_card_safe 00000034  00000000  00000000  000006f8  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 13 .text.port_card_idle 00000034  00000000  00000000  0000072c  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 14 .text.ach_menu 00000048  00000000  00000000  00000760  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 15 .rodata.ovl_at 0000002c  00000000  00000000  000007a8  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA\n 16 .text.port_ovl 000000f0  00000000  00000000  000007d4  2**2\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 17 .comment      00000013  00000000  00000000  000008c4  2**0\n                  CONTENTS, READONLY\n 18 .gnu.attributes 00000010  00000000  00000000  000008d7  2**0\n                  CONTENTS, READONLY\n",
 "tool": "objdump"
-},
-"338bf7e3267d92d6122109eb12041ed479415c76": {
-"outs": {},
-"stdout": "00000000 A PAD\nffffffff80010df8 A heapcap\nffffffff80010e24 A heapcap_end\nffffffff80013580 A glue\nffffffff800135f8 A blobld\nffffffff80013690 A flushcache\nffffffff800136c8 A blobent\nffffffff800136d0 A tl_dbg\nffffffff800136e0 A glue_end\nffffffff800244fc A rdloop_end\nffffffff80024594 A rdent_end\nffffffff80087e10 A up8_main\nffffffff80087e18 A up8_rdz\nffffffff80087ed4 A up8_ent\nffffffff80088b10 A vs_take\nffffffff80088c68 A tl_main\nffffffff8008ab7c A snd_reset\nffffffff8008ad1c A snd_plan\nffffffff8008b3dc A snd_help\nffffffff8008b424 A snd_stash\nffffffff8008b450 A snd_lvbytes\nffffffff8008b4e4 A snd_load\nffffffff8008b628 A rz_decode\nffffffff8008b800 A rz_where\nffffffff8008b888 A rz_read\nffffffff8008babc A rz_from\nffffffff8008bb70 A rz_rsize\nffffffff8008bb90 A rdz\nffffffff8008bcd4 A solo_files\nffffffff8008bd64 A tl_af\nffffffff8008be7c A tl_l2o1\nffffffff8008c078 A cut_files\nffffffff8008c094 A tl_l2pu\nffffffff8008c374 A tl_l2rs\nffffffff8008c478 A tl_l2img\nffffffff8008cdf8 A tl_calla\nffffffff8008d454 A tl_callf\nffffffff8008d5dc A tl_callb\nffffffff8008db24 A snd_dbg\nffffffff8008db30 A snd_cut\nffffffff8008db31 A snd_pst\nffffffff8008db44 A snd_calls\nffffffff8008db78 A snd_dir\nffffffff8008e974 A rz_dir\nffffffff8008eaa8 A tl_dir\nffffffff8008f630 A blob_end\nffffffff8008f630 A tl_strong\nffffffff80271000 A CODE8\nffffffff80271018 t filechar\nffffffff80271054 t wsum\nffffffff80271088 t engine_ok\nffffffff802710bc t fits\nffffffff802711a4 t st_evict\nffffffff80271238 t pk_of\nffffffff80271280 t sn_of\nffffffff802712c0 t restored\nffffffff80271348 t l_drop\nffffffff80271460 t cuts\nffffffff80271554 t lba_of\nffffffff80271580 t l_add\nffffffff802715d0 t last8\nffffffff80271620 t later\nffffffff80271694 t fills\nffffffff80271b74 t is8\nffffffff80271ba4 t tagfight\nffffffff80271be8 t engine\nffffffff80271c58 t boot_wipe\nffffffff80271d18 t recs\nffffffff802721a4 t l_plan\nffffffff802724e0 T ap8_main\nffffffff80273354 T ap8_vs\nffffffff80273414 T rdz8\nffffffff8027381c t play.0\nffffffff80273840 t W2\nffffffff80273850 T tl8_dir\nffffffff80273ee4 T tl8_snd\n",
-"tool": "nm"
 },
 "33d0d4a8c8e00c87587a753a89531c8fe6da3648": {
 "outs": {
@@ -1518,14 +1525,6 @@
 "stdout": "",
 "tool": "ld"
 },
-"616cb1a0c8156798be1f716e3f1d25a04514a548": {
-"outs": {
-"27": null
-},
-"stderr": "<R>\\games\\mshvsf\\tools\\ap8\\ap8.c:172: warning: \"ST\" redefined\n  172 | #define ST     ((struct sslot *)(UP + 0x900u))\n      | \nIn file included from <R>\\games\\mshvsf\\tools\\ap8\\ap8.c:59:\n<R>\\games\\mshvsf\\tools\\ap8\\s8/s8.h:48: note: this is the location of the previous definition\n   48 | #define ST ((struct s8st *)S8_ST)\n      | \n",
-"stdout": "",
-"tool": "gcc"
-},
 "616e51643c9105483a83611f927aaaf602763e1c": {
 "outs": {
 "6": null
@@ -1891,7 +1890,7 @@
 "outs": {
 "20": null
 },
-"stderr": "<T>\\ccayy4l0.s: Assembler messages:\n<T>\\ccayy4l0.s:18: Warning: setting incorrect section attributes for .rodata.vsui.kc\n",
+"stderr": "<T>\\ccRs86bb.s: Assembler messages:\n<T>\\ccRs86bb.s:18: Warning: setting incorrect section attributes for .rodata.vsui.kc\n",
 "stdout": "",
 "tool": "gcc"
 },
@@ -2245,6 +2244,13 @@
 },
 "stdout": "",
 "tool": "ld"
+},
+"920a9c8c9eb580127139c8f2e351865f369e5ac3": {
+"outs": {
+"6": "82178e5d04455928e860b6da3ef03b5232eff31b"
+},
+"stdout": "",
+"tool": "objcopy"
 },
 "924accf3183056748bfce16aa6987fa31c0f893b": {
 "outs": {
@@ -3028,13 +3034,6 @@
 "stdout": "",
 "tool": "as"
 },
-"c415f6f904edfc0af193b4f681f29ee0549726ba": {
-"outs": {
-"10": null
-},
-"stdout": "",
-"tool": "ld"
-},
 "c45e184f3b79ee3555019f4f8a4bac7d5c39ea89": {
 "outs": {
 "41": null
@@ -3051,6 +3050,14 @@
 "outs": {},
 "stdout": "ffffffff8004b428 R __bss_start\nffffffff8004b428 R _edata\nffffffff8004b428 R _end\nffffffff8004b428 R _fbss\nffffffff8004b428 N _fdata\nffffffff8004a3e8 T _ftext\nffffffff80053420 r _gp\n00000000 a ABAPPLY\n00000001 a ABCARD\nffffffff8003b7c4 a abidx\nffffffff80024298 a abrow\n00000000 a FS\nffffffff80022240 a im_d\n00000007 a IMO\nffffffff800990f8 a LDCHK\nffffffff8004a40c t ldfin\nffffffff80010e24 a ldhook\nffffffff8005bd28 a ldset\nffffffff8005bd60 a ldz\nffffffff800283c8 a MAXSTR\n00000003 a NPR\n00000040 a OK\nffffffff800243c0 a OPTB\nffffffff8002370c a PAD1\nffffffff8002958c a pconf\nffffffff800295a0 a pd0\nffffffff80029574 a pdraw\nffffffff8004a3e8 t pl_fs\nffffffff8004a3f3 t pl_sm\n00000088 a PLX\nffffffff80029404 a pmenu\nffffffff8002c5f4 a PRE\nffffffff80022e20 a PRINT\nffffffff8004a3e8 t PROWS\nffffffff8004a406 t pv_auto\nffffffff8004a3ff t pv_off\nffffffff8004a403 t pv_on\n00000148 a PVX\n00000001 a RAM8OPT\nffffffff8003b7e0 a rowval\n00000001 a SA\nffffffff800136e0 a sa_tk\nffffffff8007b2cc a SFX\n00000000 a SM\nffffffff8001786c a svhook\nffffffff80099098 a SVSET\n00000001 a TAGOPT\nffffffff8002425c a xkey\n",
 "tool": "nm"
+},
+"c55d295a8a4adcb020baf2f77505ea231c9b90e8": {
+"outs": {
+"27": null
+},
+"stderr": "<R>\\games\\mshvsf\\tools\\ap8\\ap8.c:176: warning: \"ST\" redefined\n  176 | #define ST     ((struct sslot *)(UP + 0x900u))\n      | \nIn file included from <R>\\games\\mshvsf\\tools\\ap8\\ap8.c:59:\n<R>\\games\\mshvsf\\tools\\ap8\\s8/s8.h:48: note: this is the location of the previous definition\n   48 | #define ST ((struct s8st *)S8_ST)\n      | \n",
+"stdout": "",
+"tool": "gcc"
 },
 "c5ea939b18676ba52c8296ec65ec1b8798e5bb5f": {
 "outs": {
@@ -3491,7 +3498,7 @@
 },
 "e220d731dbfb51ab78392ad870975cc58d61a623": {
 "outs": {},
-"stdout": "\n<R>\\games\\mshvsf\\work\\dsp_obj\\dsmdec_mshvsf_59876.o:     file format elf32-littlemips\n\nSections:\nIdx Name          Size      VMA       LMA       File off  Algn\n  0 .text         00000000  00000000  00000000  00000034  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n  1 .data         00000000  00000000  00000000  00000034  2**0\n                  CONTENTS, ALLOC, LOAD, DATA\n  2 .bss          00000000  00000000  00000000  00000034  2**0\n                  ALLOC\n  3 .reginfo      00000018  00000000  00000000  00000034  2**2\n                  CONTENTS, READONLY, LINK_ONCE_SAME_SIZE\n  4 .MIPS.abiflags 00000018  00000000  00000000  00000050  2**3\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA, LINK_ONCE_SAME_SIZE\n  5 .pdr          00000000  00000000  00000000  00000068  2**2\n                  CONTENTS, READONLY\n  6 .u_entry      00000108  00000000  00000000  00000068  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n  7 .u_rlit       0000006c  00000000  00000000  00000170  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n  8 .u_v5setup    000000ac  00000000  00000000  000001dc  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n  9 .u_v5rows     00000144  00000000  00000000  00000288  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 10 .u_v5strip    00000030  00000000  00000000  000003cc  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 11 .u_v5rare     00000058  00000000  00000000  000003fc  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 12 .u_v5short    00000068  00000000  00000000  00000454  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 13 .u_v5clear    00000014  00000000  00000000  000004bc  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 14 .gnu.attributes 00000010  00000000  00000000  000004d0  2**0\n                  CONTENTS, READONLY\n",
+"stdout": "\n<R>\\games\\mshvsf\\work\\dsp_obj\\dsmdec_mshvsf_14248.o:     file format elf32-littlemips\n\nSections:\nIdx Name          Size      VMA       LMA       File off  Algn\n  0 .text         00000000  00000000  00000000  00000034  2**2\n                  CONTENTS, ALLOC, LOAD, READONLY, CODE\n  1 .data         00000000  00000000  00000000  00000034  2**0\n                  CONTENTS, ALLOC, LOAD, DATA\n  2 .bss          00000000  00000000  00000000  00000034  2**0\n                  ALLOC\n  3 .reginfo      00000018  00000000  00000000  00000034  2**2\n                  CONTENTS, READONLY, LINK_ONCE_SAME_SIZE\n  4 .MIPS.abiflags 00000018  00000000  00000000  00000050  2**3\n                  CONTENTS, ALLOC, LOAD, READONLY, DATA, LINK_ONCE_SAME_SIZE\n  5 .pdr          00000000  00000000  00000000  00000068  2**2\n                  CONTENTS, READONLY\n  6 .u_entry      00000108  00000000  00000000  00000068  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n  7 .u_rlit       0000006c  00000000  00000000  00000170  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n  8 .u_v5setup    000000ac  00000000  00000000  000001dc  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n  9 .u_v5rows     00000144  00000000  00000000  00000288  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 10 .u_v5strip    00000030  00000000  00000000  000003cc  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 11 .u_v5rare     00000058  00000000  00000000  000003fc  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 12 .u_v5short    00000068  00000000  00000000  00000454  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 13 .u_v5clear    00000014  00000000  00000000  000004bc  2**0\n                  CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE\n 14 .gnu.attributes 00000010  00000000  00000000  000004d0  2**0\n                  CONTENTS, READONLY\n",
 "tool": "objdump"
 },
 "e233bf77ff46adf0d2036824f83e2e01969d070f": {
@@ -3902,13 +3909,6 @@
 },
 "stdout": "",
 "tool": "as"
-},
-"f66e0aa50d72616969d1d0f5365db1d372689161": {
-"outs": {
-"6": "acbddebd76d57962587b1e6d7867b6378c210533"
-},
-"stdout": "",
-"tool": "objcopy"
 },
 "f69990f7c73e0fd25fa0b93bec519aebddde0103": {
 "outs": {

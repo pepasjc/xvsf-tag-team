@@ -66,7 +66,7 @@ extern int snd_load(int s, int c, u8 *sec3, u8 *scratch);
 struct schr_ { u8 lv[10 * SND_NL]; u16 stash; u16 pad; };          /* tools/snd/snd.c struct schr (SND_NL: mkap8.py) */
 extern struct { u32 magic; u32 hook[30]; struct schr_ c[0x18]; } snd_dir;
 struct s8dir tl8_snd __attribute__((section(".dir8"))) = { 0x44384e53 };
-#define SND_SCRATCH ((u8 *)0x80100000u)         /* level files: the 2 MB character area is unused in 8 MB fights */
+#define SND_SCRATCH ((u8 *)0x800f0000u)         /* level files (< 0x18000): the 2 MB character area is unused in 8 MB fights */
 
 #define SLOT0_BASE   0x800bc000u
 #define FTAB         ((u32 *)0x800247dcu)
@@ -112,12 +112,16 @@ _Static_assert(CODE8 == UP + 0x1000u + 4 * WA, "CODE8 is not behind the WORK slo
  * where the emulators see the writes.  Upper slots stay first choice because the post-boss scene is loaded by the stock
  * loader into the 2 MB character area while the human team's code still runs (ARCADE keeps the human team in upper
  * RAM from its first battle).  The game does not write 0x800bc000-0x80200000 between a battle load and the battle's
- * end in 8 MB mode (work/regress/msh8/map10.py); the W2 slots avoid KANJI_AT (0x800c0000-0x800e8000), SND_SCRATCH
- * (0x80100000) and, for the human side (even slots), what Ryu's post-boss scene writes (0x80144000-0x8018e000,
- * 0x801cd000-0x801fa000; map11.py / hang13.py). */
+ * end in 8 MB mode (work/regress/msh8/map10.py); the W2 slots avoid KANJI_AT (0x800c0000-0x800e8000) and SND_SCRATCH
+ * (0x800f0000-0x80108000).
+ * After the last fight of BATTLE / HERO BATTLE the game loads the winner's partner whole over the other side's 2 MB slot
+ * (0x801448e4 when side 1 wins, 0x800bbfe4 when side 2 wins, up to 0x91000 bytes) and a file at 0x801cd1e4-0x801f7e6c, while
+ * the winner's code runs on, whichever of the two he is.  So side 1 (s = 0, 1: the fighter, the partner) lies below the first
+ * place, side 2 (s = 2, 3) behind the second.  Until 2.0 the winner's code could be overwritten and the game stopped. */
 #define UPOWN     ((u32 *)(UP + 0x800u))        /* char + 1 last copied to upper WORK slot s this boot (0 = never) */
-static const u32 W2[4] = { 0x8018e000u, 0x80144000u, 0x801aa000u, 0x80160000u };
-_Static_assert(0x8018e000u + 2 * WA <= 0x801cd000u && 0x80144000u + 2 * WA <= 0x8018e000u, "W2 slots overlap");
+#define W2(s)     (0x8010c000u + (s) * WA + ((s) & 2) * 0x8000u)
+_Static_assert((u32)SND_SCRATCH + 0x18000u <= W2(0) && W2(1) + WA <= 0x801448e4u, "W2, side 1");
+_Static_assert(0x800bbfe4u + 0x91000u <= W2(2) && W2(3) + WA <= 0x801cd1e4u, "W2, side 2");
 #endif
 #define C_A0      0u                            /* cap 0x32000: A0 + table (max 202672 B) */
 #define NCSMAX    16
@@ -745,7 +749,7 @@ static int load8(const signed char *game)
         C = (u8 *)H->s[slot[s]].base;
 #ifdef WORK2
         if (!UPOWN[s] || UPOWN[s] == (u32)c + 1) { UPOWN[s] = (u32)c + 1; w = WORK + s * WA; }
-        else w = W2[s];
+        else w = W2(s);
 #else
         w = WORK + s * WA;
 #endif

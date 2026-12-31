@@ -113,8 +113,12 @@ static void tick(void) {
 	/* (2.0, GitHub #34) TEAM VERSUS: START after the match = a rematch with the same teams on the same stage, as in the
 	   other two games.  The VERSUS flow goes battle -> VSEND -> select; on VSEND's first frame the battle scene starts
 	   again (sub-state 0: the battle load, then the set-up of a fight).  The match counter that 0x80083174 took back for
-	   the select's own count goes up again.  Without START the select comes up as before. */
+	   the select's own count goes up again.  Without START the select comes up as before.
+	   The battle load puts the teams back into their first order, but a tag had swapped the colours of the two characters
+	   (object +0x22a) as well: the end of the select (0x80085940) noted the picked ones. */
 	if (scene == VSEND && V.latch && *(volatile uint8_t*)TEAMVS_BYTE) {
+		U8(0x80042c3a) = U8(0x800423c6); U8(0x800433a2) = U8(0x800423c7);
+		U8(0x80042f82) = U8(0x800423c8); U8(0x800436e2) = U8(0x800423c9);
 		U16(SCENE) = 8; U16(SUB) = 0; U16(SUB2) = 0; U16(SUB3) = 0;
 		++*(volatile int32_t*)G(LADDER);
 	}

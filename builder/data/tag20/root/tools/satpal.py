@@ -40,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mipsasm import Asm, REG
 REG.update({"$s4": 20, "$s5": 21, "$s6": 22, "$s7": 23})
+import region
 import satpal_cols
 
 SEL_BASE = 0x80098000
@@ -110,7 +111,10 @@ def compose(sel):
 
 # ------------------------------------------------------------------------------------------------------- resident code
 def _bra(a, op, rs, rt, target):
-    """beq (op 4) / bne (op 5) to an absolute address (the EXE stub's tail)"""
+    """beq (op 4) / bne (op 5) to an absolute address (the EXE stub's tail).  The code runs in RAM, at the same place in every
+    region, and the end of a region build does not see such a branch: its distance is counted to the other executable's place
+    (a Japanese image without that went into the middle of another routine: the first SELECT + HP / HK stopped the game)"""
+    target = region.at(target)
     a._i(lambda pc, L: op << 26 | REG[rs] << 21 | REG[rt] << 16 | (((target - (pc + 4)) >> 2) & 0xFFFF))
 
 
