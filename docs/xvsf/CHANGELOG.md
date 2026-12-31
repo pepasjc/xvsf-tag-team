@@ -39,6 +39,7 @@ loading, and fixes for the bugs reported on 1.5.
 - Fixed: the sound of Akuma's Raging Demon repeated, and the game could stop (#33).
 - Fixed: Code Red's sky and Mall Mayhem's stand with STAGE ANIM OFF (#34).
 - Fixed: the bang of the NOW LOADING doors was cut off (#34).
+- Fixed: Code Red's sky broke up when the ship had left the hangar and flew for a while. 1.5 had this too.
 - Fixed: a memory card with achievements that was put in after power-on was not read, and the next unlock replaced the
   unlocks on it. The main menu now finds such a card within about 8 seconds and joins both.
 - Version line TAG HACK 2.0.

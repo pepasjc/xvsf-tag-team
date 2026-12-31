@@ -147,10 +147,10 @@ One image for 2 MB and 8 MB, about 501 MB. The arcade sets differ a little, so t
 
 | File | Arcade set | SHA-1 |
 |---|---|---|
-| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsfu` | `80fa76b516bfb03546f67fad8cc2e0aeb9b771fc` |
-| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `d555046dd9e684933a4aba083f5061ef7f328c85` |
-| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsfu` | `fd1232a32dd79b6f4c49137de2d684ee94f9e253` |
-| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `afc807695257d8675abdf869f2d6d1aab6d2d391` |
+| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsfu` | `d2ed951de621acad1043f81773496f1b365c9abd` |
+| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `9a9bf11cb0aa7cab455236f10fc42838a73d568e` |
+| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsfu` | `2cb5f33a0ee6a7c91d36885283348d7545c91660` |
+| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `8148a213296bc8dbbf5c8d9793eb89e2831bb489` |
 
 Both the web patcher and the command line check the result.
 
