@@ -40,6 +40,8 @@ fixes for the bugs reported on 1.2.
 - Fixed: after a battle and a return to the main menu, the closing sound of NOW LOADING was noise or silent (#36).
 - Fixed: a memory card with achievements that was put in after power-on was not read, and the next unlock replaced the
   unlocks on it. The main menu now finds such a card within about 8 seconds and joins both.
+- Fixed: with 8 MB the game stopped after the last boss of BATTLE when the winner's place in the team had been taken by another
+  fighter earlier since power-on.
 - Version line TAG HACK 2.0.
 
 ## 1.2 (2026)

@@ -10,7 +10,7 @@ loading, and fixes for the bugs reported on 1.5.
 - **The arcade ROM set is required** to build the image, also for a console with 2 MB.
 - **TAG OFF** (EX OPTIONS): the rules of the original disc. Each side picks two fighters, the second one only assists, and a
   match has the rounds set in OPTION. The fighters on point have the arcade's animation frames on 2 MB and 8 MB: the eleven
-  the port cut show 6,432 of the arcade's 7,114; the original disc has 2,907. On 2 MB a few teams have room for fewer.
+  the port cut show 6,430 of the arcade's 7,114; the original disc has 2,907. On 2 MB a few teams have room for fewer.
 - **ARCADE FRAMES** ON / OFF is now in EX OPTIONS on 2 MB as well, with TAG OFF.
 - **TRAINING** has a new menu on START: dummy stance, guard, throw escape, recovery roll and stun, reversals with a chosen move,
   five recording slots, health and power, input display, damage, frame data, stun gauges, hitboxes, and shortcuts with SELECT
@@ -40,6 +40,8 @@ loading, and fixes for the bugs reported on 1.5.
 - Fixed: Code Red's sky and Mall Mayhem's stand with STAGE ANIM OFF (#34).
 - Fixed: the bang of the NOW LOADING doors was cut off (#34).
 - Fixed: Code Red's sky broke up when the ship had left the hangar and flew for a while. 1.5 had this too.
+- Fixed, 8 MB: Rogue's POWER DRAIN. With the move she takes from M. Bison the game stopped for good, and Chun-Li's and Dhalsim's
+  showed wrong frames (found in 1.4 while testing 2.0).
 - Fixed: a memory card with achievements that was put in after power-on was not read, and the next unlock replaced the
   unlocks on it. The main menu now finds such a card within about 8 seconds and joins both.
 - Version line TAG HACK 2.0.

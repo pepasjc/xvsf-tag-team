@@ -153,18 +153,17 @@ One image for 2 MB and 8 MB, the same with every arcade set:
 
 | File | SHA-1 |
 |---|---|
-| `Marvel vs. Capcom - Clash of Super Heroes (USA) [Tag Hack 2.0].bin` | `50148879a3632712965dae763f023d9e4fc5925e` |
-| `Marvel vs. Capcom - Clash of Super Heroes - EX Edition (Japan) [Tag Hack 2.0].bin` | `9c120d3e9296374f18ed3790c06b11cfbf684a36` |
+| `Marvel vs. Capcom - Clash of Super Heroes (USA) [Tag Hack 2.0].bin` | `83e5001a51055e1d88b5600f957474f1caf33b80` |
+| `Marvel vs. Capcom - Clash of Super Heroes - EX Edition (Japan) [Tag Hack 2.0].bin` | `b11bf59062208240a58b2f1b593842b1690e466f` |
 
 Both the web patcher and the command line check the result.
 
 ## Compatibility
 
-<!-- BLOCK HW-MVC begin -->
-2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB) and on MiSTer (2 MB and 8 MB). 1.1 was
-also tested on a real PlayStation (PSIO), PS3 and a PS2 with OPL / POPStarter; those tests have not been repeated with 2.0.
+2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB) and on MiSTer (2 MB and 8 MB), and
+development builds on a PlayStation with PSIO. 1.1 was also tested on a PS3 and a PS2 with OPL / POPStarter; those tests
+have not been repeated with 2.0.
 
-<!-- BLOCK HW-MVC end -->
 On a PS2 or PS3 the achievements switch off by themselves. On the PS1 BIOS of a PS2 or PS3 the assists are off too, and EX
 OPTIONS hides ASSISTS. With OPL / POPStarter the assists stay, and EX OPTIONS hides INFINITE SUPER METER and ACHIEVEMENT
 POPUP.

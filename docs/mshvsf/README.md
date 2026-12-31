@@ -156,19 +156,17 @@ One image for 2 MB and 8 MB, the same with every arcade set:
 
 | File | SHA-1 |
 |---|---|
-| `Marvel Super Heroes vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `775a5dfb3729121f4b5cbb9233af0d7eec86d6dd` |
-| `Marvel Super Heroes vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `4f5e9f9dcacb3e63b8d10cd33d680fb8923bd145` |
+| `Marvel Super Heroes vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `764485e8f9d66a51b575cec462213b8ff819cb73` |
+| `Marvel Super Heroes vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `f74c00093e40640381805a13d18daaeaa619dc3b` |
 
 Both the web patcher and the command line check the result.
 
 ## Compatibility
 
-<!-- BLOCK HW-MSHVSF begin -->
-2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB) and on MiSTer (2 MB and 8 MB). 1.2 was
-also tested on a real PlayStation (PSIO), PSP / PS Vita (Adrenaline), PS3 and a PS2 with OPL / POPStarter; those tests have
-not been repeated with 2.0.
+2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB) and on MiSTer (2 MB and 8 MB), and
+development builds on a PlayStation with PSIO. 1.2 was also tested on PSP / PS Vita (Adrenaline), PS3 and a PS2 with OPL /
+POPStarter; those tests have not been repeated with 2.0.
 
-<!-- BLOCK HW-MSHVSF end -->
 On a PS2 or PS3 the achievements switch off by themselves, and EX OPTIONS hides INFINITE SUPER METER and ACHIEVEMENT POPUP on
 a PS2.
 There the announcer's calls that are read during the fight stay silent.

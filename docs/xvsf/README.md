@@ -96,7 +96,7 @@ rounds set in OPTION.
 
 The fighters on point have the arcade's animation, on 2 MB too. The port cut frames of eleven fighters: Wolverine, Cyclops,
 Storm, Rogue, Gambit, Sabretooth, Juggernaut, Magneto, Dhalsim, Zangief and Cammy. The original disc has 2,907 of the
-arcade's 7,114 frames for them, TAG OFF shows 6,432. Juggernaut is complete (559 frames instead of 113), Magneto has 671
+arcade's 7,114 frames for them, TAG OFF shows 6,430. Juggernaut is complete (559 frames instead of 113), Magneto has 671
 of 989. On 2 MB about one team in twenty has room for fewer. The partners show the frames of the disc on 2 MB.
 
 ## Arcade frames in tag battles
@@ -147,19 +147,17 @@ One image for 2 MB and 8 MB, about 501 MB. The arcade sets differ a little, so t
 
 | File | Arcade set | SHA-1 |
 |---|---|---|
-| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsfu` | `d2ed951de621acad1043f81773496f1b365c9abd` |
-| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `9a9bf11cb0aa7cab455236f10fc42838a73d568e` |
-| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsfu` | `2cb5f33a0ee6a7c91d36885283348d7545c91660` |
-| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `8148a213296bc8dbbf5c8d9793eb89e2831bb489` |
+| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsfu` | `9e969d6f1604f0f9a05ecf47734641ee5d8aced6` |
+| `X-Men vs. Street Fighter (USA) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `d00485142177c5354fbf659b3ec3f86dbd09e01c` |
+| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsfu` | `1f068b2fc6ba07912dd0a0cfc5f230326340694d` |
+| `X-Men vs. Street Fighter - EX Edition (Japan) [Tag Hack 2.0].bin` | `xmvsf` or `xmvsfu1d` | `18399976ea3167d1711a9da505cb8f7871b4fcfb` |
 
 Both the web patcher and the command line check the result.
 
 ## Compatibility
 
-<!-- BLOCK HW-XVSF begin -->
-2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB) and on MiSTer (2 MB and 8 MB). 1.5 was
-also tested on a real PlayStation (PSIO), PSP / PS Vita (Adrenaline), PS3 and a PS2 with OPL / POPStarter; those tests have
-not been repeated with 2.0.
+2.0 was tested in emulators (Beetle PSX with 2 MB, SwanStation with 2 MB and 8 MB) and on MiSTer (2 MB and 8 MB), and
+development builds on a PlayStation with PSIO. 1.5 was also tested on PSP / PS Vita (Adrenaline), PS3 and a PS2 with OPL /
+POPStarter; those tests have not been repeated with 2.0.
 
-<!-- BLOCK HW-XVSF end -->
 On a PS2 or PS3 the achievements switch off by themselves, and EX OPTIONS hides INFINITE SUPER METER on a PS2.

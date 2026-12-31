@@ -38,10 +38,13 @@ fixes for the bugs reported on 1.1.
 - Fixed: a memory card that was put in after power-on was not found, so unlocks were not saved on it.
 - Fixed: the console could stop in a fight or after START at the end of a match, and with 8 MB at NOW LOADING after START to
   the next opponent (#40).
+- Fixed: with 8 MB the game could stop while the next fight was loading.
 - Fixed: with 8 MB the game stopped after a lost ARCADE fight, on the way back to the select screen (#38).
 - Fixed: the music of the win quote screen in ARCADE was wrong or silent when the match was not cut short with START (#31).
 - Fixed: wrong graphics in Chun-Li's air hyper, and wrong colours of stage 8 at sunset and after a rematch with START
   (#37).
+- Fixed: with Onslaught as a player character the game stopped on stage 8 when the clock reached 60.
+- Fixed: the game stopped when Onslaught turned into a copy of his opponent while the opponent's partner was fighting.
 - ARCADE BALANCE ON: Onslaught no longer wins back life while he fights, as on the arcade (#37).
 - Version line TAG HACK 2.0.
 
