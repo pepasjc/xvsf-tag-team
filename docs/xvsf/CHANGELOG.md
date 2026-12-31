@@ -34,7 +34,7 @@ loading, and fixes for the bugs reported on 1.5.
 - TEAM VERSUS: the win counter counts every match, also against the CPU, and START on the SHORT CUT notice gives a rematch with
   the same teams on the same stage (#34).
 - Changed: a disc read that starts again no longer spoils the file it loads, and the wait before a sound bank has a limit
-  (#24). Several consoles stopped at NOW LOADING; that freeze could not be repeated for a test.
+  (#24). One freeze at NOW LOADING is still open: see the known issue in [README](README.md#known-issue).
 - Fixed: Cyclops lost his Saturn colours during Optic Blast (#32).
 - Fixed: the sound of Akuma's Raging Demon repeated, and the game could stop (#33).
 - Fixed: Code Red's sky and Mall Mayhem's stand with STAGE ANIM OFF (#34).

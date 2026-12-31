@@ -121,6 +121,12 @@ hardware RAM mod on a console.
 Short stops of the whole picture on MiSTer: the PSX core halts the console while the SD card is late with disc data. The core's
 option "Pause when CD slow" set to Off prevents it.
 
+## Known issue
+
+On a PlayStation with PSIO and 2 MB of RAM, development builds of 2.0 stopped at NOW LOADING three times after START had left
+the attract demo. The cause is not known yet, and it did not happen in emulators or on MiSTer. Press START on the title screen
+instead of during the demo. If the game stops there, reset the console.
+
 ## Input files
 
 An arcade ROM set: `xmvsf` (Euro 961004), `xmvsfu` (USA 961023) or `xmvsfu1d`. The two US sets in split form need the zip of
